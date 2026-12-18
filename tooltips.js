@@ -69,7 +69,11 @@ globalThis.ItemTooltips=(()=>{
     document.addEventListener('focusout',event=>{if(anchor&&!anchor.contains(event.relatedTarget)&&!box.contains(event.relatedTarget))timer=setTimeout(hide,130);});
     document.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
     document.addEventListener('click',event=>{if(!box.contains(event.target))hide();});
-    document.addEventListener('error',event=>{if(event.target.matches?.('.item-icon img'))event.target.hidden=true;},true);
+    document.addEventListener('error',event=>{if(event.target.matches?.('.item-icon img')){
+      const img=event.target,name=img.src.match(/\/([a-zA-Z0-9_]+)\.(?:jpg|png)$/)?.[1];
+      if(name&&!img.src.startsWith('https://wow.zamimg.com/')&&!img.dataset.fallback){img.dataset.fallback='true';img.src='https://wow.zamimg.com/images/wow/icons/large/'+name+'.jpg';}
+      else img.hidden=true;
+    }},true);
     window.addEventListener('resize',hide);window.addEventListener('scroll',event=>{if(!box.contains(event.target))hide();},true);
   }
   if(typeof document!=='undefined')install();

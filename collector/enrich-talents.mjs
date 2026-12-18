@@ -13,11 +13,13 @@ const [entries,links]=await Promise.all([
  load(`https://wago.tools/db2/TraitNodeXTraitNodeEntry/csv?build=${build}`,'links-'+build,false)
 ]);
 let spells={};for(const name of ['tooltips_extra','tooltips']){try{const data=JSON.parse(await readFile(new URL(`.cache/wowsims-${name}.json`,root),'utf8'));Object.assign(spells,data.data.spells);}catch{}}
+dataset.talentCatalogs??={};
 for(const name of [...new Set(dataset.snapshots.map(s=>s.className))]){
- const trees=await load(`https://raw.githubusercontent.com/wowsims/forever/master/ui/sim/talents/trees/${name.toLowerCase()}.json`,name.toLowerCase());
+ let trees;try{trees=await load(`https://raw.githubusercontent.com/wowsims/forever/master/ui/sim/talents/trees/${name.toLowerCase()}.json`,name.toLowerCase());}catch{console.warn(`Talent catalog unavailable for ${name}; keeping previous builds.`);continue;}
  const catalog=makeTalentCatalog(trees,entries,links,spells);
+ dataset.talentCatalogs[name]=catalog.map(tree=>({name:tree.name,nodes:tree.nodes.map(({entries,...node})=>node)}));
  let resolved=0,total=0;
- for(const snapshot of dataset.snapshots.filter(s=>s.className===name))for(const player of snapshot.players){player.buildView=resolveTalents(player.build,catalog);if(player.buildView.status==='complete')resolved++;total++;}
+ for(const snapshot of dataset.snapshots.filter(s=>s.className===name))for(const player of snapshot.players){const view=resolveTalents(player.build,catalog);player.buildView={...view,trees:view.trees.map(({name,points,nodes})=>({name,points,ranks:Object.fromEntries(nodes.filter(n=>n.rank).map(n=>[n.definitionID,n.rank]))}))};if(view.status==='complete')resolved++;total++;}
  console.log(`Talent builds ${name}: ${resolved}/${total} completely matched to client tables.`);
 }
 dataset.talentMetadata={clientBuild:build,source:'wowsims Forever + wago.tools',updatedAt:new Date().toISOString()};

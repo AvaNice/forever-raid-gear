@@ -19,11 +19,13 @@ try{
   clientItems=new Map(results[0].items.map(item=>[item.id,item]));clientTips={...results[2].items,...results[1].items};clientSpells={...results[2].spells,...results[1].spells};
 }catch{console.warn('wowsims source unavailable; using cached/public fallback metadata.');}
 const levels=new Map(dataset.snapshots.flatMap(s=>s.players.flatMap(p=>Object.values(p.equipment).flat().map(i=>[Number(i.itemID),i.itemLevel]))));
-let fromClient=0;
+let fromClient=0,attempted=0;
 for(const id of ids){
   const client=normalizeWowsims(clientItems.get(id),clientTips[id],clientSpells,levels.get(id));
   if(client){if(!client.iconURL&&cache[id]?.iconURL)client.iconURL=cache[id].iconURL;items[id]=client;fromClient++;continue;}
   if(cache[id]?.fetchedAt&&Date.now()-Date.parse(cache[id].fetchedAt)<6*3600*1000){items[id]=cache[id];continue;}
+  if(attempted>=40){if(cache[id])items[id]={...cache[id],stale:true};else if(dataset.items?.[id])items[id]=dataset.items[id];failures.push(id);continue;}
+  attempted++;
   try{
     let response;
     for(let attempt=0;attempt<2;attempt++){

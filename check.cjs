@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const elements = new Map();
 function element() { return { innerHTML:'',textContent:'',hidden:false,style:{},value:'',nextElementSibling:{textContent:''},classList:{toggle(){}},setAttribute(){},querySelectorAll(){return []},scrollIntoView(){},showModal(){},close(){},append(){} }; }
-const context = vm.createContext({document:{createElement(){return element();},querySelectorAll(){return [];},getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}},innerWidth:1400,location:{protocol:"file:"}});
+const context = vm.createContext({document:{querySelector(){return element();},createElement(){return element();},querySelectorAll(){return [];},getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}},innerWidth:1400,location:{protocol:"file:"}});
 vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),context);
 vm.runInContext(`
   for(let r=0;r<raids.length;r++) for(let c=0;c<classes.length;c++) for(let s=0;s<classes[c][2].length;s++) for(let b=0;b<raids[r].bosses.length;b++) {

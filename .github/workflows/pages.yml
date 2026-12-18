@@ -9,9 +9,9 @@ on:
         type: boolean
         default: true
   schedule:
-    - cron: '23 5 * * *'
+    - cron: '43 * * * *'
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,12 +34,15 @@ jobs:
           node --check consumables-ui.js
           node check.cjs
           node --test collector/*.test.mjs
-          node --test tooltip.test.cjs talents-ui.test.cjs
+          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs
+      - name: Restore durable queue and snapshots
+        run: node collector/state.mjs restore
       - uses: actions/cache@v4
         with:
           path: .cache/
-          key: item-metadata-v2-${{ github.run_id }}
+          key: item-metadata-v3-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            item-metadata-v3-
             item-metadata-v2-
             item-metadata-v1-
       - name: Collect public Warcraft Logs data
@@ -70,6 +73,10 @@ jobs:
           if [ -f data/live.json ]; then
             node collector/enrich-consumables.mjs
           fi
+      - name: Split snapshots and persist queue
+        run: |
+          node collector/publish.mjs
+          node collector/state.mjs save
       - name: Prepare public files
         run: |
           mkdir public
@@ -78,7 +85,7 @@ jobs:
           sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then
             mkdir public/data
-            cp data/live.json public/data/
+            cp -r data/. public/data/
           fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

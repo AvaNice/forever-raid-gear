@@ -7,3 +7,6 @@ public/
 data/*.tmp
 data/live.json
 .cache/
+
+.queue/
+data/snapshots/

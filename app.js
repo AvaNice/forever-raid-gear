@@ -76,7 +76,7 @@ function itemFor(slot,variant){return {id:`${state.classIndex}-${state.specIndex
 function generate(){
   if(liveDataset){
     const snapshot=realSnapshot();
-    roster=(snapshot?.players??[]).map(player=>({...player,rawName:player.name,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
+    roster=(snapshot?.players??[]).map(player=>({...player,className:snapshot.className,rawName:player.name,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
     return;
   }
   const seed=state.classIndex*7+state.specIndex*3+state.boss*5+state.raid*11;
@@ -105,9 +105,22 @@ function popularity(){
 }
 function setTab(tab){state.tab=tab;renderMain();}
 function choosePlayer(index){state.talentTree=null;state.player=index;state.detail='player';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});}
-function contextChanged(){state.talentTree=null;bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();}
+function contextChanged(){state.talentTree=null;bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();if(liveDataset)ensureSnapshot();}
+async function ensureSnapshot(){
+ const snapshot=realSnapshot();if(!snapshot?.dataFile||snapshot.players||snapshot.fetching)return;
+ if(!/^snapshots\/[0-9-]+\.json$/.test(snapshot.dataFile))return;
+ snapshot.fetching=true;
+ try{
+  const response=await fetch('./data/'+snapshot.dataFile+'?v='+encodeURIComponent(liveDataset.generatedAt),{cache:'no-cache'});if(!response.ok)throw Error('Snapshot unavailable');
+  const data=await response.json();if(data.classIndex!==snapshot.classIndex||data.specIndex!==snapshot.specIndex||data.encounterID!==snapshot.encounterID||!Array.isArray(data.players))throw Error('Invalid snapshot');
+  for(const p of data.players)if(!/^https:\/\/forever\.warcraftlogs\.com\/reports\/[a-zA-Z0-9]+#fight=[0-9]+$/.test(p.reportURL))throw Error('Invalid source');
+  Object.assign(snapshot,data,{fetching:false});
+ }catch{snapshot.fetching=false;snapshot.fetchError=true;}
+ if(realSnapshot()===snapshot){generate();render();}
+}
 function render(){
   const cls=classes[state.classIndex];
+  if(liveDataset){const snapshot=realSnapshot();document.querySelector('.demo-caption').textContent=snapshot?.updatedAt?'Выборка: '+new Date(snapshot.updatedAt).toLocaleString('ru-RU'):'Сбор данных по очереди';const progress=liveDataset.collection;if(progress)$('queueStatus').textContent=`Проверено выборок: ${progress.completed} из ${progress.total} · остальные в очереди`;}
   $('raidCrumb').textContent=raids[state.raid].name;
   $('raidArtName').textContent=raids[state.raid].name;
   $('bossCount').textContent='('+bosses.length+')';
@@ -123,7 +136,7 @@ function renderMain(){
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
   $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';$('consumablesView').hidden=state.tab!=='consumables';
   $('consumablesTab').classList.toggle('active',state.tab==='consumables');$('consumablesTab').setAttribute('aria-pressed',state.tab==='consumables');
-  if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster);$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
+  if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster.slice(0,liveDataset?.limits?.consumables??20));$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
   $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
@@ -144,7 +157,7 @@ function renderMain(){
 }
 function renderDetail(){
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
-  if(!roster.length){$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>Для этого босса и специализации сбор ещё не выполнен. На Bandalar в Hyjal Summit доступны паладин «Защита», охотник «Стрельба» и разбойник «Скрытность».</p></div>';return;}
+  if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>'+(snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 50 игроков с вещами и талантами; расходники — для первых 20.')+'</p></div>';return;}
   if(state.detail==='item'){
     const selected=popularity().find(x=>x.item.id===state.item);
     if(!selected){state.detail='player';renderDetail();return;}
@@ -196,11 +209,12 @@ async function loadLiveData(){
     if(!response.ok)throw Error('HTTP '+response.status);
     const data=await response.json();
     if(data.schemaVersion!==1||data.source!=='warcraftlogs'||!Array.isArray(data.snapshots)||!data.snapshots.length)throw Error('Unsupported live dataset');
-    for(const snapshot of data.snapshots){for(const player of snapshot.players){if(!/^https:\/\/forever\.warcraftlogs\.com\/reports\/[a-zA-Z0-9]+#fight=[0-9]+$/.test(player.reportURL))throw Error('Invalid source link');}}
+    for(const snapshot of data.snapshots){for(const player of snapshot.players??[]){if(!/^https:\/\/forever\.warcraftlogs\.com\/reports\/[a-zA-Z0-9]+#fight=[0-9]+$/.test(player.reportURL))throw Error('Invalid source link');}}
     liveDataset=data;
     if(typeof ItemTooltips!=='undefined')ItemTooltips.configure(data.items);
+    if(typeof TalentView!=='undefined')TalentView.configure(data.talentCatalogs);
     for(const raid of raids){const zone=data.catalog.find(z=>z.id===raid.zone);if(zone?.encounters?.length)raid.bosses=zone.encounters.map(e=>e.name);}
-    const first=data.snapshots[0];state.raid=raids.findIndex(r=>r.zone===first.zoneID);state.classIndex=first.classIndex;state.specIndex=first.specIndex;
+    const first=data.snapshots.find(s=>s.count>0||s.players?.length)??data.snapshots[0];state.raid=raids.findIndex(r=>r.zone===first.zoneID);state.classIndex=first.classIndex;state.specIndex=first.specIndex;
     state.boss=raids[state.raid].bosses.indexOf(first.encounterName);
     $('classSelect').value=String(state.classIndex);renderSpecs();$('specSelect').value=String(state.specIndex);$('raidSelect').value=String(state.raid);
     document.querySelector('.demo-caption').textContent='Обновлено: '+new Date(data.generatedAt).toLocaleString('ru-RU');

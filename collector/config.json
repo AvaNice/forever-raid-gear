@@ -1,30 +1,23 @@
 {
-  "limit": 15,
-  "maxPages": 3,
-  "targets": [
-    {
-      "zoneID": 3002,
-      "encounterID": 3337,
-      "className": "Paladin",
-      "specName": "Protection",
-      "classIndex": 0,
-      "specIndex": 0
-    },
-    {
-      "zoneID": 3002,
-      "encounterID": 3337,
-      "className": "Hunter",
-      "specName": "Marksmanship",
-      "classIndex": 2,
-      "specIndex": 1
-    },
-    {
-      "zoneID": 3002,
-      "encounterID": 3337,
-      "className": "Rogue",
-      "specName": "Subtlety",
-      "classIndex": 3,
-      "specIndex": 2
-    }
+  "limit": 50,
+  "consumableLimit": 20,
+  "maxPages": 5,
+  "refreshHours": 24,
+  "emptyRefreshHours": 6,
+  "rankingBudget": 420,
+  "consumableBudget": 360,
+  "reserveApplication": 75,
+  "reserveDatabase": 10,
+  "zones": [3002, 3003, 3001],
+  "classes": [
+    {"name":"Paladin","specs":["Protection","Holy","Retribution"]},
+    {"name":"Warrior","specs":["Arms","Fury","Protection"]},
+    {"name":"Hunter","specs":["BeastMastery","Marksmanship","Survival"]},
+    {"name":"Rogue","specs":["Assassination","Combat","Subtlety"]},
+    {"name":"Priest","specs":["Discipline","Holy","Shadow"]},
+    {"name":"Shaman","specs":["Elemental","Enhancement","Restoration"]},
+    {"name":"Mage","specs":["Arcane","Fire","Frost"]},
+    {"name":"Warlock","specs":["Affliction","Demonology","Destruction"]},
+    {"name":"Druid","specs":["Balance","Feral","Guardian","Restoration"]}
   ]
 }

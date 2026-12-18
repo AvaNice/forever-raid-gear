@@ -1,6 +1,6 @@
 import {createAPI,QuotaPause,stageBudget} from './api.mjs';
 import {readJSON,writeJSON,loadDataset} from './dataset.mjs';
-import {makeTargets,dueTargets,collectTarget,targetKey} from './queue.mjs';
+import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics} from './queue.mjs';
 import {directGear,detailsPlayer,detailsGear} from './normalize.mjs';
 const config=await readJSON('collector/config.json'),api=await createAPI(config),dataset=await loadDataset();
 const state=await readJSON('.queue/state.json',{version:1,jobs:{}});
@@ -9,7 +9,8 @@ if(!catalog||Date.now()-(state.catalogAt??0)>7*24*3600000){
  catalog=[];for(const id of config.zones){const data=await api.query('query($id:Int!){worldData{zone(id:$id){id name encounters{id name}}}}',{id});const zone=data.worldData?.zone;if(!zone?.encounters?.length)throw Error('Missing Forever raid catalog');catalog.push(zone);}
  state.catalog=catalog;state.catalogAt=Date.now();
 }
-const targets=makeTargets(catalog,config),snapshots=new Map(dataset.snapshots.map(s=>[targetKey(s),s]));
+const targets=makeTargets(catalog,config),previousSnapshots=new Map(dataset.snapshots.map(s=>[targetKey(s),s]));
+const snapshots=new Map(migrateMetrics(targets,state,dataset.snapshots).map(s=>[targetKey(s),s]));
 const reports=await readJSON('.cache/report-details.json',{});
 api.gate.stage(stageBudget('rankings',config,api.gate.quota));
 console.log(`Ranking budget: ${api.gate.stageLimit} of ${api.gate.quota.limitPerHour} hourly application points.`);
@@ -19,8 +20,8 @@ for(const target of dueTargets(targets,state,[...snapshots.values()],config)){
  const key=targetKey(target),job=state.jobs[key]??={};
  try{
   const snapshot=await collectTarget(target,job,config,{
-   previous:snapshots.get(key)?.players??[],checkpoint,
-   rankings:async(t,page)=>{const data=await api.query('query($id:Int!,$className:String!,$specName:String!,$page:Int!){worldData{encounter(id:$id){characterRankings(className:$className,specName:$specName,metric:dps,page:$page,includeCombatantInfo:true)}}}',{id:t.encounterID,className:t.className,specName:t.specName,page},6,5);return data.worldData?.encounter?.characterRankings;},
+   previous:previousSnapshots.get(key)?.players??[],checkpoint,
+   rankings:async(t,page)=>{const data=await api.query('query($id:Int!,$className:String!,$specName:String!,$page:Int!,$metric:CharacterRankingMetricType!){worldData{encounter(id:$id){characterRankings(className:$className,specName:$specName,metric:$metric,page:$page,includeCombatantInfo:true)}}}',{id:t.encounterID,className:t.className,specName:t.specName,page,metric:t.metric},6,5);return data.worldData?.encounter?.characterRankings;},
    details:async(row,ref)=>{
     const cacheKey=`${ref.code}:${ref.fightID}`;let data=reports[cacheKey]?.data;
     if(!data){const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true)}}}',{code:ref.code,fight:ref.fightID},2);data=result.reportData?.report?.playerDetails;reports[cacheKey]={savedAt:Date.now(),data};}

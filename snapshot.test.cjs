@@ -4,8 +4,8 @@ function fixture(){
  const waiting=[];
  const context=vm.createContext({document:{querySelector:element,querySelectorAll:()=>[],createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}},innerWidth:1400,location:{protocol:'file:'},fetch:url=>new Promise(resolve=>waiting.push({url,resolve})),console});
  vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),context);
- vm.runInContext(`const fixturePlayer={...roster[0],name:'<test>',reportURL:'https://forever.warcraftlogs.com/reports/abc#fight=1'};liveDataset={generatedAt:'2026-12-18T00:00:00Z',snapshots:[0,1].map(specIndex=>({classIndex:0,specIndex,zoneID:3002,encounterID:3337,encounterName:bosses[0],className:'Paladin',count:1,dataFile:'snapshots/3002-3337-0-'+specIndex+'.json'}))};`,context);
- function answer(index,specIndex){waiting[index].resolve({ok:true,json:async()=>JSON.parse(vm.runInContext(`JSON.stringify({classIndex:0,specIndex:${specIndex},encounterID:3337,players:[fixturePlayer]})`,context))});}
+ vm.runInContext(`const fixturePlayer={...roster[0],name:'<test>',reportURL:'https://forever.warcraftlogs.com/reports/abc#fight=1'};liveDataset={generatedAt:'2026-12-18T00:00:00Z',snapshots:[0,1].map(specIndex=>({classIndex:0,specIndex,zoneID:3002,encounterID:3337,encounterName:bosses[0],className:'Paladin',metric:specIndex===1?'hps':'dps',count:1,dataFile:'snapshots/3002-3337-0-'+specIndex+'.json'}))};`,context);
+ function answer(index,specIndex){waiting[index].resolve({ok:true,json:async()=>JSON.parse(vm.runInContext(`JSON.stringify({classIndex:0,specIndex:${specIndex},encounterID:3337,metric:${specIndex}===1?'hps':'dps',players:[{...fixturePlayer,score:1234,hps:1234}]})`,context))});}
  return {context,waiting,elements,answer};
 }
 test('Only the selected cohort is fetched and its names remain escaped',async()=>{
@@ -17,4 +17,8 @@ test('A slow response for the previous specialization cannot replace the current
  const f=fixture(),first=vm.runInContext('ensureSnapshot()',f.context);vm.runInContext('state.specIndex=1',f.context);const second=vm.runInContext('ensureSnapshot()',f.context);
  f.answer(1,1);await second;f.answer(0,0);await first;
  assert.equal(vm.runInContext('state.specIndex',f.context),1);assert.equal(vm.runInContext('realSnapshot().specIndex',f.context),1);assert.equal(vm.runInContext('roster.length',f.context),1);
+ assert.equal(f.elements.get('rankingLabel').textContent,'Рейтинг по HPS');assert.ok(f.elements.get('inspector').innerHTML.includes('<span>HPS <b>'));
+});
+test('A legacy healer DPS snapshot is not displayed as an HPS ranking',()=>{
+ const f=fixture();assert.equal(vm.runInContext("state.specIndex=1;liveDataset.snapshots[1].metric='dps';generate();roster.length",f.context),0);
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {makeTargets,dueTargets,collectTarget,targetKey} from './queue.mjs';
+import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,metricFor} from './queue.mjs';
 import {QuotaGate,QuotaPause,stageBudget,quotaReserves} from './api.mjs';
 const config=JSON.parse(await readFile(new URL('config.json',import.meta.url)));
 const target={zoneID:3002,encounterID:3337,classIndex:0,specIndex:0,className:'Paladin',specName:'Protection'};
@@ -10,6 +10,21 @@ const detail=async()=>({equipment:{head:[{itemID:42}]},gearAvailable:true});
 test('All 28 specializations are queued for every encounter without collisions',()=>{
  const targets=makeTargets([{id:3002,encounters:Array.from({length:13},(_,id)=>({id:id+1}))},{id:3003,encounters:Array.from({length:9},(_,id)=>({id:id+101}))},{id:3001,encounters:[{id:201}]}],config);
  assert.equal(targets.length,644);assert.equal(new Set(targets.map(targetKey)).size,644);assert.equal(targets.filter(t=>t.className==='Druid').length,92);
+ assert.equal(targets.filter(t=>t.metric==='hps').length,115);
+});
+test('Only healing specs use HPS, including Discipline',()=>{
+ for(const [c,s]of [['Paladin','Holy'],['Priest','Discipline'],['Priest','Holy'],['Shaman','Restoration'],['Druid','Restoration']])assert.equal(metricFor(c,s),'hps');
+ assert.equal(metricFor('Paladin','Protection'),'dps');assert.equal(metricFor('Priest','Shadow'),'dps');assert.equal(metricFor('Druid','Guardian'),'dps');
+});
+test('Old healer DPS snapshots and interrupted rankings are invalidated rather than relabeled',()=>{
+ const healer={...target,specName:'Holy',specIndex:1,metric:'hps'},key=targetKey(healer),old={...healer,metric:'dps',limit:50,players:[{}]};
+ const state={jobs:{[key]:{completedAt:new Date().toISOString(),pending:{rows:[row(0)],players:[],page:2}}}};
+ const snapshots=migrateMetrics([healer],state,[old]);assert.equal(snapshots.length,0);assert.equal(state.jobs[key].metric,'hps');assert.ok(state.jobs[key].priority);assert.ok(!state.jobs[key].pending);assert.ok(!state.jobs[key].completedAt);
+});
+test('HPS score comes from the healing ranking even when gear is reused from a DPS snapshot',async()=>{
+ const old={name:'Player0',report:{code:'abc',fightID:1},gearAvailable:true,equipment:{head:[]},dps:99,score:99};
+ const result=await collectTarget({...target,specName:'Holy',specIndex:1,metric:'hps'}, {}, {...config,limit:1},{previous:[old],rankings:async()=>({rankings:[{...row(0),amount:4567}],hasMorePages:false}),details:async()=>{throw Error('Use cached gear');},checkpoint:async()=>{}});
+ assert.equal(result.metric,'hps');assert.equal(result.players[0].hps,4567);assert.equal(result.players[0].score,4567);assert.ok(!('dps'in result.players[0]));
 });
 test('A quota pause resumes after the exact last player without refetching the ranking',async()=>{
  let job={},calls=0;const options={rankings:async()=>({rankings:[row(0),row(0),row(1),row(2)],hasMorePages:false}),details:async()=>{if(++calls===2)throw new QuotaPause('pause');return detail();},checkpoint:async()=>{}};

@@ -1,8 +1,11 @@
-const id=process.env.WCL_CLIENT_ID,secret=process.env.WCL_CLIENT_SECRET;
-if(!id||!secret)throw Error('Missing repository secrets');
-const tokenResponse=await fetch('https://www.warcraftlogs.com/oauth/token',{method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials'});
-if(!tokenResponse.ok)throw Error(`OAuth HTTP ${tokenResponse.status}`);
-const {access_token:token}=await tokenResponse.json();console.log(`::add-mask::${token}`);
-async function query(query,variables={}){const r=await fetch('https://www.warcraftlogs.com/api/v2/client',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error(`API HTTP ${r.status}`);const b=await r.json();if(b.errors){console.log('Query rejected:',b.errors.map(e=>e.message).join('; ').replaceAll(token,'[hidden]').slice(0,1000));return null;}return b.data;}
-console.log('GAME ARGS',JSON.stringify(await query('{__type(name:"GameData"){fields{name args{name type{name kind ofType{name}}}}}}')));
-for(const[className,specName]of [['Hunter','BeastMastery'],['Hunter','Beast Mastery'],['Rogue','Combat']]){const data=await query('query($class:String!,$spec:String!){worldData{encounter(id:3337){characterRankings(className:$class,specName:$spec,metric:dps,page:1,includeCombatantInfo:true)}}}',{class:className,spec:specName});const r=data?.worldData.encounter.characterRankings;console.log('FILTER TEST',className,specName,JSON.stringify({count:r?.rankings?.length,specs:[...new Set(r?.rankings?.map(p=>p.spec))]}));}
+import {createAPI,stageBudget} from './api.mjs';
+import {readJSON} from './dataset.mjs';
+const config=await readJSON('collector/config.json'),api=await createAPI(config);
+console.log('CURRENT KEY QUOTA',JSON.stringify(api.gate.quota));
+api.gate.stage(stageBudget('rankings',config,api.gate.quota));
+if(api.gate.stageLimit>=6){
+ const data=await api.query('query($metric:CharacterRankingMetricType!){worldData{encounter(id:3337){characterRankings(className:"Paladin",specName:"Holy",metric:$metric,page:1,includeCombatantInfo:true)}}}',{metric:'hps'},6,5);
+ const ranks=data.worldData?.encounter?.characterRankings?.rankings;
+ console.log('HPS VALIDATION',JSON.stringify({count:ranks?.length,specs:[...new Set(ranks?.map(p=>p.spec))],firstHPS:ranks?.[0]?.amount}));
+ console.log('QUOTA AFTER VALIDATION',JSON.stringify(api.gate.quota));
+}else console.log('HPS check deferred to preserve quota reserve.');

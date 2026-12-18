@@ -5,3 +5,4 @@ node_modules/
 public/
 *.log
 data/*.tmp
+data/live.json

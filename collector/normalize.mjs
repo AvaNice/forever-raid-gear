@@ -26,11 +26,14 @@ export function reportRef(row) {
 }
 export function directGear(row) { return normalizeGear(row.combatantInfo?.gear ?? row.gear); }
 export function detailsGear(details,row) {
+  return directGear(detailsPlayer(details,row)??{});
+}
+export function detailsPlayer(details,row) {
   const root=details?.data?.playerDetails ?? details?.playerDetails ?? details?.data ?? details;
   const players=Array.isArray(root)?root:Object.values(root || {}).flatMap(value=>Array.isArray(value)?value:[]);
   // Match source actor ID if available; names must be unique within this single fight otherwise.
   const actorID=row.report?.actorID;
   const matches=players.filter(p=>actorID!=null ? Number(p.id)===Number(actorID) : p.name===row.name);
   if (matches.length!==1) return null;
-  return directGear(matches[0]);
+  return matches[0];
 }

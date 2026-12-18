@@ -1,5 +1,5 @@
 import {readFile,mkdir,writeFile,rename} from 'node:fs/promises';
-import {groups,identity,reportRef,directGear,detailsGear} from './normalize.mjs';
+import {groups,identity,reportRef,directGear,detailsGear,detailsPlayer} from './normalize.mjs';
 
 const root=new URL('../',import.meta.url);
 const config=JSON.parse(await readFile(new URL('config.json',import.meta.url),'utf8'));
@@ -52,6 +52,7 @@ for(const target of config.targets){
       const ref=reportRef(row);
       if(!ref){warnings.push('Result without a report/fight reference omitted');continue;}
       let equipment=directGear(row);
+      let buildPlayer=row;
       if(!equipment){
         const cacheKey=`${ref.code}:${ref.fightID}`;
         if(!reportCache.has(cacheKey)){
@@ -59,9 +60,12 @@ for(const target of config.targets){
           reportCache.set(cacheKey,detail.reportData?.report?.playerDetails);
         }
         equipment=detailsGear(reportCache.get(cacheKey),row);
+        buildPlayer=detailsPlayer(reportCache.get(cacheKey),row)??row;
       }
       // Keep exactly the top unique players. Missing gear is visible, never replaced with a lower rank.
-      players.push({rank:players.length+1,characterID:row.id??null,name:row.name,guild:row.guild?.name??'—',realm:row.server?.name??'',dps:Number(row.amount),equipment:equipment??Object.fromEntries(groups.map(slot=>[slot,[]])),gearAvailable:!!equipment,report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`});
+      const build={talents:buildPlayer.combatantInfo?.talents??buildPlayer.talents??null,talentTree:buildPlayer.combatantInfo?.talentTree??buildPlayer.talentTree??null};
+      if(players.length===0)console.log(`Build data ${target.className}: player fields ${Object.keys(buildPlayer).join(',')}; combatant fields ${Object.keys(buildPlayer.combatantInfo??{}).join(',')}; talents ${JSON.stringify(build).slice(0,2500)}`);
+      players.push({rank:players.length+1,characterID:row.id??null,name:row.name,guild:row.guild?.name??'—',realm:row.server?.name??'',dps:Number(row.amount),equipment:equipment??Object.fromEntries(groups.map(slot=>[slot,[]])),build,gearAvailable:!!equipment,report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`});
       if(players.length===config.limit)break;
     }
     if(!rankings.hasMorePages)break;

@@ -32,8 +32,15 @@ jobs:
       - name: Validate application and collector
         run: |
           node --check app.js
+          node --check tooltips.js
           node check.cjs
-          node --test collector/normalize.test.mjs
+          node --test collector/*.test.mjs
+          node --test tooltip.test.cjs
+      - uses: actions/cache@v4
+        with:
+          path: .cache/items.json
+          key: item-metadata-v1-${{ github.run_id }}
+          restore-keys: item-metadata-v1-
       - name: Collect public Warcraft Logs data
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
@@ -48,10 +55,15 @@ jobs:
           else
             echo 'Initial demo deployment: API credentials are not configured.'
           fi
+      - name: Enrich real items with icons and stats
+        run: |
+          if [ -f data/live.json ]; then
+            node collector/enrich.mjs
+          fi
       - name: Prepare public files
         run: |
           mkdir public
-          cp index.html style.css app.js public/
+          cp index.html style.css app.js tooltips.js public/
           if [ -f data/live.json ]; then
             mkdir public/data
             cp data/live.json public/data/

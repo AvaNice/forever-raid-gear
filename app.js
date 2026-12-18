@@ -68,7 +68,10 @@ function realSnapshot(){return liveDataset?.snapshots.find(s=>s.classIndex===sta
 const $=id=>document.getElementById(id);
 function slotLabel(slot){return slot==='relic'&&![0,5,8].includes(state.classIndex)?'Дальний бой':slots.find(s=>s[0]===slot)[1];}
 function svg(slot){const path=slots.find(s=>s[0]===slot)[2];return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;}
-function icon(item){return `<span class="item-icon variant-${item.variant}">${svg(item.slot)}</span>`;}
+function itemMetadata(item){return liveDataset?.items?.[String(item.itemID??item.id)];}
+function qualityClass(item){const q=itemMetadata(item)?.quality;return ['poor','common','uncommon','rare','epic','legendary','artifact'].includes(q)?'q-'+q:'';}
+function tooltipAttrs(item){return `data-tooltip-item="${escapeHTML(item.itemID??item.id)}" data-tooltip-name="${item.name}" data-tooltip-level="${Number(item.itemLevel)||''}" data-tooltip-slot="${slotLabel(item.slot)}" data-tooltip-demo="${!liveDataset}"`;}
+function icon(item){const meta=itemMetadata(item);const url=meta?.iconURL;const safeURL=typeof url==='string'&&/^https:\/\/(thewowdb\.com|render\.worldofwarcraft\.com|wow\.zamimg\.com)\//.test(url)?url:null;return `<span class="item-icon variant-${item.variant} ${qualityClass(item)}" ${tooltipAttrs(item)}>${svg(item.slot)}${safeURL?'<img src="'+escapeHTML(safeURL)+'" alt="" decoding="async" referrerpolicy="no-referrer">':''}</span>`;}
 function itemFor(slot,variant){return {id:`${state.classIndex}-${state.specIndex}-${slot}-${variant}`,slot,variant,name:bases[slot][variant],source:['Рейдовая добыча · пример','Изготовление · пример','Подземелье · пример','Репутация · пример'][variant]};}
 function generate(){
   if(liveDataset){
@@ -117,6 +120,7 @@ function render(){
   renderMain();renderDetail();
 }
 function renderMain(){
+  if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
   $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
@@ -125,7 +129,7 @@ function renderMain(){
   $('slotTitle').textContent=slotLabel(state.slot);
   $('slotTitle').nextElementSibling.textContent=(state.slot==='rings'||state.slot==='trinkets')?'Доля игроков с предметом в любом из двух слотов · сумма может превышать 100%':'Доля персонажей с предметом в выбранном слоте';
   const list=popularity();
-  $('items').innerHTML=list.map(({item,players},i)=>`<button class="item-row ${state.item===item.id?'selected':''}" data-item="${i}">${icon(item)}<span class="item-body"><span class="item-name">${item.name}</span><span class="item-meta">${item.source}</span><span class="bar"><span style="width:${players.length/Math.max(1,gearSampleSize())*100}%"></span></span></span><span class="item-count">${Math.round(players.length/Math.max(1,gearSampleSize())*100)}%<small>${players.length} из ${gearSampleSize()} с экипировкой</small></span><span class="item-arrow">›</span></button>`).join('');
+  $('items').innerHTML=list.map(({item,players},i)=>`<button class="item-row ${state.item===item.id?'selected':''}" data-item="${i}" ${tooltipAttrs(item)}>${icon(item)}<span class="item-body"><span class="item-name ${qualityClass(item)}">${item.name}</span><span class="item-meta">${item.itemLevel?'Уровень предмета '+item.itemLevel:slotLabel(item.slot)}</span><span class="bar"><span style="width:${players.length/Math.max(1,gearSampleSize())*100}%"></span></span></span><span class="item-count">${Math.round(players.length/Math.max(1,gearSampleSize())*100)}%<small>${players.length} из ${gearSampleSize()} с экипировкой</small></span><span class="item-arrow">›</span></button>`).join('');
   $('items').querySelectorAll('button').forEach(button=>button.onclick=()=>{state.item=list[Number(button.dataset.item)].item.id;state.detail='item';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});});
   $('players').innerHTML=roster.map((p,i)=>`<button class="roster-row ${state.detail==='player'&&state.player===i?'selected':''}" data-player="${i}"><span class="rank">${String(p.rank).padStart(2,'0')}</span><span class="avatar" style="color:${classes[state.classIndex][1]}">${p.name[0]}</span><span class="player-info"><strong>${p.name}</strong><small>‹${p.guild}› · ${p.realm}</small></span><span class="score">${p.dps.toLocaleString('ru-RU')}<small>${liveDataset?'DPS':'DPS · демо'}</small></span><span class="item-arrow">›</span></button>`).join('');
   $('players').querySelectorAll('button').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.player)));
@@ -137,6 +141,7 @@ function renderMain(){
   }
 }
 function renderDetail(){
+  if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
   if(!roster.length){$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>Для этого босса и специализации сбор ещё не выполнен. Выбери паладина «Защита» и Bandalar в Hyjal Summit.</p></div>';return;}
   if(state.detail==='item'){
     const selected=popularity().find(x=>x.item.id===state.item);
@@ -159,25 +164,22 @@ function paperdoll(p){
   const right=['hands','waist','legs','feet','rings','rings','trinkets','trinkets'];
   function cell(slot,index,position){
     const item=p.equipment[slot]?.[index];const label=slotLabel(slot);
-    return `<button class="paper-slot ${state.slot===slot?'active':''} ${item?'':'empty-slot'}" data-gear-slot="${slot}" ${position} title="${label}: ${item?.name??'Нет данных'}" aria-label="${label}: ${item?.name??'Нет данных'}">${item?icon(item):'<span class="item-icon">'+svg(slot)+'</span>'}<span class="paper-slot-label">${label}</span></button>`;
+    return `<button class="paper-slot ${state.slot===slot?'active':''} ${item?'':'empty-slot'}" data-gear-slot="${slot}" ${position} ${item?tooltipAttrs(item):'title="Нет данных о предмете"'} aria-label="${label}: ${item?.name??'Нет данных'}">${item?icon(item):'<span class="item-icon">'+svg(slot)+'</span>'}<span class="paper-slot-label">${label}</span></button>`;
   }
   function column(list,col){const seen={};return list.map((slot,i)=>{const index=seen[slot]??0;seen[slot]=index+1;return cell(slot,index,`style="grid-column:${col};grid-row:${i+1}"`);}).join('');}
   const cells=column(left,1)+column(right,3);
   const weapons='<div class="weapon-slots">'+['weapon','offhand','relic'].map(slot=>cell(slot,0,'')).join('')+'</div>';
-  return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}› · ${classes[state.classIndex][0]} — ${classes[state.classIndex][2][state.specIndex]}</div></div><div class="paperdoll">${cells}<div class="character-art"><svg viewBox="0 0 180 360" aria-hidden="true"><defs><linearGradient id="armor" x2="1" y2="1"><stop stop-color="#b1b1a3"/><stop offset=".4" stop-color="#4d5356"/><stop offset=".65" stop-color="#878b82"/><stop offset="1" stop-color="#303537"/></linearGradient><linearGradient id="cape" x2="0" y2="1"><stop stop-color="#364559"/><stop offset="1" stop-color="#11191f"/></linearGradient></defs><ellipse cx="90" cy="335" rx="65" ry="13" fill="#000" opacity=".7"/><path d="M56 96L32 313l54-23 58 26-21-220z" fill="url(#cape)" stroke="#756340"/><path d="M65 193l3 64-11 60 29 4 9-79 9 79 27-4-10-60-1-64" fill="url(#armor)" stroke="#9f8d60" stroke-width="2"/><path d="M56 96l-10 55 18 64 57-1 18-63-14-55z" fill="url(#armor)" stroke="#b4a16f" stroke-width="2"/><path d="M64 133l30 19 29-19-6 55H70z" fill="#344861" stroke="#998456"/><path d="M94 144v40m-10-28h20" stroke="#baa36c" stroke-width="4"/><path d="M49 88l-22 13-7 32 35 9 13-33m62-21 22 13 8 32-35 9-13-33" fill="url(#armor)" stroke="#b5a16e" stroke-width="3"/><path d="M29 135l-7 57 17 6 19-56m87-7 10 57-17 6-20-56" fill="url(#armor)" stroke="#8d8061" stroke-width="2"/><path d="M71 57l6-20h33l9 20-5 36-19 14-22-15z" fill="url(#armor)" stroke="#b5a16e" stroke-width="2"/><path d="M76 65l15 5 19-5-3 9-16 4-13-5z" fill="#12191d"/><path d="M94 52v40" stroke="#b5a16e" stroke-width="3"/><path d="M65 197h57v14H65z" fill="#58472e" stroke="#b5a16e"/><path d="M89 197h15v14H89z" fill="#b5a16e"/></svg><span>Схема персонажа</span></div></div>${weapons}<div class="character-caption">Комплект из выбранного боя · ДЕМО</div><div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div><p class="description character-hint">Нажми на слот, чтобы посмотреть предметы.<br>Для смены игрока открой вкладку «Топ 15».</p>`;
+  return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}› · ${classes[state.classIndex][0]} — ${classes[state.classIndex][2][state.specIndex]}</div></div><div class="paperdoll">${cells}<div class="character-art"><svg viewBox="0 0 180 360" aria-hidden="true"><defs><linearGradient id="armor" x2="1" y2="1"><stop stop-color="#b1b1a3"/><stop offset=".4" stop-color="#4d5356"/><stop offset=".65" stop-color="#878b82"/><stop offset="1" stop-color="#303537"/></linearGradient><linearGradient id="cape" x2="0" y2="1"><stop stop-color="#364559"/><stop offset="1" stop-color="#11191f"/></linearGradient></defs><ellipse cx="90" cy="335" rx="65" ry="13" fill="#000" opacity=".7"/><path d="M56 96L32 313l54-23 58 26-21-220z" fill="url(#cape)" stroke="#756340"/><path d="M65 193l3 64-11 60 29 4 9-79 9 79 27-4-10-60-1-64" fill="url(#armor)" stroke="#9f8d60" stroke-width="2"/><path d="M56 96l-10 55 18 64 57-1 18-63-14-55z" fill="url(#armor)" stroke="#b4a16f" stroke-width="2"/><path d="M64 133l30 19 29-19-6 55H70z" fill="#344861" stroke="#998456"/><path d="M94 144v40m-10-28h20" stroke="#baa36c" stroke-width="4"/><path d="M49 88l-22 13-7 32 35 9 13-33m62-21 22 13 8 32-35 9-13-33" fill="url(#armor)" stroke="#b5a16e" stroke-width="3"/><path d="M29 135l-7 57 17 6 19-56m87-7 10 57-17 6-20-56" fill="url(#armor)" stroke="#8d8061" stroke-width="2"/><path d="M71 57l6-20h33l9 20-5 36-19 14-22-15z" fill="url(#armor)" stroke="#b5a16e" stroke-width="2"/><path d="M76 65l15 5 19-5-3 9-16 4-13-5z" fill="#12191d"/><path d="M94 52v40" stroke="#b5a16e" stroke-width="3"/><path d="M65 197h57v14H65z" fill="#58472e" stroke="#b5a16e"/><path d="M89 197h15v14H89z" fill="#b5a16e"/></svg></div></div>${weapons}<div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div>`;
 }
 
 $('classSelect').innerHTML=classes.map(([name],i)=>`<option value="${i}">${name}</option>`).join('');
 $('raidSelect').innerHTML=raids.map((raid,i)=>`<option value="${i}">${raid.name}</option>`).join('');
 $('bossSelect').onchange=event=>{state.boss=Number(event.target.value);contextChanged();};
-$('reference').onclick=()=>$('aboutDialog').showModal();
 $('raidSelect').onchange=event=>{state.raid=Number(event.target.value);state.boss=0;contextChanged();};
 function renderSpecs(){$('specSelect').innerHTML=classes[state.classIndex][2].map((name,i)=>`<option value="${i}">${name}</option>`).join('');}
 $('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);state.specIndex=0;renderSpecs();contextChanged();};
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
-$('about').onclick=()=>$('aboutDialog').showModal();$('closeAbout').onclick=()=>$('aboutDialog').close();
-$('aboutDialog').onclick=event=>{if(event.target===$('aboutDialog')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.target.close();}};
 renderSpecs();generate();render();
 
 async function loadLiveData(){
@@ -190,14 +192,13 @@ async function loadLiveData(){
     if(data.schemaVersion!==1||data.source!=='warcraftlogs'||!Array.isArray(data.snapshots)||!data.snapshots.length)throw Error('Unsupported live dataset');
     for(const snapshot of data.snapshots){for(const player of snapshot.players){if(!/^https:\/\/forever\.warcraftlogs\.com\/reports\/[a-zA-Z0-9]+#fight=[0-9]+$/.test(player.reportURL))throw Error('Invalid source link');}}
     liveDataset=data;
+    if(typeof ItemTooltips!=='undefined')ItemTooltips.configure(data.items);
     for(const raid of raids){const zone=data.catalog.find(z=>z.id===raid.zone);if(zone?.encounters?.length)raid.bosses=zone.encounters.map(e=>e.name);}
     const first=data.snapshots[0];state.raid=raids.findIndex(r=>r.zone===first.zoneID);state.classIndex=first.classIndex;state.specIndex=first.specIndex;
     state.boss=raids[state.raid].bosses.indexOf(first.encounterName);
     $('classSelect').value=String(state.classIndex);renderSpecs();$('specSelect').value=String(state.specIndex);$('raidSelect').value=String(state.raid);
-    document.querySelector('.demo').textContent='Warcraft Logs · реальные данные';
     document.querySelector('.demo-caption').textContent='Обновлено: '+new Date(data.generatedAt).toLocaleString('ru-RU');
     document.querySelector('#playersView .section-heading p').textContent='Один лучший результат на персонажа · Warcraft Logs';
-    document.querySelector('footer>span:nth-child(2)').textContent='Источник: Warcraft Logs';
     contextChanged();
   }catch(error){document.querySelector('.demo-caption').textContent='Реальные данные не загружены · показана демонстрация';console.warn('Live dataset unavailable; demo remains labeled.');}
 }

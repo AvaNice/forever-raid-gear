@@ -25,13 +25,11 @@ if(row){
  const all=Array.isArray(source)?source:Object.values(source??{}).flatMap(v=>Array.isArray(v)?v:[]);
  const actor=all.find(p=>p.name===row.name);
  if(actor){
-  const buffs=await query('query($code:String!,$fight:Int!,$source:Int!){reportData{report(code:$code){table(fightIDs:[$fight],dataType:Buffs,sourceID:$source)}}}',{code:ref.code,fight:ref.fightID,source:actor.id});
-  console.log('BUFF TABLE',JSON.stringify(buffs?.reportData?.report?.table).slice(0,12000));
+  const buffs=await query(`query($code:String!,$fight:Int!,$source:Int!){reportData{report(code:$code){fights(fightIDs:[$fight]){id startTime endTime} buffs:table(fightIDs:[$fight],dataType:Buffs,sourceID:$source) casts:table(fightIDs:[$fight],dataType:Casts,sourceID:$source)}} rateLimitData{${fields}}}`,{code:ref.code,fight:ref.fightID,source:actor.id});
+  console.log('CONSUMABLE COST',JSON.stringify(buffs?.rateLimitData));
+  console.log('CONSUMABLE TABLES',JSON.stringify(buffs?.reportData?.report).slice(0,22000));
  }
 
- const game=await query('query($id:Int!){characterData{character(id:$id){gameData}}}',{id:row.id});
- const data=game?.characterData?.character?.gameData;
- console.log('CHARACTER GAME DATA FIELDS',data?Object.keys(data).join(','):'none','RACE',JSON.stringify(data?.race??data?.character?.race??null));
  const events=await query('query($code:String!,$fight:Int!){reportData{report(code:$code){events(fightIDs:[$fight],dataType:CombatantInfo,limit:1){data}}}}',{code:ref.code,fight:ref.fightID});
  const event=events?.reportData?.report?.events?.data?.[0];
  console.log('COMBATANT EVENT FIELDS',Object.keys(event??{}).join(','),'RACE',JSON.stringify(event?.race??event?.raceID??null));

@@ -63,6 +63,8 @@ const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',sampl
 try{const saved=Number(localStorage.getItem('forever-gear-sample-size'));if(Number.isInteger(saved)&&saved>=1&&saved<=50)state.sampleSize=saved;}catch{}
 let roster=[];
 let liveDataset=null;
+const snapshotRequests=new Map();
+const raidPlanState={bosses:new Map(),hours:3,attempts:1,threshold:30,excluded:new Set(),activeRequests:0,plan:null};
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function gearSampleSize(){return roster.filter(p=>p.equipment[state.slot]?.length).length;}
 function rankingMetric(){return (state.classIndex===0&&state.specIndex===1||state.classIndex===4&&state.specIndex<2||state.classIndex===5&&state.specIndex===2||state.classIndex===8&&state.specIndex===3)?'hps':'dps';}
@@ -110,17 +112,43 @@ function popularity(){
 function setTab(tab){state.tab=tab;renderMain();}
 function choosePlayer(index){state.talentTree=null;state.player=index;state.detail='player';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});}
 function contextChanged(){state.talentTree=null;bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();if(liveDataset)ensureSnapshot();}
-async function ensureSnapshot(){
- const snapshot=realSnapshot();if(!snapshot?.dataFile||snapshot.players||snapshot.fetching)return;
+async function fetchSnapshot(snapshot){
+ if(!snapshot?.dataFile||snapshot.players)return;
+ if(snapshotRequests.has(snapshot))return snapshotRequests.get(snapshot);
  if(!/^snapshots\/[0-9-]+\.json$/.test(snapshot.dataFile))return;
  snapshot.fetching=true;
+ const pending=(async()=>{
  try{
   const response=await fetch('./data/'+snapshot.dataFile+'?v='+encodeURIComponent(liveDataset.generatedAt),{cache:'no-cache'});if(!response.ok)throw Error('Snapshot unavailable');
   const data=await response.json();if(data.classIndex!==snapshot.classIndex||data.specIndex!==snapshot.specIndex||data.encounterID!==snapshot.encounterID||(data.metric??'dps')!==(snapshot.metric??'dps')||!Array.isArray(data.players))throw Error('Invalid snapshot');
   for(const p of data.players)if(!/^https:\/\/forever\.warcraftlogs\.com\/reports\/[a-zA-Z0-9]+#fight=[0-9]+$/.test(p.reportURL))throw Error('Invalid source');
   Object.assign(snapshot,data,{fetching:false});
+  delete snapshot.fetchError;
  }catch{snapshot.fetching=false;snapshot.fetchError=true;}
+ })();snapshotRequests.set(snapshot,pending);try{await pending;}finally{snapshotRequests.delete(snapshot);}
+}
+async function ensureSnapshot(){
+ const snapshot=realSnapshot();await fetchSnapshot(snapshot);
  if(realSnapshot()===snapshot){generate();render();}
+}
+function renderRaidPlan(){
+ if(typeof RaidPlan==='undefined')return;
+ const raid=raids[state.raid],bossList=liveDataset?.catalog?.find(z=>z.id===raid.zone)?.encounters??raid.bosses.map((name,id)=>({id,name}));
+ const signature=bossList.map(b=>b.id).join(',');let selection=raidPlanState.bosses.get(raid.zone);
+ if(!selection||selection.signature!==signature){selection={signature,ids:new Set(bossList.map(b=>b.id))};raidPlanState.bosses.set(raid.zone,selection);}
+ const snapshots=bossList.filter(b=>selection.ids.has(b.id)).map(b=>({...b,snapshot:liveDataset?.snapshots.find(s=>s.zoneID===raid.zone&&s.encounterID===b.id&&s.classIndex===state.classIndex&&s.specIndex===state.specIndex&&(s.metric??'dps')===rankingMetric())}));
+ const options={...raidPlanState,top:Math.min(state.sampleSize,liveDataset?.limits?.consumables??20),raidName:raid.name};
+ const plan=RaidPlan.build(snapshots.map(b=>({id:b.id,name:b.name,players:b.snapshot?.players??[]})),liveDataset?.consumableCatalog??{},options);raidPlanState.plan=plan;
+ const loading=snapshots.filter(b=>b.snapshot?.dataFile&&!b.snapshot.players&&!b.snapshot.fetchError);
+ $('raidPlanView').innerHTML=RaidPlan.controls(bossList,selection.ids,plan.options)+RaidPlan.render(plan,raidPlanState.excluded,loading.length);
+ const refresh=()=>renderRaidPlan();
+ $('planAll').onclick=()=>{selection.ids=new Set(bossList.map(b=>b.id));refresh();};$('planNone').onclick=()=>{selection.ids.clear();refresh();};
+ $('planRetry').hidden=!snapshots.some(b=>b.snapshot?.fetchError);$('planRetry').onclick=()=>{snapshots.forEach(b=>{if(b.snapshot)delete b.snapshot.fetchError;});refresh();};
+ $('raidPlanView').querySelectorAll('[data-plan-boss]').forEach(input=>input.onchange=()=>{const id=Number(input.dataset.planBoss);input.checked?selection.ids.add(id):selection.ids.delete(id);refresh();});
+ for(const [id,key,min,max]of [['planHours','hours',.25,12],['planAttempts','attempts',1,20],['planThreshold','threshold',1,100]])$(id).onchange=e=>{const n=Number(e.target.value);if(!Number.isFinite(n))return;raidPlanState[key]=Math.max(min,Math.min(max,key==='hours'?n:Math.floor(n)));refresh();};
+ $('raidPlanView').querySelectorAll('[data-plan-item]').forEach(input=>{input.onclick=e=>e.stopPropagation();input.onchange=()=>{const id=Number(input.dataset.planItem);input.checked?raidPlanState.excluded.delete(id):raidPlanState.excluded.add(id);refresh();};});
+ const copy=$('planCopy');if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(RaidPlan.copyText(raidPlanState.plan,raidPlanState.excluded));const status=$('planCopyStatus');if(status)status.textContent='Список скопирован.';}catch{const status=$('planCopyStatus');if(status)status.textContent='Не удалось скопировать. Можно выделить список вручную.';}};
+ for(const entry of loading.filter(b=>!b.snapshot.fetching).slice(0,Math.max(0,3-raidPlanState.activeRequests))){raidPlanState.activeRequests++;fetchSnapshot(entry.snapshot).finally(()=>{raidPlanState.activeRequests--;if(state.tab==='raidPlan')renderRaidPlan();});}
 }
 function render(){
   const cls=classes[state.classIndex];
@@ -140,12 +168,18 @@ function renderMain(){
   $('sampleSize').value=String(state.sampleSize);$('sampleSizeValue').textContent='Топ '+state.sampleSize;
   $('playersTab').textContent='Топ '+state.sampleSize+' игроков';$('playersHeading').textContent='Топ '+state.sampleSize+' игроков';
   $('rankingLabel').textContent='Рейтинг по '+metricLabel();
+  const planning=state.tab==='raidPlan';
+  document.querySelector('.app').classList.toggle('planner-mode',planning);
+  $('raidPlanView').hidden=!planning;$('raidPlanTab').classList.toggle('active',planning);$('raidPlanTab').setAttribute('aria-pressed',planning);
+  $('bossName').textContent=planning?raids[state.raid].name:bosses[state.boss];$('crumb').textContent=planning?'Расходники на рейд':bosses[state.boss];
+  $('heroHint').textContent=planning?'Отметь боссов и настрой запас расходников на рейд.':'Выбери слот слева или ниже, чтобы посмотреть популярные предметы.';
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
   $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';$('consumablesView').hidden=state.tab!=='consumables';
   $('consumablesTab').classList.toggle('active',state.tab==='consumables');$('consumablesTab').setAttribute('aria-pressed',state.tab==='consumables');
   if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster.filter(p=>p.rank<=(liveDataset?.limits?.consumables??20)));$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
+  if(planning){renderRaidPlan();return;}
   $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
   $('slots').querySelectorAll('button').forEach(button=>button.onclick=()=>{state.slot=button.dataset.slot;state.item=null;state.detail='player';renderMain();renderDetail();});
   $('slotTitle').textContent=slotLabel(state.slot);
@@ -205,6 +239,7 @@ function renderSpecs(){$('specSelect').innerHTML=classes[state.classIndex][2].ma
 $('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);state.specIndex=liveDataset?.snapshots.find(s=>s.classIndex===state.classIndex)?.specIndex??0;renderSpecs();$('specSelect').value=String(state.specIndex);contextChanged();};
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
 $('consumablesTab').onclick=()=>setTab('consumables');
+$('raidPlanTab').onclick=()=>setTab('raidPlan');
 $('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>50)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
 renderSpecs();generate();render();

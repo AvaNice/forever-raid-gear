@@ -28,3 +28,10 @@ test('Sample slider accepts individual ranks, filters by actual rank and makes n
  vm.runInContext("liveDataset.snapshots[0].players=[{...fixturePlayer,rank:2},{...fixturePlayer,rank:18},{...fixturePlayer,rank:48}];generate();render();",f.context);assert.equal(vm.runInContext('roster.length',f.context),1);
  vm.runInContext("$('sampleSize').oninput({target:{value:'1'}})",f.context);assert.equal(vm.runInContext('roster.length',f.context),0);assert.ok(f.elements.get('inspector').innerHTML.includes('топ-1'));assert.ok(!f.elements.get('inspector').innerHTML.includes('Загружается выбранная выборка'));
 });
+test('Raid planner initially selects every boss, supports clearing, and changes no WCL data',()=>{
+ const f=fixture();vm.runInContext(fs.readFileSync(__dirname+'/raid-plan.js','utf8'),f.context);
+ vm.runInContext("liveDataset.catalog=[{id:3002,encounters:[{id:3337,name:'First'},{id:3338,name:'Second'}]}];liveDataset.snapshots[0].players=[fixturePlayer];setTab('raidPlan');",f.context);
+ assert.equal(vm.runInContext('raidPlanState.bosses.get(3002).ids.size',f.context),2);assert.equal(f.waiting.length,0);
+ vm.runInContext("$('planNone').onclick()",f.context);assert.equal(vm.runInContext('raidPlanState.bosses.get(3002).ids.size',f.context),0);assert.ok(f.elements.get('raidPlanView').innerHTML.includes('Отметь хотя бы одного'));
+ vm.runInContext("$('planAll').onclick()",f.context);assert.equal(vm.runInContext('raidPlanState.bosses.get(3002).ids.size',f.context),2);
+});

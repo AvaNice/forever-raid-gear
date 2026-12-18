@@ -1,0 +1,72 @@
+'use strict';
+globalThis.RaidPlan=(()=>{
+ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const labels={flask:'Фласки',elixir:'Эликсиры',food:'Еда',weapon:'Усиления оружия',potion:'Зелья',explosive:'Взрывчатка',other:'Другие расходники'};
+ const icon=e=>typeof e.iconURL==='string'&&/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(e.iconURL)?`<img src="${esc(e.iconURL)}" alt="" decoding="async">`:'✦';
+ function quantile(values){const sorted=[...values].sort((a,b)=>a-b);return sorted.length?sorted[Math.ceil(sorted.length*.75)-1]:0;}
+ function analyzeBoss(boss,catalog,options){
+  const players=(boss.players??[]).filter(p=>p.rank<=options.top&&p.consumables?.status==='available');
+  const castPlayers=players.filter(p=>p.consumables.castsAvailable),stats=new Map(),unresolved=new Map();
+  for(const p of players){
+   const own=new Map();
+   for(const e of p.consumables.effects??[]){
+    if(!e.itemID){if(e.activeAtStart||e.casts>0){const u=unresolved.get(e.spellID)??{...e,players:0};u.players++;unresolved.set(e.spellID,u);}continue;}
+    const meta=catalog[e.itemID]??{},buff=meta.buffs?.[e.spellID]??{};
+    const entry=own.get(e.itemID)??{...e,...buff,groupKey:meta.groupKey??(e.category==='flask'?'flask':e.category==='food'?'food':`item:${e.itemID}`),start:false,casts:0};
+    entry.start||=!!(e.observedBuff&&e.activeAtStart);entry.casts=Math.max(entry.casts,Number(e.casts)||0);own.set(e.itemID,entry);
+   }
+   for(const [id,e]of own){const stat=stats.get(id)??{...e,prepUsers:0,castUsers:0,casts:[]};if(e.start)stat.prepUsers++;if(p.consumables.castsAvailable&&e.casts>0)stat.castUsers++;stat.casts.push({player:p,number:e.casts});stats.set(id,stat);}
+  }
+  const prepGroups=new Map(),combat=[];
+  for(const stat of stats.values()){
+   stat.prepTotal=players.length;stat.castTotal=castPlayers.length;
+   if(players.length&&stat.prepUsers/players.length*100>=options.threshold){const previous=prepGroups.get(stat.groupKey);if(!previous||stat.prepUsers>previous.prepUsers||stat.prepUsers===previous.prepUsers&&stat.itemID<previous.itemID)prepGroups.set(stat.groupKey,stat);}
+   if(castPlayers.length&&stat.castUsers/castPlayers.length*100>=options.threshold){const values=castPlayers.map(p=>stat.casts.find(c=>c.player===p)?.number??0);combat.push({...stat,perAttempt:Math.max(1,quantile(values))});}
+  }
+  return {...boss,available:players.length,castsAvailable:castPlayers.length,prep:[...prepGroups.values()],combat,unresolved:[...unresolved.values()].filter(e=>e.players/Math.max(1,players.length)*100>=options.threshold)};
+ }
+ function build(bosses,catalog={},input={}){
+  const options={top:Math.max(1,Math.min(20,Number(input.top)||20)),hours:Math.max(.25,Math.min(12,Number(input.hours)||3)),attempts:Math.max(1,Math.min(20,Math.floor(Number(input.attempts)||1))),threshold:Math.max(1,Math.min(100,Number(input.threshold)||30)),raidName:String(input.raidName??'')};
+  const analyzed=bosses.map(b=>analyzeBoss(b,catalog,options)),rows=new Map(),active=new Map(),unknown=new Map();
+  const segment=options.hours*3600/Math.max(1,bosses.length)/options.attempts;
+  function get(e,boss,phase){
+   let row=rows.get(e.itemID);if(!row){row={...e,quantity:0,unknownQuantity:false,bosses:[],unit:e.category==='weapon'?'нанес.':'шт.'};rows.set(e.itemID,row);}
+   if(!row.bosses.some(b=>b.id===boss.id&&b.phase===phase))row.bosses.push({id:boss.id,name:boss.name,phase,users:phase==='prep'?e.prepUsers:e.castUsers,total:phase==='prep'?e.prepTotal:e.castTotal});
+   return row;
+  }
+  for(let bi=0;bi<analyzed.length;bi++){
+   const boss=analyzed[bi];
+   for(const e of boss.unresolved){const u=unknown.get(e.spellID)??{...e,bosses:[]};u.bosses.push(boss.name);unknown.set(e.spellID,u);}
+   for(let attempt=0;attempt<options.attempts;attempt++){
+    const start=(bi*options.attempts+attempt)*segment,end=start+segment;
+    for(const e of boss.prep){
+     const row=get(e,boss,'prep'),duration=Number(e.durationSeconds);
+     if(!Number.isFinite(duration)||!(duration>0)){row.unknownQuantity=true;continue;}
+     // Short buffs and protective potions receive a per-pull reserve, not full-raid uptime.
+     if(duration<300||e.category==='potion'||e.category==='explosive'){row.quantity++;continue;}
+     let buff=active.get(e.groupKey);
+     if(!buff||buff.itemID!==e.itemID||buff.expires<=start){row.quantity++;buff={itemID:e.itemID,expires:start+duration,survivesDeath:e.survivesDeath};active.set(e.groupKey,buff);}
+     while(buff.expires<end-.001){row.quantity++;buff.expires+=duration;}
+    }
+    for(const e of boss.combat){
+     if(boss.prep.some(p=>p.itemID===e.itemID&&p.durationSeconds>=300&&p.category!=='potion'))continue;
+     get(e,boss,'combat').quantity+=e.perAttempt;
+    }
+    if(attempt<options.attempts-1)for(const [group,buff]of active)if(buff.survivesDeath!==true)active.delete(group);
+   }
+  }
+  return {options,rows:[...rows.values()].sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name)),unresolved:[...unknown.values()],bosses:analyzed,covered:analyzed.filter(b=>b.available>0).length,missing:analyzed.filter(b=>!b.available).map(b=>b.name),missingCasts:analyzed.filter(b=>b.available&&!b.castsAvailable).map(b=>b.name)};
+ }
+ function controls(bosses,selected,options){
+  return `<div class="plan-heading"><h2>Расходники на рейд</h2><p>Химия по топ-${options.top} выбранной специализации</p></div><div class="plan-controls"><label>Длительность, часов<input id="planHours" type="number" min="0.25" max="12" step="0.25" value="${options.hours}"></label><label>Попыток на босса<input id="planAttempts" type="number" min="1" max="20" step="1" value="${options.attempts}"></label><label>Популярность от, %<input id="planThreshold" type="number" min="1" max="100" step="1" value="${options.threshold}"></label></div><div class="plan-actions"><button id="planAll">Выбрать всех</button><button id="planNone">Снять все</button><button id="planRetry" hidden>Повторить загрузку</button></div><div class="plan-bosses">${bosses.map(b=>`<label class="plan-boss"><input type="checkbox" data-plan-boss="${Number(b.id)}" ${selected.has(b.id)?'checked':''}><span>${esc(b.name)}</span></label>`).join('')}</div>`;
+ }
+ function render(plan,excluded=new Set(),loading=0){
+  if(!plan.bosses.length)return '<div class="empty-state">Отметь хотя бы одного босса.</div>';
+  const records={};for(const row of plan.rows)records[`consumable-${row.itemID}`]={id:row.itemID,name:row.name,quality:'common',slot:'Расходник',effects:row.description?[row.description]:[],stats:[],source:'wowsims Forever',sourceURL:'https://github.com/wowsims/forever'};if(typeof ItemTooltips!=='undefined')ItemTooltips.register(records);
+  return `<div class="plan-result"><div class="section-heading"><div><h2>Взять с собой</h2><p>${plan.bosses.length} боссов · ${plan.options.hours} ч · ${plan.options.attempts} попыток на босса</p></div><button id="planCopy" ${plan.rows.length?'':'disabled'}>Скопировать</button></div>${loading?`<p class="plan-loading">Загружаются выборки: ${loading}…</p>`:''}${plan.missing.length?`<p class="plan-warning">Расчёт покрывает ${plan.covered} из ${plan.bosses.length} выбранных боссов. Ещё нет данных: ${plan.missing.map(esc).join(', ')}.</p>`:''}${plan.missingCasts.length?`<p class="plan-warning">Применения в бою пока не получены: ${plan.missingCasts.map(esc).join(', ')}.</p>`:''}<p class="plan-basis">Это оценка запаса. Время распределено поровну между выбранными боссами. Зелья — по 75-му процентилю применений. Длительные баффы учитываются по времени; повторные попытки считаются вайпами. Для оружейных усилений указаны нанесения.</p>${plan.rows.length?plan.rows.map(row=>`<details class="plan-item ${excluded.has(row.itemID)?'excluded':''}"><summary><input type="checkbox" data-plan-item="${row.itemID}" aria-label="Включить ${esc(row.name)}" ${excluded.has(row.itemID)?'':'checked'}><span class="item-icon" tabindex="0" data-tooltip-item="consumable-${row.itemID}">${icon(row)}</span><span class="plan-item-name">${esc(row.name)}<small>${labels[row.category]??'Расходник'} · ${new Set(row.bosses.map(b=>b.id)).size} боссов</small></span><strong class="plan-quantity">${row.unknownQuantity?'уточнить':row.quantity+' '+row.unit}</strong></summary><div class="plan-evidence">${row.bosses.map(b=>`<span>${esc(b.name)}: ${b.users} из ${b.total} · ${b.phase==='prep'?'на старте':'применяли в бою'}</span>`).join('')}${row.unknownQuantity?'<p>Длительность эффекта не определена — количество не угадываем.</p>':''}</div></details>`).join(''):'<div class="empty-state">По доступным данным нет расходников с выбранной популярностью.</div>'}${plan.unresolved.length?`<div class="plan-unresolved"><h3>Уточнить перед рейдом</h3>${plan.unresolved.map(e=>`<p>${esc(e.name)} — точный предмет не определён (${e.bosses.map(esc).join(', ')}).</p>`).join('')}</div>`:''}<div id="planCopyStatus" aria-live="polite"></div></div>`;
+ }
+ function copyText(plan,excluded=new Set()){
+  return [`Расходники${plan.options.raidName?' · '+plan.options.raidName:''}: ${plan.options.hours} ч, ${plan.options.attempts} попыток на босса`,`Боссы: ${plan.bosses.map(b=>b.name).join(', ')}`,...plan.rows.filter(r=>!excluded.has(r.itemID)).map(r=>`${r.name} — ${r.unknownQuantity?'количество уточнить':r.quantity+' '+r.unit}`),...(plan.missing.length?[`Нет данных: ${plan.missing.join(', ')}`]:[]),...plan.unresolved.map(e=>`${e.name} — точный предмет уточнить`)].join('\n');
+ }
+ return {build,controls,render,copyText,quantile};
+})();

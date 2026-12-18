@@ -42,7 +42,7 @@ globalThis.ItemTooltips=(()=>{
     else lines.push('<div class="tt-note">База предметов может не содержать часть эффектов.</div>');
     if(meta.stale)lines.push('<div class="tt-note">Источник временно недоступен. Показана сохранённая версия.</div>');
     const link=safeLink(meta.sourceURL);
-    lines.push(`<div class="tt-source">${link?`<a href="${esc(link)}" target="_blank" rel="noreferrer">Характеристики: ${esc(meta.source??'TheWoWDB')} ↗</a>`:'Характеристики: '+esc(meta.source??'TheWoWDB')}<span>ID ${esc(id)}${meta.build?' · '+esc(meta.build):''}</span></div>`);
+    lines.push(`<div class="tt-source">${link?`<a href="${esc(link)}" target="_blank" rel="noreferrer">Характеристики: ${esc(meta.source??'TheWoWDB')} ↗</a>`:'Характеристики: '+esc(meta.source??'TheWoWDB')}<span>ID ${esc(meta.id??id)}${meta.build?' · '+esc(meta.build):''}</span></div>`);
     return lines.join('');
   }
   function hide(){if(anchor)anchor.removeAttribute('aria-describedby');anchor=null;if(box)box.hidden=true;}

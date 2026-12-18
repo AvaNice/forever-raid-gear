@@ -34,9 +34,10 @@ jobs:
           node --check tooltips.js
           node --check talents-ui.js
           node --check consumables-ui.js
+          node --check raid-plan.js
           node check.cjs
           node --test collector/*.test.mjs
-          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs
+          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs
       - name: Restore durable queue and snapshots
         run: node collector/state.mjs restore
       - uses: actions/cache@v4
@@ -82,6 +83,8 @@ jobs:
           if [ -f data/live.json ]; then
             node collector/enrich-consumables.mjs
           fi
+      - name: Add verified consumable planning metadata
+        run: node collector/enrich-consumable-catalog.mjs
       - name: Split snapshots and persist queue
         run: |
           node collector/publish.mjs
@@ -93,7 +96,7 @@ jobs:
       - name: Prepare public files
         run: |
           mkdir public
-          cp index.html style.css app.js tooltips.js talents-ui.js consumables-ui.js public/
+          cp index.html style.css app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js public/
           cp -r LICENSES public/
           sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then

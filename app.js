@@ -167,7 +167,7 @@ function renderDetail(){
   }
   const p=roster[state.player];
   const panelTabs=`<div class="player-panel-tabs"><button data-player-panel="gear" class="${state.playerPanel==='gear'?'active':''}">Экипировка</button><button data-player-panel="talents" class="${state.playerPanel==='talents'?'active':''}">Таланты</button></div>`;
-  $('inspector').innerHTML=panelTabs+(state.playerPanel==='talents'?playerHeader(p)+(typeof TalentView!=='undefined'?TalentView.render(p,state.talentTree):'<div class="empty-state">Таланты ещё не загружены.</div>'):paperdoll(p));
+  $('inspector').innerHTML=panelTabs+(state.playerPanel==='talents'?playerHeader(p)+(typeof TalentView!=='undefined'?TalentView.render(p,state.talentTree):'<div class="empty-state">Таланты ещё не загружены.</div>'):paperdoll(p)+(typeof ConsumeView!=='undefined'?ConsumeView.player(p,liveDataset?.limits?.consumables??20):''));
   $('inspector').querySelectorAll('[data-player-panel]').forEach(button=>button.onclick=()=>{state.playerPanel=button.dataset.playerPanel;renderDetail();});
   $('inspector').querySelectorAll('[data-build-tree]').forEach(button=>button.onclick=()=>{state.talentTree=Number(button.dataset.buildTree);renderDetail();});
   if(liveDataset){

@@ -9,3 +9,5 @@
 .queue-status{grid-column:1/3;color:#9e9682;font-size:10px;padding:0 0 7px}.tabs{flex-wrap:wrap}.content-head{flex-wrap:wrap}
 
 .sidebar .queue-status{grid-column:1/-1;padding:0}.queue-status:empty{display:none}
+
+.player-consumables{border:1px solid #78663b;background:#1a1b15;padding:10px;margin-top:12px;box-shadow:inset 0 0 0 2px #0f100c}.player-consumables h3{margin:0 0 10px;color:#e5ca83;font:16px Georgia}.player-consume-group+h4{margin-top:12px}.player-consume-group h4{font-size:10px;font-weight:400;color:#a89c7c;margin:12px 0 6px}.player-consume-row{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 0;border-top:1px solid #383929}.player-consume-row .item-icon{width:28px;height:28px;border-color:#93845b;font-size:17px}.player-consume-name{font-size:11px;color:#e1d6b7;flex:1;min-width:0;overflow-wrap:anywhere}.player-consume-name small{display:block;color:#a2977b;font-size:9px}.player-consume-count{color:#d7c58e;font-size:11px}

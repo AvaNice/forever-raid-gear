@@ -16,7 +16,21 @@ globalThis.ConsumeView=(()=>{
     return `<details class="consume-row"><summary><span class="item-icon">${icon}</span><span class="consume-name"><strong>${esc(row.name)}</strong><small>${groups[row.category]??'Расходник'}${!row.itemID?' · точный предмет не определён':''}${!during&&row.atStart?' · с начала боя у '+row.atStart:''}</small></span><span class="item-count">${denominator?Math.round(row.players.length/denominator*100):0}%<small>${row.players.length} из ${denominator}</small></span></summary><div class="consume-owners">${row.players.map(index=>`<button data-consumer="${index}">#${players[index].rank} ${esc(players[index].rawName??players[index].name)}</button>`).join('')}</div></details>`;
    }).join(''):'<div class="empty-state">Подтверждённые применения не найдены в доступных данных.</div>'}</section>`;
   }
-  return `<div class="section-heading"><div><h2>Расходники топа на этом боссе</h2><p>Данные доступны у ${available} из ${players.length} игроков. Это наблюдаемое использование, а не обязательный список.</p></div></div>${section('Подготовка к боссу','Фласки, эликсиры и еда, действовавшие в выбранных боях. Отметка «с начала боя» подтверждает наличие эффекта на старте.',false)}${section('Применения в бою','Зелья и другие расходники с подтверждённым событием применения.',true)}`;
+  return `<div class="section-heading"><div><h2>Расходники топа на этом боссе</h2></div></div>${section('Подготовка к боссу','Фласки, эликсиры и еда, действовавшие в выбранных боях. Отметка «с начала боя» подтверждает наличие эффекта на старте.',false)}${section('Применения в бою','Зелья и другие расходники с подтверждённым событием применения.',true)}`;
  }
- return {render,aggregate};
+ function player(p,limit=20){
+  const heading='<h3>Расходники игрока</h3>';
+  if(p.consumables?.status!=='available')return `<section class="player-consumables">${heading}<p class="description">${p.rank>limit?'Расходники собираются для топ‑'+limit+'.':'Расходники ещё не загружены.'}</p></section>`;
+  const effects=p.consumables.effects??[];
+  function group(title,rows,during=false){
+   if(!rows.length)return '';
+   return `<div class="player-consume-group"><h4>${title}</h4>${rows.map(e=>{
+    const url=typeof e.iconURL==='string'&&/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(e.iconURL)?e.iconURL:null;
+    return `<div class="player-consume-row"><span class="item-icon">${url?`<img src="${esc(url)}" alt="" decoding="async">`:'✦'}</span><span class="player-consume-name">${esc(e.name)}${!e.itemID?'<small>Точный предмет не определён</small>':''}</span>${during?`<span class="player-consume-count">×${Number(e.casts)||1}</span>`:''}</div>`;
+   }).join('')}</div>`;
+  }
+  const body=group('На старте боя',effects.filter(e=>e.observedBuff&&e.activeAtStart))+group('Применения в бою',effects.filter(e=>e.casts>0),true)+group('Эффекты в бою',effects.filter(e=>e.observedBuff&&!e.activeAtStart&&!e.casts));
+  return `<section class="player-consumables">${heading}${body||'<p class="description">Распознанные расходники в логе не найдены.</p>'}</section>`;
+ }
+ return {render,aggregate,player};
 })();

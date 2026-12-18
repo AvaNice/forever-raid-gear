@@ -45,7 +45,10 @@ jobs:
             item-metadata-v3-
             item-metadata-v2-
             item-metadata-v1-
+      - name: Materialize saved snapshots
+        run: node collector/materialize.mjs
       - name: Collect public Warcraft Logs data
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
@@ -60,12 +63,14 @@ jobs:
             echo 'Initial demo deployment: API credentials are not configured.'
           fi
       - name: Enrich real items with icons and stats
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
         run: |
           if [ -f data/live.json ]; then
             node collector/enrich.mjs
             node collector/enrich-talents.mjs
           fi
       - name: Collect observed consumables
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}

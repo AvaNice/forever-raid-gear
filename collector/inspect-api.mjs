@@ -20,6 +20,15 @@ if(row){
  const ref=row.report;
  const details=await query(`query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true)}} rateLimitData{${fields}}}`,{code:ref.code,fight:ref.fightID});
  console.log('PLAYER DETAILS COST',JSON.stringify(details?.rateLimitData));
+ const pd=details?.reportData?.report?.playerDetails;
+ const source=pd?.data?.playerDetails??pd?.playerDetails??pd?.data??pd;
+ const all=Array.isArray(source)?source:Object.values(source??{}).flatMap(v=>Array.isArray(v)?v:[]);
+ const actor=all.find(p=>p.name===row.name);
+ if(actor){
+  const buffs=await query('query($code:String!,$fight:Int!,$source:Int!){reportData{report(code:$code){table(fightIDs:[$fight],dataType:Buffs,sourceID:$source)}}}',{code:ref.code,fight:ref.fightID,source:actor.id});
+  console.log('BUFF TABLE',JSON.stringify(buffs?.reportData?.report?.table).slice(0,12000));
+ }
+
  const game=await query('query($id:Int!){characterData{character(id:$id){gameData}}}',{id:row.id});
  const data=game?.characterData?.character?.gameData;
  console.log('CHARACTER GAME DATA FIELDS',data?Object.keys(data).join(','):'none','RACE',JSON.stringify(data?.race??data?.character?.race??null));

@@ -42,7 +42,7 @@ export async function createAPI(config){
   gate.check(cost,database);
   if(!query.includes('rateLimitData')){const end=query.lastIndexOf('}');query=query.slice(0,end)+` rateLimitData{${quotaFields}}`+query.slice(end);}
   const r=await fetch('https://www.warcraftlogs.com/api/v2/client',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(60000)});
-  if(r.status===429)throw new QuotaPause('API rate limit reached');
+  if(r.status===429){const pause=new QuotaPause('API rate limit reached');pause.retryAt=Date.now()+Math.max(1,Number(r.headers.get('retry-after'))||60)*1000;throw pause;}
   if(!r.ok){gate.update(null,cost);throw Error(`API HTTP ${r.status}`);}
   const body=await r.json();gate.update(body.data?.rateLimitData,cost);
   if(body.errors?.length||!body.data)throw Error('GraphQL query rejected');

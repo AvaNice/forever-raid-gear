@@ -68,6 +68,10 @@ test('An unavailable report leaves a real ranking gap instead of moving lower pl
  const snapshot=await collectTarget(target,{},config,{rankings:async()=>({rankings:[row(0),{...row(1),report:null},row(2)],hasMorePages:false}),details:detail,checkpoint:async()=>{}});
  assert.deepEqual(snapshot.players.map(p=>p.rank),[1,3]);assert.equal(snapshot.coverageDepth,1);
 });
+test('A removed report does not discard other players or exceed ten attempted downloads',async()=>{
+ let calls=0;const snapshot=await collectTarget({...target,requestedDepth:50},{},config,{rankings:async()=>({rankings:Array.from({length:50},(_,i)=>row(i)),hasMorePages:false}),details:async(row)=>{calls++;if(row.name==='Player1')throw Error('Removed report');return detail();},checkpoint:async()=>{}});
+ assert.equal(calls,10);assert.equal(snapshot.players.length,9);assert.deepEqual(snapshot.players.map(p=>p.rank),[1,3,4,5,6,7,8,9,10]);
+});
 test('Application and database budgets stop independently and include the current request',()=>{
  const gate=new QuotaGate(config);gate.stage(20);gate.update({limitPerHour:1000,pointsSpentThisHour:100,databaseLimitPerHour:250,databasePointsSpentThisHour:236,currentRequest:{total:5.01,database:5}},6);
  assert.equal(gate.quota.pointsSpentThisHour,105.01);assert.equal(gate.quota.databasePointsSpentThisHour,241);assert.throws(()=>gate.check(6,5),QuotaPause);assert.doesNotThrow(()=>gate.check(2,0));

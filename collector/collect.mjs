@@ -18,7 +18,7 @@ const reports=await readJSON('.cache/report-details.json',{});
 api.gate.stage(stageBudget('rankings',config,api.gate.quota));
 console.log(`Ranking budget: ${api.gate.stageLimit} of ${api.gate.quota.limitPerHour} hourly application points.`);
 const checkpoint=()=>writeJSON('.queue/state.json',state);
-let completed=0,paused=null;const visited=new Set();
+let completed=0,paused=null,retryUntil=0;const visited=new Set();
 while(true){
  const target=dueTargets(targets,state,[...snapshots.values()],config).find(t=>!visited.has(`${targetKey(t)}:${t.requestedDepth}`));if(!target)break;
  visited.add(`${targetKey(target)}:${target.requestedDepth}`);
@@ -37,12 +37,13 @@ while(true){
    }
   });
   snapshots.set(key,snapshot);completed++;console.log(`Collected ${key} ${target.className}/${target.specName}: ${snapshot.players.length} players; coverage ${snapshot.coverageDepth}/${config.limit}`);
- }catch(error){if(error instanceof QuotaPause){paused=error.message;break;}job.error=error.message;job.retryAt=Date.now()+3600000;console.warn(`Deferred ${key}: ${error.message}`);}
+ }catch(error){if(error instanceof QuotaPause){paused=error.message;retryUntil=error.retryAt??0;break;}job.error=error.message;job.retryAt=Date.now()+3600000;console.warn(`Deferred ${key}: ${error.message}`);}
  finally{await checkpoint();}
 }
 dataset.catalog=catalog;dataset.snapshots=[...snapshots.values()];dataset.targets=targets;dataset.generatedAt=new Date().toISOString();dataset.limits={equipment:config.limit,consumables:config.consumableLimit};
 const progress=coverageSummary(targets,dataset.snapshots,config.limit,config.batchSize);
 dataset.collection={total:targets.length,completed:progress.coverage[config.limit],pending:targets.length-progress.coverage[config.limit],...progress,visited:dataset.snapshots.length,updatedThisRun:completed,paused,checkedAt:dataset.generatedAt,applicationSpent:api.gate.spent,quota:api.gate.quota};
 rememberQuotaWindow(state,api.gate,config);
+if(retryUntil)state.cooldownUntil=Math.max(state.cooldownUntil??0,retryUntil);
 await checkpoint();await writeJSON('.cache/report-details.json',Object.fromEntries(Object.entries(reports).sort((a,b)=>b[1].savedAt-a[1].savedAt).slice(0,300)));
 await writeJSON('data/live.json',dataset);console.log(`Queue: ${dataset.collection.completed}/${targets.length} visited; ${completed} updated; paused: ${paused??'no'}.`);

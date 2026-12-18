@@ -1,4 +1,5 @@
 import {identity,reportRef,groups} from './normalize.mjs';
+import {QuotaPause} from './api.mjs';
 export const targetKey=t=>`${t.zoneID}-${t.encounterID}-${t.classIndex}-${t.specIndex}`;
 export const playerKey=p=>`${p.report?.code}:${p.report?.fightID}:${p.name}`;
 const healers=new Set(['Paladin:Holy','Priest:Discipline','Priest:Holy','Shaman:Restoration','Druid:Restoration']);
@@ -69,12 +70,12 @@ export async function collectTarget(target,job,config,{rankings,details,prefetch
  job.metric=metric;
  job.pending={version:2,metric,requestedDepth,rankingFetchedAt,players:[...known.values()]};
  await checkpoint();
- if(prefetch)await prefetch(rows.slice(0,requestedDepth).filter((row,index)=>!known.has(index+1)&&reportRef(row)).slice(0,batch));
- let fetched=0;
+ if(prefetch){try{await prefetch(rows.slice(0,requestedDepth).filter((row,index)=>!known.has(index+1)&&reportRef(row)).slice(0,batch));}catch(error){if(error instanceof QuotaPause)throw error;}}
+ let fetched=0;const unavailable=[];
  for(let index=0;index<Math.min(requestedDepth,rows.length)&&fetched<batch;index++){
   if(known.has(index+1))continue;
   const row=rows[index],ref=reportRef(row);if(!ref)continue;
-  const detail=await details(row,ref);fetched++;
+  fetched++;let detail;try{detail=await details(row,ref);}catch(error){if(error instanceof QuotaPause)throw error;unavailable.push(index+1);continue;}
   known.set(index+1,materialize(row,detail,index+1,metric));job.pending.players=[...known.values()];await checkpoint();
  }
  const players=[...known.values()].sort((a,b)=>a.rank-b.rank);
@@ -83,6 +84,6 @@ export async function collectTarget(target,job,config,{rankings,details,prefetch
  job.lastVisitedAt=snapshot.updatedAt;job.coverageDepth=snapshot.coverageDepth;
  if(snapshot.coverageDepth>=config.limit)job.completedAt=snapshot.updatedAt;else delete job.completedAt;
  delete job.pending;delete job.retryAt;delete job.error;delete job.priority;
- if(rows.slice(0,requestedDepth).some(row=>!reportRef(row)))job.retryAt=Date.now()+6*3600000;
+ if(rows.slice(0,requestedDepth).some(row=>!reportRef(row))||unavailable.length)job.retryAt=Date.now()+3600000;
  return snapshot;
 }

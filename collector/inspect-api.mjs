@@ -14,6 +14,9 @@ console.log('RANKING COST',JSON.stringify(ranks?.rateLimitData));
 const row=ranks?.worldData.encounter.characterRankings.rankings?.[0];
 if(row){
  console.log('RANKING FIELDS',Object.keys(row).join(','),'RACE',JSON.stringify(row.race??null));
+ console.log('RANKING GEAR',JSON.stringify(row.gear).slice(0,3000));
+ console.log('RANKING TALENTS',JSON.stringify({talents:row.talents,points:row.talent_points}).slice(0,3000));
+ console.log('SERVER',JSON.stringify(row.server));
  const ref=row.report;
  const details=await query(`query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true)}} rateLimitData{${fields}}}`,{code:ref.code,fight:ref.fightID});
  console.log('PLAYER DETAILS COST',JSON.stringify(details?.rateLimitData));

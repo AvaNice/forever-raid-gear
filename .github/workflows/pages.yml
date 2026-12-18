@@ -67,6 +67,7 @@ jobs:
           mkdir public
           cp index.html style.css app.js tooltips.js public/
           cp -r LICENSES public/
+          sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then
             mkdir public/data
             cp data/live.json public/data/

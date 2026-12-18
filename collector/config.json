@@ -1,0 +1,7 @@
+{
+  "limit": 15,
+  "maxPages": 3,
+  "targets": [
+    { "zoneID": 3002, "encounterID": 3337, "className": "Paladin", "specName": "Protection", "classIndex": 0, "specIndex": 0 }
+  ]
+}

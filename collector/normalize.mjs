@@ -1,0 +1,36 @@
+export const slotNames = ['head','neck','shoulders',null,'chest','waist','legs','feet','wrists','hands','rings','rings','trinkets','trinkets','back','weapon','offhand'];
+export const groups = [...new Set(slotNames.filter(Boolean))];
+export function normalizeGear(gear) {
+  if (!Array.isArray(gear)) return null;
+  const equipment = Object.fromEntries(groups.map(slot => [slot, []]));
+  for (const raw of gear) {
+    // WCL combatant gear uses zero-based inventory slots. Never infer slots from array position.
+    const slot = slotNames[raw.slot];
+    const id = Number(raw.id ?? raw.itemID);
+    if (!slot || !Number.isInteger(id) || id <= 0) continue;
+    equipment[slot].push({id:String(id),itemID:id,slot,variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null});
+  }
+  return Object.values(equipment).some(items => items.length) ? equipment : null;
+}
+export function identity(row) {
+  if (row.id != null) return `character:${row.id}`;
+  if (!row.name) throw new Error('Ranking row has no character identity');
+  const server=row.server || {};
+  return JSON.stringify([row.name,server.id ?? server.name ?? '',server.region ?? row.region ?? '']);
+}
+export function reportRef(row) {
+  const code=row.report?.code;
+  const fightID=Number(row.report?.fightID);
+  if (typeof code !== 'string' || !/^[a-zA-Z0-9]+$/.test(code) || !Number.isInteger(fightID) || fightID<=0) return null;
+  return {code,fightID};
+}
+export function directGear(row) { return normalizeGear(row.combatantInfo?.gear ?? row.gear); }
+export function detailsGear(details,row) {
+  const root=details?.data?.playerDetails ?? details?.playerDetails ?? details?.data ?? details;
+  const players=Array.isArray(root)?root:Object.values(root || {}).flatMap(value=>Array.isArray(value)?value:[]);
+  // Match source actor ID if available; names must be unique within this single fight otherwise.
+  const actorID=row.report?.actorID;
+  const matches=players.filter(p=>actorID!=null ? Number(p.id)===Number(actorID) : p.name===row.name);
+  if (matches.length!==1) return null;
+  return directGear(matches[0]);
+}

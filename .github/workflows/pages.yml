@@ -1,0 +1,65 @@
+name: Publish raid equipment explorer
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: Require real Warcraft Logs collection (needs repository secrets)
+        type: boolean
+        default: true
+  schedule:
+    - cron: '23 5 * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate application and collector
+        run: |
+          node --check app.js
+          node check.cjs
+          node --test collector/normalize.test.mjs
+      - name: Collect public Warcraft Logs data
+        env:
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
+          REQUIRE_LIVE: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
+        run: |
+          if [ -n "$WCL_CLIENT_ID" ] && [ -n "$WCL_CLIENT_SECRET" ]; then
+            node collector/collect.mjs
+          elif [ "$REQUIRE_LIVE" = "true" ]; then
+            echo 'Add WCL_CLIENT_ID and WCL_CLIENT_SECRET to repository Actions secrets.'
+            exit 1
+          else
+            echo 'Initial demo deployment: API credentials are not configured.'
+          fi
+      - name: Prepare public files
+        run: |
+          mkdir public
+          cp index.html style.css app.js public/
+          if [ -f data/live.json ]; then
+            mkdir public/data
+            cp data/live.json public/data/
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

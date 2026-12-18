@@ -1,5 +1,5 @@
 import {consumableIndex,extractConsumables} from './consumables.mjs';
-import {createAPI,QuotaPause,stageBudget,waitingForReset,rememberQuotaWindow} from './api.mjs';
+import {createAPI,QuotaPause,stageBudget,waitingForReset,rememberQuotaWindow,diagnostics} from './api.mjs';
 import {readJSON,writeJSON} from './dataset.mjs';
 import {playerKey} from './queue.mjs';
 const config=await readJSON('collector/config.json'),dataset=await readJSON('data/live.json');
@@ -30,6 +30,7 @@ outer:for(const snapshot of ordered){
  snapshot.consumablesVisitedAt=new Date().toISOString();
 }
 dataset.consumableMetadata={updatedAt:new Date().toISOString(),available,fetched,paused,limit:config.consumableLimit,applicationSpent:api.gate.spent,source:'Warcraft Logs buff and cast tables'};
+dataset.consumableMetadata.diagnostics=diagnostics(api,config,paused);console.log('CONSUMABLE DIAGNOSTICS',JSON.stringify(dataset.consumableMetadata.diagnostics));
 rememberQuotaWindow(state,api.gate,config);if(retryUntil)state.cooldownUntil=Math.max(state.cooldownUntil??0,retryUntil);await writeJSON('.queue/state.json',state);
 await writeJSON('.cache/combat-consumables.json',Object.fromEntries(Object.entries(cache).sort((a,b)=>b[1].savedAt-a[1].savedAt).slice(0,2000)));
 await writeJSON('data/live.json',dataset);console.log(`Consumables: ${available} players available, ${fetched} fetched; paused: ${paused??'no'}.`);

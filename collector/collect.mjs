@@ -1,4 +1,4 @@
-import {createAPI,QuotaPause,stageBudget,waitingForReset,rememberQuotaWindow} from './api.mjs';
+import {createAPI,QuotaPause,stageBudget,waitingForReset,rememberQuotaWindow,diagnostics} from './api.mjs';
 import {readJSON,writeJSON,loadDataset} from './dataset.mjs';
 import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,coverageSummary} from './queue.mjs';
 import {directGear,detailsPlayer,detailsGear} from './normalize.mjs';
@@ -17,7 +17,8 @@ const snapshots=new Map(migrateMetrics(targets,state,dataset.snapshots).map(s=>[
 const reports=await readJSON('.cache/report-details.json',{});
 api.gate.stage(stageBudget('rankings',config,api.gate.quota));
 console.log(`Ranking budget: ${api.gate.stageLimit} of ${api.gate.quota.limitPerHour} hourly application points.`);
-const checkpoint=()=>writeJSON('.queue/state.json',state);
+let checkpointMs=0,checkpointCount=0;
+const checkpoint=async()=>{const started=Date.now();await writeJSON('.queue/state.json',state);checkpointMs+=Date.now()-started;checkpointCount++;};
 let completed=0,paused=null,retryUntil=0;const visited=new Set();
 while(true){
  const target=dueTargets(targets,state,[...snapshots.values()],config).find(t=>!visited.has(`${targetKey(t)}:${t.requestedDepth}`));if(!target)break;
@@ -43,6 +44,7 @@ while(true){
 dataset.catalog=catalog;dataset.snapshots=[...snapshots.values()];dataset.targets=targets;dataset.generatedAt=new Date().toISOString();dataset.limits={equipment:config.limit,consumables:config.consumableLimit};
 const progress=coverageSummary(targets,dataset.snapshots,config.limit,config.batchSize);
 dataset.collection={total:targets.length,completed:progress.coverage[config.limit],pending:targets.length-progress.coverage[config.limit],...progress,visited:dataset.snapshots.length,updatedThisRun:completed,paused,checkedAt:dataset.generatedAt,applicationSpent:api.gate.spent,quota:api.gate.quota};
+dataset.collection.diagnostics=diagnostics(api,config,paused,{checkpointMs,checkpointCount});console.log('COLLECTION DIAGNOSTICS',JSON.stringify(dataset.collection.diagnostics));
 rememberQuotaWindow(state,api.gate,config);
 if(retryUntil)state.cooldownUntil=Math.max(state.cooldownUntil??0,retryUntil);
 await checkpoint();await writeJSON('.cache/report-details.json',Object.fromEntries(Object.entries(reports).sort((a,b)=>b[1].savedAt-a[1].savedAt).slice(0,300)));

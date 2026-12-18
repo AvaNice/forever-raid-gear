@@ -14,6 +14,16 @@ export function stageBudget(phase,config,quota){
  const available=Math.max(0,quota.limitPerHour-quota.pointsSpentThisHour-quotaReserves(config,quota).application);
  return Math.floor(available*(phase==='rankings'?config.rankingShare:1));
 }
+export function diagnostics(api,config,paused,extra={}){
+ const q=api.gate.quota,reserve=quotaReserves(config,q),remaining=q?q.limitPerHour-q.pointsSpentThisHour:null;
+ let stop='finished';
+ if(paused==='Run time budget reached')stop='time_budget';
+ else if(paused==='API rate limit reached')stop='server_rate_limit';
+ else if(paused?.includes('database'))stop='database_quota';
+ else if(paused?.includes('application'))stop='application_quota';
+ else if(paused==='Stage budget reached')stop=remaining!=null&&remaining<=reserve.application+20?'application_quota_reserve':'stage_allocation';
+ return {stop,elapsedMs:Date.now()-api.gate.started,requests:api.metrics.requests,apiWaitMs:api.metrics.apiWaitMs,averageRequestMs:api.metrics.requests?Math.round(api.metrics.apiWaitMs/api.metrics.requests):0,slowestRequestMs:api.metrics.slowestRequestMs,applicationSpent:Math.round(api.gate.spent*100)/100,applicationRemaining:remaining==null?null:Math.round(remaining*100)/100,databaseRemaining:q?q.databaseLimitPerHour-q.databasePointsSpentThisHour:null,stageBudget:api.gate.stageLimit,requestKinds:api.metrics.kinds,...extra};
+}
 export class QuotaGate {
  constructor(config){this.config=config;this.quota=null;this.spent=0;this.stageSpent=0;this.stageLimit=Infinity;this.started=Date.now();}
  stage(limit){this.stageLimit=limit;this.stageSpent=0;}
@@ -21,7 +31,8 @@ export class QuotaGate {
   if(Date.now()-this.started>(this.config.runMinutes??8)*60000)throw new QuotaPause('Run time budget reached');
   if(this.stageSpent+application>this.stageLimit)throw new QuotaPause('Stage budget reached');
   const reserve=quotaReserves(this.config,this.quota);
-  if(this.quota&&(this.quota.limitPerHour-this.quota.pointsSpentThisHour<application+reserve.application||database>0&&this.quota.databaseLimitPerHour-this.quota.databasePointsSpentThisHour<database+reserve.database))throw new QuotaPause('Hourly quota reserve reached');
+  if(this.quota&&this.quota.limitPerHour-this.quota.pointsSpentThisHour<application+reserve.application)throw new QuotaPause('Hourly application quota reserve reached');
+  if(this.quota&&database>0&&this.quota.databaseLimitPerHour-this.quota.databasePointsSpentThisHour<database+reserve.database)throw new QuotaPause('Hourly database quota reserve reached');
  }
  update(quota,estimate=1){
   const cost=Number(quota?.currentRequest?.total)||estimate;
@@ -38,8 +49,12 @@ export async function createAPI(config){
  const {access_token:token}=await auth.json();if(!token)throw Error('Missing access token');
  if(process.env.GITHUB_ACTIONS)console.log(`::add-mask::${token}`);
  const gate=new QuotaGate(config);
+ const metrics={requests:0,apiWaitMs:0,slowestRequestMs:0,kinds:{}};
  async function query(query,variables={},cost=1,database=0){
   gate.check(cost,database);
+  const kind=query.includes('characterRankings')?'rankings':query.includes('playerDetails')?'reports':query.includes('table(')?'tables':query.includes('rateLimitData')?'quota':'catalog';
+  const start=Date.now(),before=gate.spent;metrics.requests++;metrics.kinds[kind]??={requests:0,ms:0,points:0};
+  try{
   if(!query.includes('rateLimitData')){const end=query.lastIndexOf('}');query=query.slice(0,end)+` rateLimitData{${quotaFields}}`+query.slice(end);}
   const r=await fetch('https://www.warcraftlogs.com/api/v2/client',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(60000)});
   if(r.status===429){const pause=new QuotaPause('API rate limit reached');pause.retryAt=Date.now()+Math.max(1,Number(r.headers.get('retry-after'))||60)*1000;throw pause;}
@@ -47,7 +62,8 @@ export async function createAPI(config){
   const body=await r.json();gate.update(body.data?.rateLimitData,cost);
   if(body.errors?.length||!body.data)throw Error('GraphQL query rejected');
   return body.data;
+  }finally{const ms=Date.now()-start;metrics.apiWaitMs+=ms;metrics.slowestRequestMs=Math.max(metrics.slowestRequestMs,ms);const entry=metrics.kinds[kind];entry.requests++;entry.ms+=ms;entry.points=Math.round((entry.points+gate.spent-before)*100)/100;}
  }
  await query(`{rateLimitData{${quotaFields}}}`);
- return {query,gate};
+ return {query,gate,metrics};
 }

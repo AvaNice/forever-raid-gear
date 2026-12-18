@@ -34,4 +34,10 @@ test('Raid planner initially selects every boss, supports clearing, and changes 
  assert.equal(vm.runInContext('raidPlanState.bosses.get(3002).ids.size',f.context),2);assert.equal(f.waiting.length,0);
  vm.runInContext("$('planNone').onclick()",f.context);assert.equal(vm.runInContext('raidPlanState.bosses.get(3002).ids.size',f.context),0);assert.ok(f.elements.get('raidPlanView').innerHTML.includes('Отметь хотя бы одного'));
  vm.runInContext("$('planAll').onclick()",f.context);assert.equal(vm.runInContext('raidPlanState.bosses.get(3002).ids.size',f.context),2);
+ vm.runInContext('setRaidAttempts(5,3337)',f.context);
+ assert.equal(vm.runInContext('raidPlanState.plan.bosses[0].attempts',f.context),5);assert.equal(vm.runInContext('raidPlanState.plan.bosses[1].attempts',f.context),1);
+ vm.runInContext("$('planNone').onclick();$('planAll').onclick()",f.context);assert.equal(vm.runInContext('raidPlanState.plan.bosses[0].attempts',f.context),5);
+ vm.runInContext("$('planAttempts').onchange({target:{value:'2'}})",f.context);
+ assert.equal(vm.runInContext('raidPlanState.plan.totalAttempts',f.context),4);assert.equal(vm.runInContext('raidPlanState.bosses.get(3002).attempts.size',f.context),0);
+ assert.equal(f.waiting.length,0);
 });

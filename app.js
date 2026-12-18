@@ -131,13 +131,21 @@ async function ensureSnapshot(){
  const snapshot=realSnapshot();await fetchSnapshot(snapshot);
  if(realSnapshot()===snapshot){generate();render();}
 }
+function setRaidAttempts(value,bossID){
+ const n=Number(value);if(!Number.isFinite(n))return;
+ const selection=raidPlanState.bosses.get(raids[state.raid].zone);if(!selection)return;
+ const attempts=Math.max(1,Math.min(20,Math.floor(n)));
+ if(bossID===undefined){raidPlanState.attempts=attempts;selection.defaultAttempts=attempts;selection.attempts.clear();}
+ else selection.attempts.set(bossID,attempts);
+ renderRaidPlan();
+}
 function renderRaidPlan(){
  if(typeof RaidPlan==='undefined')return;
  const raid=raids[state.raid],bossList=liveDataset?.catalog?.find(z=>z.id===raid.zone)?.encounters??raid.bosses.map((name,id)=>({id,name}));
  const signature=bossList.map(b=>b.id).join(',');let selection=raidPlanState.bosses.get(raid.zone);
- if(!selection||selection.signature!==signature){selection={signature,ids:new Set(bossList.map(b=>b.id))};raidPlanState.bosses.set(raid.zone,selection);}
+ if(!selection||selection.signature!==signature){selection={signature,ids:new Set(bossList.map(b=>b.id)),defaultAttempts:raidPlanState.attempts,attempts:new Map()};raidPlanState.bosses.set(raid.zone,selection);}
  const snapshots=bossList.filter(b=>selection.ids.has(b.id)).map(b=>({...b,snapshot:liveDataset?.snapshots.find(s=>s.zoneID===raid.zone&&s.encounterID===b.id&&s.classIndex===state.classIndex&&s.specIndex===state.specIndex&&(s.metric??'dps')===rankingMetric())}));
- const options={...raidPlanState,top:Math.min(state.sampleSize,liveDataset?.limits?.consumables??20),raidName:raid.name};
+ const options={...raidPlanState,attempts:selection.defaultAttempts,attemptsByBoss:Object.fromEntries(selection.attempts),top:Math.min(state.sampleSize,liveDataset?.limits?.consumables??20),raidName:raid.name};
  const plan=RaidPlan.build(snapshots.map(b=>({id:b.id,name:b.name,players:b.snapshot?.players??[]})),liveDataset?.consumableCatalog??{},options);raidPlanState.plan=plan;
  const loading=snapshots.filter(b=>b.snapshot?.dataFile&&!b.snapshot.players&&!b.snapshot.fetchError);
  $('raidPlanView').innerHTML=RaidPlan.controls(bossList,selection.ids,plan.options)+RaidPlan.render(plan,raidPlanState.excluded,loading.length);
@@ -145,7 +153,9 @@ function renderRaidPlan(){
  $('planAll').onclick=()=>{selection.ids=new Set(bossList.map(b=>b.id));refresh();};$('planNone').onclick=()=>{selection.ids.clear();refresh();};
  $('planRetry').hidden=!snapshots.some(b=>b.snapshot?.fetchError);$('planRetry').onclick=()=>{snapshots.forEach(b=>{if(b.snapshot)delete b.snapshot.fetchError;});refresh();};
  $('raidPlanView').querySelectorAll('[data-plan-boss]').forEach(input=>input.onchange=()=>{const id=Number(input.dataset.planBoss);input.checked?selection.ids.add(id):selection.ids.delete(id);refresh();});
- for(const [id,key,min,max]of [['planHours','hours',.25,12],['planAttempts','attempts',1,20],['planThreshold','threshold',1,100]])$(id).onchange=e=>{const n=Number(e.target.value);if(!Number.isFinite(n))return;raidPlanState[key]=Math.max(min,Math.min(max,key==='hours'?n:Math.floor(n)));refresh();};
+ $('planAttempts').onchange=e=>setRaidAttempts(e.target.value);
+ $('raidPlanView').querySelectorAll('[data-plan-attempts]').forEach(input=>input.onchange=()=>setRaidAttempts(input.value,Number(input.dataset.planAttempts)));
+ for(const [id,key,min,max]of [['planHours','hours',.25,12],['planThreshold','threshold',1,100]])$(id).onchange=e=>{const n=Number(e.target.value);if(!Number.isFinite(n))return;raidPlanState[key]=Math.max(min,Math.min(max,key==='hours'?n:Math.floor(n)));refresh();};
  $('raidPlanView').querySelectorAll('[data-plan-item]').forEach(input=>{input.onclick=e=>e.stopPropagation();input.onchange=()=>{const id=Number(input.dataset.planItem);input.checked?raidPlanState.excluded.delete(id):raidPlanState.excluded.add(id);refresh();};});
  const copy=$('planCopy');if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(RaidPlan.copyText(raidPlanState.plan,raidPlanState.excluded));const status=$('planCopyStatus');if(status)status.textContent='Список скопирован.';}catch{const status=$('planCopyStatus');if(status)status.textContent='Не удалось скопировать. Можно выделить список вручную.';}};
  for(const entry of loading.filter(b=>!b.snapshot.fetching).slice(0,Math.max(0,3-raidPlanState.activeRequests))){raidPlanState.activeRequests++;fetchSnapshot(entry.snapshot).finally(()=>{raidPlanState.activeRequests--;if(state.tab==='raidPlan')renderRaidPlan();});}

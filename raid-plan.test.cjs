@@ -18,6 +18,16 @@ test('Combat quantities use recorded counts including nonusers and multiply by a
  const e={...effect(9,'potion'),observedBuff:false,activeAtStart:false,casts:2};const b={id:1,name:'Boss',players:[player([e]),player([e],2),player([],3),player([e],4)]};
  const result=Plan.build([b],{}, {hours:1,attempts:3});assert.equal(result.rows[0].quantity,6);
 });
+test('Per-boss attempts change consumable quantities and copied totals independently',()=>{
+ const potion={...effect(9,'potion'),observedBuff:false,activeAtStart:false,casts:2};
+ const result=Plan.build([boss(1,[potion,effect(2,'elixir')]),boss(2,[potion,effect(2,'elixir')])],catalog,{hours:1,attempts:1,attemptsByBoss:{1:3}});
+ assert.equal(result.totalAttempts,4);assert.equal(result.bosses[0].attempts,3);assert.equal(result.bosses[1].attempts,1);
+ assert.equal(result.rows.find(r=>r.itemID===9).quantity,8);assert.equal(result.rows.find(r=>r.itemID===2).quantity,3);
+ assert.match(Plan.copyText(result),/4 попытки всего/);assert.match(Plan.copyText(result),/Boss 1 \(3 попытки\), Boss 2 \(1 попытка\)/);
+ const html=Plan.controls([{id:1,name:'First'},{id:2,name:'Second'}],new Set([1]),result.options);
+ assert.match(html,/data-plan-attempts="1"[^>]*value="3"/);assert.match(html,/data-plan-attempts="2"[^>]*value="1"/);
+ assert.equal((html.match(/ checked/g)??[]).length,1);
+});
 test('Repeated effects from the same item do not double count a single consumption',()=>{
  const effects=[{...effect(9,'potion',10),activeAtStart:false,casts:1},{...effect(9,'potion',11),activeAtStart:false,casts:1}];const result=Plan.build([boss(1,effects)],{});assert.equal(result.rows[0].quantity,1);
 });

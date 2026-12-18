@@ -1,5 +1,6 @@
 {
   "limit": 50,
+  "batchSize": 10,
   "consumableLimit": 20,
   "maxPages": 5,
   "refreshHours": 24,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,metricFor} from './queue.mjs';
+import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,metricFor,coverageDepth,coverageSummary} from './queue.mjs';
 import {QuotaGate,QuotaPause,stageBudget,quotaReserves} from './api.mjs';
 const config=JSON.parse(await readFile(new URL('config.json',import.meta.url)));
 const target={zoneID:3002,encounterID:3337,classIndex:0,specIndex:0,className:'Paladin',specName:'Protection'};
@@ -26,11 +26,13 @@ test('HPS score comes from the healing ranking even when gear is reused from a D
  const result=await collectTarget({...target,specName:'Holy',specIndex:1,metric:'hps'}, {}, {...config,limit:1},{previous:[old],rankings:async()=>({rankings:[{...row(0),amount:4567}],hasMorePages:false}),details:async()=>{throw Error('Use cached gear');},checkpoint:async()=>{}});
  assert.equal(result.metric,'hps');assert.equal(result.players[0].hps,4567);assert.equal(result.players[0].score,4567);assert.ok(!('dps'in result.players[0]));
 });
-test('A quota pause resumes after the exact last player without refetching the ranking',async()=>{
+test('A quota pause refreshes the ranking while reusing already downloaded immutable fights',async()=>{
  let job={},calls=0;const options={rankings:async()=>({rankings:[row(0),row(0),row(1),row(2)],hasMorePages:false}),details:async()=>{if(++calls===2)throw new QuotaPause('pause');return detail();},checkpoint:async()=>{}};
  await assert.rejects(collectTarget(target,job,{...config,limit:3},options),QuotaPause);assert.equal(job.pending.players.length,1);
  job=JSON.parse(JSON.stringify(job));let resumed=0;
- const snapshot=await collectTarget(target,job,{...config,limit:3},{...options,rankings:async()=>{throw Error('Ranking must be cached');},details:async()=>{resumed++;return detail();}});
+ let refreshed=0;
+ const snapshot=await collectTarget(target,job,{...config,limit:3},{...options,rankings:async()=>{refreshed++;return {rankings:[row(0),row(1),row(2)],hasMorePages:false};},details:async()=>{resumed++;return detail();}});
+ assert.equal(refreshed,1);
  assert.equal(resumed,2);assert.deepEqual(snapshot.players.map(p=>p.rank),[1,2,3]);assert.equal(new Set(snapshot.players.map(p=>p.name)).size,3);assert.ok(!job.pending);assert.equal(snapshot.limit,3);
 });
 test('Immutable player data is reused only for the same report and fight',async()=>{
@@ -40,9 +42,31 @@ test('Immutable player data is reused only for the same report and fight',async(
 });
 test('Empty rankings are cached and missing cohorts precede stale ones',()=>{
  const missing={...target,specIndex:1},now=Date.now(),key=targetKey(target),state={jobs:{[key]:{completedAt:new Date(now-25*3600000).toISOString()}}};
- assert.equal(dueTargets([target,missing],state,[{...target,limit:50,players:[{}]}],config,now)[0],missing);
- state.jobs[key].completedAt=new Date(now).toISOString();assert.equal(dueTargets([target],state,[{...target,limit:50,players:[]}],config,now).length,0);
- assert.equal(dueTargets([target],state,[{...target,limit:15,players:[{}]}],config,now).length,1);
+ assert.equal(targetKey(dueTargets([target,missing],state,[{...target,limit:50,players:Array.from({length:50},(_,i)=>({rank:i+1}))}],config,now)[0]),targetKey(missing));
+ state.jobs[key].completedAt=new Date(now).toISOString();assert.equal(dueTargets([target],state,[{...target,limit:50,players:[],rankingExhausted:true,availableCount:0,updatedAt:new Date(now).toISOString()}],config,now).length,0);
+ assert.equal(dueTargets([target],state,[{...target,limit:15,players:[{rank:1}]}],config,now).length,1);
+});
+test('All cohorts reach the next ten-player threshold before deeper cohorts are selected',()=>{
+ const second={...target,specIndex:1},snap={...target,players:Array.from({length:10},(_,i)=>({rank:i+1}))};
+ let due=dueTargets([target,second],{jobs:{}},[snap],config);assert.equal(due.length,1);assert.equal(targetKey(due[0]),targetKey(second));assert.equal(due[0].requestedDepth,10);
+ due=dueTargets([target,second],{jobs:{}},[snap,{...snap,...second}],config);assert.equal(due.length,2);assert.ok(due.every(t=>t.requestedDepth===20));
+ const progress=coverageSummary([target,second],[snap,{...snap,...second}]);assert.equal(progress.coverage[10],2);assert.equal(progress.coverage[20],0);
+});
+test('Each visit fetches at most ten new players even when the requested depth is fifty',async()=>{
+ let calls=0;const snapshot=await collectTarget({...target,requestedDepth:50},{},config,{rankings:async()=>({rankings:Array.from({length:50},(_,i)=>row(i)),hasMorePages:false}),details:async()=>{calls++;return detail();},checkpoint:async()=>{}});
+ assert.equal(calls,10);assert.equal(snapshot.players.length,10);assert.equal(coverageDepth(snapshot),10);
+});
+test('Moving ranks, new fights and dropouts are reconciled without duplicates or stale equipment',async()=>{
+ const options={rankings:async()=>({rankings:Array.from({length:20},(_,i)=>row(i)),hasMorePages:false}),details:detail,checkpoint:async()=>{}};
+ const first=await collectTarget(target,{},config,options);
+ const rows=[{...row(9),amount:2000},...Array.from({length:9},(_,i)=>row(i))];
+ rows[1]={...rows[1],report:{code:'newfight',fightID:99}};
+ let fetched=0;const next=await collectTarget({...target,requestedDepth:20},{},config,{...options,previous:first.players,rankings:async()=>({rankings:[...rows,row(99)],hasMorePages:false}),details:async()=>{fetched++;return detail();}});
+ assert.equal(next.players[0].name,'Player9');assert.equal(next.players[0].rank,1);assert.equal(next.players[0].score,2000);assert.equal(fetched,2);assert.equal(next.players.find(p=>p.name==='Player0').report.code,'newfight');assert.equal(new Set(next.players.map(p=>p.characterKey)).size,next.players.length);assert.ok(next.players.some(p=>p.name==='Player99'));
+});
+test('An unavailable report leaves a real ranking gap instead of moving lower players upwards',async()=>{
+ const snapshot=await collectTarget(target,{},config,{rankings:async()=>({rankings:[row(0),{...row(1),report:null},row(2)],hasMorePages:false}),details:detail,checkpoint:async()=>{}});
+ assert.deepEqual(snapshot.players.map(p=>p.rank),[1,3]);assert.equal(snapshot.coverageDepth,1);
 });
 test('Application and database budgets stop independently and include the current request',()=>{
  const gate=new QuotaGate(config);gate.stage(20);gate.update({limitPerHour:1000,pointsSpentThisHour:100,databaseLimitPerHour:250,databasePointsSpentThisHour:236,currentRequest:{total:5.01,database:5}},6);

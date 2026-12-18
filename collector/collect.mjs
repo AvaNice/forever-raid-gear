@@ -1,6 +1,6 @@
 import {createAPI,QuotaPause,stageBudget} from './api.mjs';
 import {readJSON,writeJSON,loadDataset} from './dataset.mjs';
-import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics} from './queue.mjs';
+import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,coverageSummary} from './queue.mjs';
 import {directGear,detailsPlayer,detailsGear} from './normalize.mjs';
 const config=await readJSON('collector/config.json'),api=await createAPI(config),dataset=await loadDataset();
 const state=await readJSON('.queue/state.json',{version:1,jobs:{}});
@@ -15,12 +15,14 @@ const reports=await readJSON('.cache/report-details.json',{});
 api.gate.stage(stageBudget('rankings',config,api.gate.quota));
 console.log(`Ranking budget: ${api.gate.stageLimit} of ${api.gate.quota.limitPerHour} hourly application points.`);
 const checkpoint=()=>writeJSON('.queue/state.json',state);
-let completed=0,paused=null;
-for(const target of dueTargets(targets,state,[...snapshots.values()],config)){
+let completed=0,paused=null;const visited=new Set();
+while(true){
+ const target=dueTargets(targets,state,[...snapshots.values()],config).find(t=>!visited.has(`${targetKey(t)}:${t.requestedDepth}`));if(!target)break;
+ visited.add(`${targetKey(target)}:${target.requestedDepth}`);
  const key=targetKey(target),job=state.jobs[key]??={};
  try{
   const snapshot=await collectTarget(target,job,config,{
-   previous:previousSnapshots.get(key)?.players??[],checkpoint,
+   previous:snapshots.get(key)?.players??previousSnapshots.get(key)?.players??[],checkpoint,
    rankings:async(t,page)=>{const data=await api.query('query($id:Int!,$className:String!,$specName:String!,$page:Int!,$metric:CharacterRankingMetricType!){worldData{encounter(id:$id){characterRankings(className:$className,specName:$specName,metric:$metric,page:$page,includeCombatantInfo:true)}}}',{id:t.encounterID,className:t.className,specName:t.specName,page,metric:t.metric},6,5);return data.worldData?.encounter?.characterRankings;},
    details:async(row,ref)=>{
     const cacheKey=`${ref.code}:${ref.fightID}`;let data=reports[cacheKey]?.data;
@@ -30,11 +32,12 @@ for(const target of dueTargets(targets,state,[...snapshots.values()],config)){
     return {equipment,gearAvailable:!!equipment,actorID:Number.isInteger(player.id)?player.id:null,build:{talents:player.combatantInfo?.talents??row.talents??null,talentTree:player.combatantInfo?.talentTree??null}};
    }
   });
-  snapshots.set(key,snapshot);completed++;console.log(`Collected ${key} ${target.className}/${target.specName}: ${snapshot.players.length} players`);
+  snapshots.set(key,snapshot);completed++;console.log(`Collected ${key} ${target.className}/${target.specName}: ${snapshot.players.length} players; coverage ${snapshot.coverageDepth}/${config.limit}`);
  }catch(error){if(error instanceof QuotaPause){paused=error.message;break;}job.error=error.message;job.retryAt=Date.now()+3600000;console.warn(`Deferred ${key}: ${error.message}`);}
  finally{await checkpoint();}
 }
 dataset.catalog=catalog;dataset.snapshots=[...snapshots.values()];dataset.targets=targets;dataset.generatedAt=new Date().toISOString();dataset.limits={equipment:config.limit,consumables:config.consumableLimit};
-dataset.collection={total:targets.length,completed:Object.values(state.jobs).filter(j=>j.completedAt).length,pending:targets.length-Object.values(state.jobs).filter(j=>j.completedAt).length,updatedThisRun:completed,paused,checkedAt:dataset.generatedAt,applicationSpent:api.gate.spent,quota:api.gate.quota};
+const progress=coverageSummary(targets,dataset.snapshots,config.limit,config.batchSize);
+dataset.collection={total:targets.length,completed:progress.coverage[config.limit],pending:targets.length-progress.coverage[config.limit],...progress,visited:dataset.snapshots.length,updatedThisRun:completed,paused,checkedAt:dataset.generatedAt,applicationSpent:api.gate.spent,quota:api.gate.quota};
 await checkpoint();await writeJSON('.cache/report-details.json',Object.fromEntries(Object.entries(reports).sort((a,b)=>b[1].savedAt-a[1].savedAt).slice(0,300)));
 await writeJSON('data/live.json',dataset);console.log(`Queue: ${dataset.collection.completed}/${targets.length} visited; ${completed} updated; paused: ${paused??'no'}.`);

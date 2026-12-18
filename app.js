@@ -96,12 +96,12 @@ function generate(){
 }
 function popularity(){
   const counts=new Map();
-  roster.forEach(player=>{
+  roster.forEach((player,index)=>{
     const seen=new Set();
     player.equipment[state.slot].forEach(item=>{
       if(seen.has(item.id))return;seen.add(item.id);
       if(!counts.has(item.id))counts.set(item.id,{item,players:[]});
-      counts.get(item.id).players.push(player.rank-1);
+      counts.get(item.id).players.push(index);
     });
   });
   return [...counts.values()].sort((a,b)=>b.players.length-a.players.length);
@@ -123,7 +123,7 @@ async function ensureSnapshot(){
 }
 function render(){
   const cls=classes[state.classIndex];
-  if(liveDataset){const snapshot=realSnapshot();document.querySelector('.demo-caption').textContent=snapshot?.updatedAt?'Выборка: '+new Date(snapshot.updatedAt).toLocaleString('ru-RU'):'Сбор данных по очереди';const progress=liveDataset.collection;if(progress)$('queueStatus').textContent=`Проверено выборок: ${progress.completed} из ${progress.total} · остальные в очереди`;}
+  if(liveDataset){const snapshot=realSnapshot();document.querySelector('.demo-caption').textContent=snapshot?.updatedAt?'Выборка: '+new Date(snapshot.rankingFetchedAt??snapshot.updatedAt).toLocaleString('ru-RU'):'Сбор данных по очереди';const progress=liveDataset.collection;if(progress)$('queueStatus').textContent=progress.coverage?`Круг ${Math.ceil(progress.roundDepth/10)} из 5 · до ${progress.roundDepth} игроков: обработано ${progress.coverage[progress.roundDepth]} из ${progress.total} выборок`:`Проверено выборок: ${progress.completed} из ${progress.total} · остальные в очереди`;}
   $('raidCrumb').textContent=raids[state.raid].name;
   $('raidArtName').textContent=raids[state.raid].name;
   $('bossCount').textContent='('+bosses.length+')';
@@ -140,7 +140,7 @@ function renderMain(){
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
   $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';$('consumablesView').hidden=state.tab!=='consumables';
   $('consumablesTab').classList.toggle('active',state.tab==='consumables');$('consumablesTab').setAttribute('aria-pressed',state.tab==='consumables');
-  if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster.slice(0,liveDataset?.limits?.consumables??20));$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
+  if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster.filter(p=>p.rank<=(liveDataset?.limits?.consumables??20)));$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
   $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
@@ -154,7 +154,7 @@ function renderMain(){
   $('players').querySelectorAll('button').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.player)));
   if(liveDataset){
     if(!roster.length){const message='<div class="empty-state">Для этой комбинации данные ещё не собраны.</div>';$('items').innerHTML=message;$('players').innerHTML=message;}
-    document.querySelectorAll('.tag').forEach(el=>el.textContent=roster.length+' игроков · '+gearSampleSize()+' с данными слота');
+    document.querySelectorAll('.tag').forEach(el=>el.textContent=roster.length+' из '+(liveDataset.limits?.equipment??50)+' игроков · '+gearSampleSize()+' с данными слота');
 
     $('slotTitle').nextElementSibling.textContent='Доля игроков с предметом среди '+gearSampleSize()+' с доступной экипировкой слота'+((state.slot==='rings'||state.slot==='trinkets')?' · сумма может превышать 100%':'');
   }
@@ -180,7 +180,7 @@ function renderDetail(){
   $('inspector').querySelectorAll('[data-gear-slot]').forEach(button=>button.onclick=()=>{state.slot=button.dataset.gearSlot;state.item=null;setTab('gear');renderDetail();});
 }
 
-function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]}${p.race?' · '+escapeHTML(p.race):''}</div></div>`;}
+function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${liveDataset?.limits?.equipment??roster.length}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]}${p.race?' · '+escapeHTML(p.race):''}</div></div>`;}
 function paperdoll(p){
   const left=['head','neck','shoulders','back','chest','shirt','tabard','wrists'];
   const right=['hands','waist','legs','feet','rings','rings','trinkets','trinkets'];

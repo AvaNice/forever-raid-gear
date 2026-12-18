@@ -45,6 +45,9 @@ vm.runInContext(`
   state.raid=0;state.boss=0;state.classIndex=0;state.specIndex=0;contextChanged();
   if(roster.length!==1||!$('inspector').innerHTML.includes('&lt;img src=x&gt;')||$('inspector').innerHTML.includes('<img src=x>'))throw Error('Live content escaping');
   if(!$('items').innerHTML.includes('из 1 с экипировкой'))throw Error('Real denominator');
+  liveDataset.limits={equipment:50,consumables:20};liveDataset.snapshots[0].players=[{...sample,rank:10,reportURL:'https://forever.warcraftlogs.com/reports/abcd#fight=1'},{...sample,name:'Other',rank:48,reportURL:'https://forever.warcraftlogs.com/reports/abcd#fight=2'}];contextChanged();
+  const gapItem=popularity()[0];if(gapItem.players.join(',')!=='0,1')throw Error('Ranking gaps must use roster indices for ownership');
+  state.item=gapItem.item.id;state.detail='item';renderDetail();if(!$('inspector').innerHTML.includes('Other'))throw Error('Owner detail with ranking gaps');choosePlayer(1);if(!$('inspector').innerHTML.includes('48 / 50'))throw Error('Actual rank must not use loaded player count');
   state.specIndex=1;contextChanged();
   if(roster.length!==0||!$('inspector').innerHTML.includes('Нет загруженных комплектов'))throw Error('Uncollected context must not fabricate demo players');
 `,context);

@@ -38,9 +38,11 @@ jobs:
           node --test tooltip.test.cjs
       - uses: actions/cache@v4
         with:
-          path: .cache/items.json
-          key: item-metadata-v1-${{ github.run_id }}
-          restore-keys: item-metadata-v1-
+          path: .cache/
+          key: item-metadata-v2-${{ github.run_id }}
+          restore-keys: |
+            item-metadata-v2-
+            item-metadata-v1-
       - name: Collect public Warcraft Logs data
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
@@ -64,6 +66,7 @@ jobs:
         run: |
           mkdir public
           cp index.html style.css app.js tooltips.js public/
+          cp -r LICENSES public/
           if [ -f data/live.json ]; then
             mkdir public/data
             cp data/live.json public/data/

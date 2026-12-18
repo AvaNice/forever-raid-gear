@@ -8,7 +8,9 @@ export function normalizeGear(gear) {
     const slot = slotNames[raw.slot];
     const id = Number(raw.id ?? raw.itemID);
     if (!slot || !Number.isInteger(id) || id <= 0) continue;
-    equipment[slot].push({id:String(id),itemID:id,slot,variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null});
+    const iconName=typeof raw.icon==='string'?raw.icon.match(/(?:^|\/)([a-zA-Z0-9_]+?)(?:\.(?:jpg|png))?$/)?.[1]:null;
+    const iconURL=iconName?`https://render.worldofwarcraft.com/us/icons/56/${iconName.toLowerCase()}.jpg`:null;
+    equipment[slot].push({id:String(id),itemID:id,slot,variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null,iconURL});
   }
   return Object.values(equipment).some(items => items.length) ? equipment : null;
 }

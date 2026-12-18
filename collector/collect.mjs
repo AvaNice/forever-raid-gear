@@ -64,7 +64,6 @@ for(const target of config.targets){
       }
       // Keep exactly the top unique players. Missing gear is visible, never replaced with a lower rank.
       const build={talents:buildPlayer.combatantInfo?.talents??buildPlayer.talents??null,talentTree:buildPlayer.combatantInfo?.talentTree??buildPlayer.talentTree??null};
-      if(players.length===0)console.log(`Build data ${target.className}: player fields ${Object.keys(buildPlayer).join(',')}; combatant fields ${Object.keys(buildPlayer.combatantInfo??{}).join(',')}; talents ${JSON.stringify(build).slice(0,2500)}`);
       players.push({rank:players.length+1,characterID:row.id??null,name:row.name,guild:row.guild?.name??'—',realm:row.server?.name??'',dps:Number(row.amount),equipment:equipment??Object.fromEntries(groups.map(slot=>[slot,[]])),build,gearAvailable:!!equipment,report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`});
       if(players.length===config.limit)break;
     }

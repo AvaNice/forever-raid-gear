@@ -4,10 +4,10 @@ globalThis.ItemTooltips=(()=>{
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];
   const quality=id=>qualities.includes(catalog[id]?.quality)?catalog[id].quality:'epic';
-  const labels={Strength:'силе',Agility:'ловкости',Stamina:'выносливости',Intellect:'интеллекту',Spirit:'духу','Spell Power':'силе заклинаний','Attack Power':'силе атаки','Healing Power':'силе исцеления',Defense:'защите'};
+  const labels={Strength:'силе',Agility:'ловкости',Stamina:'выносливости',Intellect:'интеллекту',Spirit:'духу','Spell Power':'силе заклинаний','Attack Power':'силе атаки','Healing Power':'силе исцеления','Spell Damage':'урону заклинаний','Hit Rating':'рейтингу меткости','Crit Rating':'рейтингу критического удара','Defense Rating':'рейтингу защиты','Block Value':'блокированию','Dodge Rating':'рейтингу уклонения','Parry Rating':'рейтингу парирования',Defense:'защите'};
   const binding={'Binds when equipped':'Становится персональным при надевании','Binds when picked up':'Становится персональным при получении','Soulbound':'Персональный предмет'};
   const subtypes={Plate:'Латы',Mail:'Кольчуга',Leather:'Кожа',Cloth:'Ткань',Sword:'Меч',Bow:'Лук',Crossbow:'Арбалет',Gun:'Огнестрельное',Shield:'Щит',Axe:'Топор',Mace:'Дробящее',Staff:'Посох',Dagger:'Кинжал',Polearm:'Древковое',Wand:'Жезл'};
-  function safeLink(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='thewowdb.com'&&u.pathname.startsWith('/wow-forever/item/')?u.href:null;}catch{return null;}}
+  function safeLink(value){try{const u=new URL(value);return u.protocol==='https:'&&((u.hostname==='thewowdb.com'&&u.pathname.startsWith('/wow-forever/item/'))||(u.hostname==='github.com'&&u.pathname==='/wowsims/forever'))?u.href:null;}catch{return null;}}
   function html(id,fallback={}){
     const meta=catalog[id],q=quality(id);
     const title=meta?.name??fallback.name??`Предмет #${id}`;
@@ -41,7 +41,7 @@ globalThis.ItemTooltips=(()=>{
     else lines.push('<div class="tt-note">База предметов может не содержать часть эффектов.</div>');
     if(meta.stale)lines.push('<div class="tt-note">Источник временно недоступен. Показана сохранённая версия.</div>');
     const link=safeLink(meta.sourceURL);
-    lines.push(`<div class="tt-source">${link?`<a href="${esc(link)}" target="_blank" rel="noreferrer">Характеристики: TheWoWDB ↗</a>`:'Характеристики: TheWoWDB'}<span>ID ${esc(id)}${meta.build?' · '+esc(meta.build):''}</span></div>`);
+    lines.push(`<div class="tt-source">${link?`<a href="${esc(link)}" target="_blank" rel="noreferrer">Характеристики: ${esc(meta.source??'TheWoWDB')} ↗</a>`:'Характеристики: '+esc(meta.source??'TheWoWDB')}<span>ID ${esc(id)}${meta.build?' · '+esc(meta.build):''}</span></div>`);
     return lines.join('');
   }
   function hide(){if(anchor)anchor.removeAttribute('aria-describedby');anchor=null;if(box)box.hidden=true;}

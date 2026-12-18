@@ -17,6 +17,14 @@
       "specName": "Marksmanship",
       "classIndex": 2,
       "specIndex": 1
+    },
+    {
+      "zoneID": 3002,
+      "encounterID": 3337,
+      "className": "Rogue",
+      "specName": "Subtlety",
+      "classIndex": 3,
+      "specIndex": 2
     }
   ]
 }

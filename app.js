@@ -71,7 +71,7 @@ function svg(slot){const path=slots.find(s=>s[0]===slot)[2];return `<svg viewBox
 function itemMetadata(item){return liveDataset?.items?.[String(item.itemID??item.id)];}
 function qualityClass(item){const q=itemMetadata(item)?.quality;return ['poor','common','uncommon','rare','epic','legendary','artifact'].includes(q)?'q-'+q:'';}
 function tooltipAttrs(item){return `data-tooltip-item="${escapeHTML(item.itemID??item.id)}" data-tooltip-name="${item.name}" data-tooltip-level="${Number(item.itemLevel)||''}" data-tooltip-slot="${slotLabel(item.slot)}" data-tooltip-demo="${!liveDataset}"`;}
-function icon(item){const meta=itemMetadata(item);const url=meta?.iconURL;const safeURL=typeof url==='string'&&/^https:\/\/(thewowdb\.com|render\.worldofwarcraft\.com|wow\.zamimg\.com)\//.test(url)?url:null;return `<span class="item-icon variant-${item.variant} ${qualityClass(item)}" ${tooltipAttrs(item)}>${svg(item.slot)}${safeURL?'<img src="'+escapeHTML(safeURL)+'" alt="" decoding="async" referrerpolicy="no-referrer">':''}</span>`;}
+function icon(item){const meta=itemMetadata(item);const url=meta?.iconURL??item.iconURL;const safeURL=typeof url==='string'&&/^https:\/\/(thewowdb\.com|render\.worldofwarcraft\.com|wow\.zamimg\.com)\//.test(url)?url:null;return `<span class="item-icon variant-${item.variant} ${qualityClass(item)}" ${tooltipAttrs(item)}>${svg(item.slot)}${safeURL?'<img src="'+escapeHTML(safeURL)+'" alt="" decoding="async" referrerpolicy="no-referrer">':''}</span>`;}
 function itemFor(slot,variant){return {id:`${state.classIndex}-${state.specIndex}-${slot}-${variant}`,slot,variant,name:bases[slot][variant],source:['Рейдовая добыча · пример','Изготовление · пример','Подземелье · пример','Репутация · пример'][variant]};}
 function generate(){
   if(liveDataset){
@@ -142,7 +142,7 @@ function renderMain(){
 }
 function renderDetail(){
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
-  if(!roster.length){$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>Для этого босса и специализации сбор ещё не выполнен. Выбери паладина «Защита» и Bandalar в Hyjal Summit.</p></div>';return;}
+  if(!roster.length){$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>Для этого босса и специализации сбор ещё не выполнен. На Bandalar в Hyjal Summit доступны паладин «Защита», охотник «Стрельба» и разбойник «Скрытность».</p></div>';return;}
   if(state.detail==='item'){
     const selected=popularity().find(x=>x.item.id===state.item);
     if(!selected){state.detail='player';renderDetail();return;}
@@ -177,7 +177,7 @@ $('raidSelect').innerHTML=raids.map((raid,i)=>`<option value="${i}">${raid.name}
 $('bossSelect').onchange=event=>{state.boss=Number(event.target.value);contextChanged();};
 $('raidSelect').onchange=event=>{state.raid=Number(event.target.value);state.boss=0;contextChanged();};
 function renderSpecs(){$('specSelect').innerHTML=classes[state.classIndex][2].map((name,i)=>`<option value="${i}">${name}</option>`).join('');}
-$('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);state.specIndex=0;renderSpecs();contextChanged();};
+$('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);state.specIndex=liveDataset?.snapshots.find(s=>s.classIndex===state.classIndex)?.specIndex??0;renderSpecs();$('specSelect').value=String(state.specIndex);contextChanged();};
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
 renderSpecs();generate();render();

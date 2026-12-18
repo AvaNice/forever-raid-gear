@@ -26,7 +26,7 @@ for(const target of dueTargets(targets,state,[...snapshots.values()],config)){
     if(!data){const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true)}}}',{code:ref.code,fight:ref.fightID},2);data=result.reportData?.report?.playerDetails;reports[cacheKey]={savedAt:Date.now(),data};}
     const player=detailsPlayer(data,row);if(!player)throw Error('Player not uniquely matched in report');
     const equipment=directGear(row)??detailsGear(data,row);
-    return {equipment,gearAvailable:!!equipment,race:typeof player.race==='string'?player.race:null,actorID:Number.isInteger(player.id)?player.id:null,build:{talents:player.combatantInfo?.talents??row.talents??null,talentTree:player.combatantInfo?.talentTree??null}};
+    return {equipment,gearAvailable:!!equipment,actorID:Number.isInteger(player.id)?player.id:null,build:{talents:player.combatantInfo?.talents??row.talents??null,talentTree:player.combatantInfo?.talentTree??null}};
    }
   });
   snapshots.set(key,snapshot);completed++;console.log(`Collected ${key} ${target.className}/${target.specName}: ${snapshot.players.length} players`);

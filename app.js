@@ -176,7 +176,7 @@ function renderDetail(){
   $('inspector').querySelectorAll('[data-gear-slot]').forEach(button=>button.onclick=()=>{state.slot=button.dataset.gearSlot;state.item=null;setTab('gear');renderDetail();});
 }
 
-function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]} · ${p.race?escapeHTML(p.race):'раса не указана в логе'}</div></div>`;}
+function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]}${p.race?' · '+escapeHTML(p.race):''}</div></div>`;}
 function paperdoll(p){
   const left=['head','neck','shoulders','back','chest','shirt','tabard','wrists'];
   const right=['hands','waist','legs','feet','rings','rings','trinkets','trinkets'];
@@ -187,7 +187,7 @@ function paperdoll(p){
   function column(list,col){const seen={};return list.map((slot,i)=>{const index=seen[slot]??0;seen[slot]=index+1;return cell(slot,index,`style="grid-column:${col};grid-row:${i+1}"`);}).join('');}
   const cells=column(left,1)+column(right,3);
   const weapons='<div class="weapon-slots">'+['weapon','offhand','relic'].map(slot=>cell(slot,0,'')).join('')+'</div>';
-  return `${playerHeader(p)}<div class="paperdoll">${cells}<div class="character-overview"><strong>${classes[state.classIndex][0]}</strong><span>${classes[state.classIndex][2][state.specIndex]}</span><span>${p.race?escapeHTML(p.race):'Раса не указана в логе'}</span><button data-player-panel="talents">Посмотреть таланты</button></div></div>${weapons}<div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div>`;
+  return `${playerHeader(p)}<div class="paperdoll">${cells}<div class="character-overview"><strong>${classes[state.classIndex][0]}</strong><span>${classes[state.classIndex][2][state.specIndex]}</span>${p.race?'<span>'+escapeHTML(p.race)+'</span>':''}<button data-player-panel="talents">Посмотреть таланты</button></div></div>${weapons}<div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div>`;
 }
 
 $('classSelect').innerHTML=classes.map(([name],i)=>`<option value="${i}">${name}</option>`).join('');

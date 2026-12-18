@@ -1,9 +1,12 @@
-import {createAPI,QuotaPause,stageBudget} from './api.mjs';
+import {createAPI,QuotaPause,stageBudget,waitingForReset,rememberQuotaWindow} from './api.mjs';
 import {readJSON,writeJSON,loadDataset} from './dataset.mjs';
 import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,coverageSummary} from './queue.mjs';
 import {directGear,detailsPlayer,detailsGear} from './normalize.mjs';
-const config=await readJSON('collector/config.json'),api=await createAPI(config),dataset=await loadDataset();
+import {prefetchReports} from './report-batch.mjs';
+const config=await readJSON('collector/config.json'),dataset=await loadDataset();
 const state=await readJSON('.queue/state.json',{version:1,jobs:{}});
+if(waitingForReset(state)){console.log(`Waiting for API reset at ${new Date(state.cooldownUntil).toISOString()}`);process.exit(0);}
+const api=await createAPI(config);
 let catalog=state.catalog;
 if(!catalog||Date.now()-(state.catalogAt??0)>7*24*3600000){
  catalog=[];for(const id of config.zones){const data=await api.query('query($id:Int!){worldData{zone(id:$id){id name encounters{id name}}}}',{id});const zone=data.worldData?.zone;if(!zone?.encounters?.length)throw Error('Missing Forever raid catalog');catalog.push(zone);}
@@ -23,6 +26,7 @@ while(true){
  try{
   const snapshot=await collectTarget(target,job,config,{
    previous:snapshots.get(key)?.players??previousSnapshots.get(key)?.players??[],checkpoint,
+   prefetch:rows=>prefetchReports(rows,reports,api),
    rankings:async(t,page)=>{const data=await api.query('query($id:Int!,$className:String!,$specName:String!,$page:Int!,$metric:CharacterRankingMetricType!){worldData{encounter(id:$id){characterRankings(className:$className,specName:$specName,metric:$metric,page:$page,includeCombatantInfo:true)}}}',{id:t.encounterID,className:t.className,specName:t.specName,page,metric:t.metric},6,5);return data.worldData?.encounter?.characterRankings;},
    details:async(row,ref)=>{
     const cacheKey=`${ref.code}:${ref.fightID}`;let data=reports[cacheKey]?.data;
@@ -39,5 +43,6 @@ while(true){
 dataset.catalog=catalog;dataset.snapshots=[...snapshots.values()];dataset.targets=targets;dataset.generatedAt=new Date().toISOString();dataset.limits={equipment:config.limit,consumables:config.consumableLimit};
 const progress=coverageSummary(targets,dataset.snapshots,config.limit,config.batchSize);
 dataset.collection={total:targets.length,completed:progress.coverage[config.limit],pending:targets.length-progress.coverage[config.limit],...progress,visited:dataset.snapshots.length,updatedThisRun:completed,paused,checkedAt:dataset.generatedAt,applicationSpent:api.gate.spent,quota:api.gate.quota};
+rememberQuotaWindow(state,api.gate,config);
 await checkpoint();await writeJSON('.cache/report-details.json',Object.fromEntries(Object.entries(reports).sort((a,b)=>b[1].savedAt-a[1].savedAt).slice(0,300)));
 await writeJSON('data/live.json',dataset);console.log(`Queue: ${dataset.collection.completed}/${targets.length} visited; ${completed} updated; paused: ${paused??'no'}.`);

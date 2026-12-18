@@ -1,6 +1,14 @@
 export class QuotaPause extends Error {}
 export const quotaFields='limitPerHour pointsSpentThisHour pointsResetIn databaseLimitPerHour databasePointsSpentThisHour currentRequest';
-export function quotaReserves(config,quota){return {application:Math.max(config.reserveApplication,Math.ceil((quota?.limitPerHour??0)*0.075)),database:Math.max(config.reserveDatabase,Math.ceil((quota?.databaseLimitPerHour??0)*0.04))};}
+export function quotaReserves(config,quota){return {application:Math.max(config.reserveApplication,Math.ceil((quota?.limitPerHour??0)*0.003)),database:Math.max(config.reserveDatabase,Math.ceil((quota?.databaseLimitPerHour??0)*0.005))};}
+export const waitingForReset=(state,now=Date.now())=>(state.cooldownUntil??0)>now&&process.env.FORCE_API_RECHECK!=='true';
+export function rememberQuotaWindow(state,gate,config,now=Date.now()){
+ if(!gate.quota)return;
+ state.lastQuota=gate.quota;state.quotaCheckedAt=now;
+ const remaining=gate.quota.limitPerHour-gate.quota.pointsSpentThisHour;
+ if(remaining<=quotaReserves(config,gate.quota).application+6)state.cooldownUntil=now+Math.max(1,gate.quota.pointsResetIn)*1000+1000;
+ else delete state.cooldownUntil;
+}
 export function stageBudget(phase,config,quota){
  if(!quota)return 0;
  const available=Math.max(0,quota.limitPerHour-quota.pointsSpentThisHour-quotaReserves(config,quota).application);

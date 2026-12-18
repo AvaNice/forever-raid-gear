@@ -49,7 +49,7 @@ function materialize(row,detail,rank,metric){
  const {dps:oldDps,hps:oldHps,score:oldScore,...cachedDetail}=detail;
  return {...cachedDetail,rank,characterKey:identity(row),characterID:row.id??null,name:row.name,guild:row.guild?.name??detail.guild??'—',realm:row.server?.name??'',score:Number(row.amount),[metric]:Number(row.amount),equipment,gearAvailable:detail.gearAvailable??Object.values(equipment).some(items=>items.length),build:detail.build??{talents:row.talents??null,talentTree:row.talentTree??null},report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`};
 }
-export async function collectTarget(target,job,config,{rankings,details,checkpoint,previous=[]}){
+export async function collectTarget(target,job,config,{rankings,details,prefetch,checkpoint,previous=[]}){
  const metric=target.metric??'dps',batch=config.batchSize??10;
  const requestedDepth=Math.min(config.limit,target.requestedDepth??batch);
  const candidates=[...previous,...((job.pending?.metric??'dps')===metric?job.pending?.players??[]:[])];
@@ -69,6 +69,7 @@ export async function collectTarget(target,job,config,{rankings,details,checkpoi
  job.metric=metric;
  job.pending={version:2,metric,requestedDepth,rankingFetchedAt,players:[...known.values()]};
  await checkpoint();
+ if(prefetch)await prefetch(rows.slice(0,requestedDepth).filter((row,index)=>!known.has(index+1)&&reportRef(row)).slice(0,batch));
  let fetched=0;
  for(let index=0;index<Math.min(requestedDepth,rows.length)&&fetched<batch;index++){
   if(known.has(index+1))continue;

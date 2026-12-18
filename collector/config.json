@@ -6,8 +6,8 @@
   "refreshHours": 24,
   "emptyRefreshHours": 6,
   "rankingShare": 0.63,
-  "runMinutes": 18,
-  "reserveApplication": 75,
+  "runMinutes": 2,
+  "reserveApplication": 30,
   "reserveDatabase": 10,
   "zones": [3002, 3003, 3001],
   "classes": [

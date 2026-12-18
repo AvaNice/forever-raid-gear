@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,metricFor,coverageDepth,coverageSummary} from './queue.mjs';
-import {QuotaGate,QuotaPause,stageBudget,quotaReserves} from './api.mjs';
+import {QuotaGate,QuotaPause,stageBudget,quotaReserves,rememberQuotaWindow,waitingForReset} from './api.mjs';
 const config=JSON.parse(await readFile(new URL('config.json',import.meta.url)));
 const target={zoneID:3002,encounterID:3337,classIndex:0,specIndex:0,className:'Paladin',specName:'Protection'};
 const row=i=>({name:'Player'+i,server:{id:1},amount:1000-i,report:{code:'abc',fightID:i+1}});
@@ -72,7 +72,7 @@ test('Application and database budgets stop independently and include the curren
  const gate=new QuotaGate(config);gate.stage(20);gate.update({limitPerHour:1000,pointsSpentThisHour:100,databaseLimitPerHour:250,databasePointsSpentThisHour:236,currentRequest:{total:5.01,database:5}},6);
  assert.equal(gate.quota.pointsSpentThisHour,105.01);assert.equal(gate.quota.databasePointsSpentThisHour,241);assert.throws(()=>gate.check(6,5),QuotaPause);assert.doesNotThrow(()=>gate.check(2,0));
  gate.stage(1);assert.throws(()=>gate.check(2),QuotaPause);
- gate.stage(1000);gate.quota.pointsSpentThisHour=925;assert.throws(()=>gate.check(1),QuotaPause);
+ gate.stage(1000);gate.quota.pointsSpentThisHour=970;assert.throws(()=>gate.check(1),QuotaPause);
 });
 test('Budgets adapt to free, Gold and Platinum quotas while preserving reserves and chemistry capacity',()=>{
  for(const [limit,db]of [[1000,250],[3000,1050],[9000,3200]]){
@@ -82,5 +82,7 @@ test('Budgets adapt to free, Gold and Platinum quotas while preserving reserves 
   const chemistry=stageBudget('consumables',config,{...quota,pointsSpentThisHour:1+ranking});
   assert.ok(chemistry>limit*.3);assert.ok(ranking+chemistry+1+reserve.application<=limit);
  }
- assert.equal(stageBudget('rankings',config,{limitPerHour:1000,pointsSpentThisHour:930}),0);
+ assert.equal(stageBudget('rankings',config,{limitPerHour:1000,pointsSpentThisHour:980}),0);
 });
+
+test('Exhausted quota persists the reset time and resumes after the window',()=>{const state={};rememberQuotaWindow(state,{quota:{limitPerHour:9000,pointsSpentThisHour:8968,databaseLimitPerHour:3200,pointsResetIn:120}},config,1000);assert.equal(state.cooldownUntil,122000);assert.equal(waitingForReset(state,2000),true);assert.equal(waitingForReset(state,123000),false);rememberQuotaWindow(state,{quota:{limitPerHour:9000,pointsSpentThisHour:1,databaseLimitPerHour:3200,pointsResetIn:3600}},config,124000);assert.ok(!state.cooldownUntil);});

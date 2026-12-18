@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {mkdir,readFile,writeFile,rm,readdir} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,rm,readdir,open} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {root} from './dataset.mjs';
 const cwd=fileURLToPath(root),branch='codex/data',ref='refs/remotes/origin/'+branch;
@@ -9,7 +9,7 @@ if(process.argv[2]==='restore'){
  if(exists()){
   git(['fetch','--depth=1','origin',`${branch}:${ref}`]);
   const paths=git(['ls-tree','-r','--name-only',ref]).trim().split('\n').filter(Boolean);
-  for(const path of paths){if(!/^(data\/live\.json|data\/snapshots\/[0-9-]+\.json|\.queue\/state\.json)$/.test(path))throw Error('Unexpected durable data path');await mkdir(new URL('./',new URL(path,root)),{recursive:true});await writeFile(new URL(path,root),git(['show',`${ref}:${path}`]));}
+  for(const path of paths){if(!/^(data\/live\.json|data\/snapshots\/[0-9-]+\.json|\.queue\/state\.json)$/.test(path))throw Error('Unexpected durable data path');await mkdir(new URL('./',new URL(path,root)),{recursive:true});const output=await open(new URL(path,root),'w');try{git(['show',`${ref}:${path}`],{stdio:['ignore',output.fd,'pipe']});}finally{await output.close();}}
   console.log(`Restored durable queue (${paths.length} files).`);
  }else console.log('No durable queue yet; using the initial snapshot if provided.');
 }else if(process.argv[2]==='save'){

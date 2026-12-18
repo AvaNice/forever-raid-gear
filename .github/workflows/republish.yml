@@ -1,0 +1,44 @@
+name: Publish prepared snapshot
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Successful artifact upload run ID from this repository
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: bundle
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Unpack prepared website
+        run: |
+          mkdir public
+          tar -xf bundle/artifact.tar -C public
+          test -f public/index.html
+          test -f public/data/live.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

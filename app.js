@@ -59,7 +59,8 @@ const bases = {
 const names=['Aurelion','Dawnkeeper','Solvair','Ashwarden','Luminar','Thalorin','Vespera','Goldcrest','Eldaris','Moonveil','Kaelwyn','Ironvow','Seraphis','Raventhorn','Velorian'];
 const guilds=['Last Ember','Dawn Patrol','Nightfall','Silver Covenant','Evermore'];
 const realms=['Everlook','Silvermoon','Ravencrest'];
-const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',playerPanel:'gear',talentTree:null,detail:'player',player:0,item:null};
+const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',sampleSize:50,playerPanel:'gear',talentTree:null,detail:'player',player:0,item:null};
+try{const saved=Number(localStorage.getItem('forever-gear-sample-size'));if(Number.isInteger(saved)&&saved>=1&&saved<=50)state.sampleSize=saved;}catch{}
 let roster=[];
 let liveDataset=null;
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -79,7 +80,7 @@ function itemFor(slot,variant){return {id:`${state.classIndex}-${state.specIndex
 function generate(){
   if(liveDataset){
     const snapshot=realSnapshot();
-    roster=(snapshot?.players??[]).map(player=>({...player,className:snapshot.className,rawName:player.name,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
+    roster=(snapshot?.players??[]).filter(p=>p.rank<=state.sampleSize).map(player=>({...player,className:snapshot.className,rawName:player.name,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
     return;
   }
   const seed=state.classIndex*7+state.specIndex*3+state.boss*5+state.raid*11;
@@ -92,7 +93,7 @@ function generate(){
       if(slot==='rings'||slot==='trinkets') equipment[slot].push(itemFor(slot,(variant+1+(i%2))%4));
     });
     return {rank:i+1,name:names[(i+seed)%15],guild:guilds[(i+seed)%5],realm:realms[(i+seed)%3],dps:Math.round(1840+seed*17+state.boss*36-i*37),equipment};
-  });
+  }).filter(p=>p.rank<=state.sampleSize);
 }
 function popularity(){
   const counts=new Map();
@@ -136,6 +137,8 @@ function render(){
   renderMain();renderDetail();
 }
 function renderMain(){
+  $('sampleSize').value=String(state.sampleSize);$('sampleSizeValue').textContent='Топ '+state.sampleSize;
+  $('playersTab').textContent='Топ '+state.sampleSize+' игроков';$('playersHeading').textContent='Топ '+state.sampleSize+' игроков';
   $('rankingLabel').textContent='Рейтинг по '+metricLabel();
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
   $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';$('consumablesView').hidden=state.tab!=='consumables';
@@ -153,15 +156,15 @@ function renderMain(){
   $('players').innerHTML=roster.map((p,i)=>`<button class="roster-row ${state.detail==='player'&&state.player===i?'selected':''}" data-player="${i}"><span class="rank">${String(p.rank).padStart(2,'0')}</span><span class="avatar" style="color:${classes[state.classIndex][1]}">${p.name[0]}</span><span class="player-info"><strong>${p.name}</strong><small>‹${p.guild}› · ${p.realm}</small></span><span class="score">${scoreText(p)}<small>${metricLabel()}${liveDataset?'':' · демо'}</small></span><span class="item-arrow">›</span></button>`).join('');
   $('players').querySelectorAll('button').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.player)));
   if(liveDataset){
-    if(!roster.length){const message='<div class="empty-state">Для этой комбинации данные ещё не собраны.</div>';$('items').innerHTML=message;$('players').innerHTML=message;}
-    document.querySelectorAll('.tag').forEach(el=>el.textContent=roster.length+' из '+(liveDataset.limits?.equipment??50)+' игроков · '+gearSampleSize()+' с данными слота');
+    if(!roster.length){const message='<div class="empty-state">'+(realSnapshot()?.players?.length?'Для выбранного топ-'+state.sampleSize+' игроки ещё не загружены.':'Для этой комбинации данные ещё не собраны.')+'</div>';$('items').innerHTML=message;$('players').innerHTML=message;}
+    document.querySelectorAll('.tag').forEach(el=>el.textContent=roster.length+' из '+state.sampleSize+' игроков · '+gearSampleSize()+' с данными слота');
 
     $('slotTitle').nextElementSibling.textContent='Доля игроков с предметом среди '+gearSampleSize()+' с доступной экипировкой слота'+((state.slot==='rings'||state.slot==='trinkets')?' · сумма может превышать 100%':'');
   }
 }
 function renderDetail(){
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
-  if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>'+(snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 50 игроков с вещами и талантами; расходники — для первых 20.')+'</p></div>';return;}
+  if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>'+(snapshot?.players?.length?'В выбранном топ-'+state.sampleSize+' пока нет загруженных игроков.':snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 50 игроков с вещами и талантами; расходники — для первых 20.')+'</p></div>';return;}
   if(state.detail==='item'){
     const selected=popularity().find(x=>x.item.id===state.item);
     if(!selected){state.detail='player';renderDetail();return;}
@@ -180,7 +183,7 @@ function renderDetail(){
   $('inspector').querySelectorAll('[data-gear-slot]').forEach(button=>button.onclick=()=>{state.slot=button.dataset.gearSlot;state.item=null;setTab('gear');renderDetail();});
 }
 
-function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${liveDataset?.limits?.equipment??roster.length}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]}${p.race?' · '+escapeHTML(p.race):''}</div></div>`;}
+function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${state.sampleSize}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]}${p.race?' · '+escapeHTML(p.race):''}</div></div>`;}
 function paperdoll(p){
   const left=['head','neck','shoulders','back','chest','shirt','tabard','wrists'];
   const right=['hands','waist','legs','feet','rings','rings','trinkets','trinkets'];
@@ -202,6 +205,7 @@ function renderSpecs(){$('specSelect').innerHTML=classes[state.classIndex][2].ma
 $('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);state.specIndex=liveDataset?.snapshots.find(s=>s.classIndex===state.classIndex)?.specIndex??0;renderSpecs();$('specSelect').value=String(state.specIndex);contextChanged();};
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
 $('consumablesTab').onclick=()=>setTab('consumables');
+$('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>50)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
 renderSpecs();generate();render();
 

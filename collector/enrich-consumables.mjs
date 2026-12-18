@@ -29,8 +29,9 @@ outer:for(const snapshot of ordered){
  }
  snapshot.consumablesVisitedAt=new Date().toISOString();
 }
-dataset.consumableMetadata={updatedAt:new Date().toISOString(),available,fetched,paused,limit:config.consumableLimit,applicationSpent:api.gate.spent,source:'Warcraft Logs buff and cast tables'};
+const totalAvailable=dataset.snapshots.reduce((n,s)=>n+s.players.filter(p=>p.rank<=config.consumableLimit&&p.consumables?.status==='available').length,0);
+dataset.consumableMetadata={updatedAt:new Date().toISOString(),available:totalAvailable,processedAvailable:available,fetched,paused,limit:config.consumableLimit,applicationSpent:api.gate.spent,source:'Warcraft Logs buff and cast tables'};
 dataset.consumableMetadata.diagnostics=diagnostics(api,config,paused);console.log('CONSUMABLE DIAGNOSTICS',JSON.stringify(dataset.consumableMetadata.diagnostics));
 rememberQuotaWindow(state,api.gate,config);if(retryUntil)state.cooldownUntil=Math.max(state.cooldownUntil??0,retryUntil);await writeJSON('.queue/state.json',state);
 await writeJSON('.cache/combat-consumables.json',Object.fromEntries(Object.entries(cache).sort((a,b)=>b[1].savedAt-a[1].savedAt).slice(0,2000)));
-await writeJSON('data/live.json',dataset);console.log(`Consumables: ${available} players available, ${fetched} fetched; paused: ${paused??'no'}.`);
+await writeJSON('data/live.json',dataset);console.log(`Consumables: ${totalAvailable} players available, ${fetched} fetched; paused: ${paused??'no'}.`);

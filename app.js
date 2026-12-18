@@ -59,7 +59,7 @@ const bases = {
 const names=['Aurelion','Dawnkeeper','Solvair','Ashwarden','Luminar','Thalorin','Vespera','Goldcrest','Eldaris','Moonveil','Kaelwyn','Ironvow','Seraphis','Raventhorn','Velorian'];
 const guilds=['Last Ember','Dawn Patrol','Nightfall','Silver Covenant','Evermore'];
 const realms=['Everlook','Silvermoon','Ravencrest'];
-const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',detail:'player',player:0,item:null};
+const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',playerPanel:'gear',talentTree:null,detail:'player',player:0,item:null};
 let roster=[];
 let liveDataset=null;
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -76,7 +76,7 @@ function itemFor(slot,variant){return {id:`${state.classIndex}-${state.specIndex
 function generate(){
   if(liveDataset){
     const snapshot=realSnapshot();
-    roster=(snapshot?.players??[]).map(player=>({...player,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
+    roster=(snapshot?.players??[]).map(player=>({...player,rawName:player.name,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
     return;
   }
   const seed=state.classIndex*7+state.specIndex*3+state.boss*5+state.raid*11;
@@ -104,8 +104,8 @@ function popularity(){
   return [...counts.values()].sort((a,b)=>b.players.length-a.players.length);
 }
 function setTab(tab){state.tab=tab;renderMain();}
-function choosePlayer(index){state.player=index;state.detail='player';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});}
-function contextChanged(){bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();}
+function choosePlayer(index){state.talentTree=null;state.player=index;state.detail='player';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});}
+function contextChanged(){state.talentTree=null;bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();}
 function render(){
   const cls=classes[state.classIndex];
   $('raidCrumb').textContent=raids[state.raid].name;
@@ -121,7 +121,9 @@ function render(){
 }
 function renderMain(){
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
-  $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';
+  $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';$('consumablesView').hidden=state.tab!=='consumables';
+  $('consumablesTab').classList.toggle('active',state.tab==='consumables');$('consumablesTab').setAttribute('aria-pressed',state.tab==='consumables');
+  if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster);$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
   $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
@@ -151,14 +153,17 @@ function renderDetail(){
     return;
   }
   const p=roster[state.player];
-  $('inspector').innerHTML=paperdoll(p);
+  const panelTabs=`<div class="player-panel-tabs"><button data-player-panel="gear" class="${state.playerPanel==='gear'?'active':''}">Экипировка</button><button data-player-panel="talents" class="${state.playerPanel==='talents'?'active':''}">Таланты</button></div>`;
+  $('inspector').innerHTML=panelTabs+(state.playerPanel==='talents'?playerHeader(p)+(typeof TalentView!=='undefined'?TalentView.render(p,state.talentTree):'<div class="empty-state">Таланты ещё не загружены.</div>'):paperdoll(p));
+  $('inspector').querySelectorAll('[data-player-panel]').forEach(button=>button.onclick=()=>{state.playerPanel=button.dataset.playerPanel;renderDetail();});
+  $('inspector').querySelectorAll('[data-build-tree]').forEach(button=>button.onclick=()=>{state.talentTree=Number(button.dataset.buildTree);renderDetail();});
   if(liveDataset){
     const link=document.createElement('a');link.textContent='Открыть исходный бой на Warcraft Logs ↗';link.href=p.reportURL;link.target='_blank';link.rel='noreferrer';link.className='report-link';$('inspector').append(link);
-    $('inspector').innerHTML=$('inspector').innerHTML.replaceAll('Комплект из выбранного боя · ДЕМО','Комплект из выбранного боя · Warcraft Logs');
   }
   $('inspector').querySelectorAll('[data-gear-slot]').forEach(button=>button.onclick=()=>{state.slot=button.dataset.gearSlot;state.item=null;setTab('gear');renderDetail();});
 }
 
+function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]} · ${p.race?escapeHTML(p.race):'раса не указана в логе'}</div></div>`;}
 function paperdoll(p){
   const left=['head','neck','shoulders','back','chest','shirt','tabard','wrists'];
   const right=['hands','waist','legs','feet','rings','rings','trinkets','trinkets'];
@@ -169,7 +174,7 @@ function paperdoll(p){
   function column(list,col){const seen={};return list.map((slot,i)=>{const index=seen[slot]??0;seen[slot]=index+1;return cell(slot,index,`style="grid-column:${col};grid-row:${i+1}"`);}).join('');}
   const cells=column(left,1)+column(right,3);
   const weapons='<div class="weapon-slots">'+['weapon','offhand','relic'].map(slot=>cell(slot,0,'')).join('')+'</div>';
-  return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}› · ${classes[state.classIndex][0]} — ${classes[state.classIndex][2][state.specIndex]}</div></div><div class="paperdoll">${cells}<div class="character-art"><svg viewBox="0 0 180 360" aria-hidden="true"><defs><linearGradient id="armor" x2="1" y2="1"><stop stop-color="#b1b1a3"/><stop offset=".4" stop-color="#4d5356"/><stop offset=".65" stop-color="#878b82"/><stop offset="1" stop-color="#303537"/></linearGradient><linearGradient id="cape" x2="0" y2="1"><stop stop-color="#364559"/><stop offset="1" stop-color="#11191f"/></linearGradient></defs><ellipse cx="90" cy="335" rx="65" ry="13" fill="#000" opacity=".7"/><path d="M56 96L32 313l54-23 58 26-21-220z" fill="url(#cape)" stroke="#756340"/><path d="M65 193l3 64-11 60 29 4 9-79 9 79 27-4-10-60-1-64" fill="url(#armor)" stroke="#9f8d60" stroke-width="2"/><path d="M56 96l-10 55 18 64 57-1 18-63-14-55z" fill="url(#armor)" stroke="#b4a16f" stroke-width="2"/><path d="M64 133l30 19 29-19-6 55H70z" fill="#344861" stroke="#998456"/><path d="M94 144v40m-10-28h20" stroke="#baa36c" stroke-width="4"/><path d="M49 88l-22 13-7 32 35 9 13-33m62-21 22 13 8 32-35 9-13-33" fill="url(#armor)" stroke="#b5a16e" stroke-width="3"/><path d="M29 135l-7 57 17 6 19-56m87-7 10 57-17 6-20-56" fill="url(#armor)" stroke="#8d8061" stroke-width="2"/><path d="M71 57l6-20h33l9 20-5 36-19 14-22-15z" fill="url(#armor)" stroke="#b5a16e" stroke-width="2"/><path d="M76 65l15 5 19-5-3 9-16 4-13-5z" fill="#12191d"/><path d="M94 52v40" stroke="#b5a16e" stroke-width="3"/><path d="M65 197h57v14H65z" fill="#58472e" stroke="#b5a16e"/><path d="M89 197h15v14H89z" fill="#b5a16e"/></svg></div></div>${weapons}<div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div>`;
+  return `${playerHeader(p)}<div class="paperdoll">${cells}<div class="character-overview"><strong>${classes[state.classIndex][0]}</strong><span>${classes[state.classIndex][2][state.specIndex]}</span><span>${p.race?escapeHTML(p.race):'Раса не указана в логе'}</span><button data-player-panel="talents">Посмотреть таланты</button></div></div>${weapons}<div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div>`;
 }
 
 $('classSelect').innerHTML=classes.map(([name],i)=>`<option value="${i}">${name}</option>`).join('');
@@ -179,6 +184,7 @@ $('raidSelect').onchange=event=>{state.raid=Number(event.target.value);state.bos
 function renderSpecs(){$('specSelect').innerHTML=classes[state.classIndex][2].map((name,i)=>`<option value="${i}">${name}</option>`).join('');}
 $('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);state.specIndex=liveDataset?.snapshots.find(s=>s.classIndex===state.classIndex)?.specIndex??0;renderSpecs();$('specSelect').value=String(state.specIndex);contextChanged();};
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
+$('consumablesTab').onclick=()=>setTab('consumables');
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
 renderSpecs();generate();render();
 

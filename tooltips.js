@@ -11,6 +11,7 @@ globalThis.ItemTooltips=(()=>{
   function html(id,fallback={}){
     const meta=catalog[id],q=quality(id);
     const title=meta?.name??fallback.name??`Предмет #${id}`;
+    if(meta?.kind==='talent')return `<div class="tt-name">${esc(meta.name)}</div><div>${esc(meta.tree)}</div><div class="tt-gold">Вложено очков: ${esc(fallback.rank??0)} / ${esc(meta.maxPoints)}</div><p class="tt-note">Ранг из выбранного боя. Билд доступен только для просмотра.</p>`;
     const lines=[`<div class="tt-name q-${q}">${esc(title)}</div>`];
     const level=fallback.level||meta?.itemLevel;
     if(level)lines.push(`<div class="tt-gold">Уровень предмета ${esc(level)}${fallback.level?' · в логе':''}</div>`);
@@ -56,7 +57,7 @@ globalThis.ItemTooltips=(()=>{
   function show(element,event){
     clearTimeout(timer);if(anchor&&anchor!==element)anchor.removeAttribute('aria-describedby');
     anchor=element;pointer=event&&event.type.startsWith('pointer')?{x:event.clientX,y:event.clientY}:null;
-    box.innerHTML=html(element.dataset.tooltipItem,{name:element.dataset.tooltipName,level:Number(element.dataset.tooltipLevel)||null,slot:element.dataset.tooltipSlot,demo:element.dataset.tooltipDemo==='true'});
+    box.innerHTML=html(element.dataset.tooltipItem,{name:element.dataset.tooltipName,level:Number(element.dataset.tooltipLevel)||null,slot:element.dataset.tooltipSlot,rank:Number(element.dataset.tooltipRank)||0,demo:element.dataset.tooltipDemo==='true'});
     box.hidden=false;element.setAttribute('aria-describedby','item-tooltip');position();
   }
   function target(event){return event.target.closest?.('button[data-tooltip-item]')??event.target.closest?.('[data-tooltip-item]')??event.target.closest?.('button')?.querySelector('[data-tooltip-item]');}
@@ -77,5 +78,5 @@ globalThis.ItemTooltips=(()=>{
     window.addEventListener('resize',hide);window.addEventListener('scroll',event=>{if(!box.contains(event.target))hide();},true);
   }
   if(typeof document!=='undefined')install();
-  return {configure(items){catalog=items??{};hide();},html,quality,hide};
+  return {configure(items){catalog={...items};hide();},register(records){Object.assign(catalog,records);},html,quality,hide};
 })();

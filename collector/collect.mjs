@@ -37,7 +37,9 @@ for(const id of [3002,3003,3001]){
   catalog.push(zone);
 }
 const snapshots=[];
-const reportCache=new Map();
+const reportCacheFile=new URL('../.cache/report-details.json',import.meta.url);
+let cachedReports={};try{cachedReports=JSON.parse(await readFile(reportCacheFile,'utf8'));}catch{}
+const reportCache=new Map(Object.entries(cachedReports).filter(([,entry])=>Date.now()-entry.savedAt<3*24*3600000).map(([key,entry])=>[key,entry.data]));
 for(const target of config.targets){
   const zone=catalog.find(z=>z.id===target.zoneID);
   const encounter=zone?.encounters.find(e=>e.id===target.encounterID);
@@ -58,13 +60,14 @@ for(const target of config.targets){
         if(!reportCache.has(cacheKey)){
           const detail=await graphql('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true)}}}',{code:ref.code,fight:ref.fightID});
           reportCache.set(cacheKey,detail.reportData?.report?.playerDetails);
+          cachedReports[cacheKey]={savedAt:Date.now(),data:detail.reportData?.report?.playerDetails};
         }
         equipment=detailsGear(reportCache.get(cacheKey),row);
         buildPlayer=detailsPlayer(reportCache.get(cacheKey),row)??row;
       }
       // Keep exactly the top unique players. Missing gear is visible, never replaced with a lower rank.
       const build={talents:buildPlayer.combatantInfo?.talents??buildPlayer.talents??null,talentTree:buildPlayer.combatantInfo?.talentTree??buildPlayer.talentTree??null};
-      players.push({rank:players.length+1,characterID:row.id??null,name:row.name,guild:row.guild?.name??'—',realm:row.server?.name??'',dps:Number(row.amount),equipment:equipment??Object.fromEntries(groups.map(slot=>[slot,[]])),build,gearAvailable:!!equipment,report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`});
+      players.push({rank:players.length+1,characterID:row.id??null,name:row.name,guild:row.guild?.name??'—',realm:row.server?.name??'',race:typeof buildPlayer.race==='string'?buildPlayer.race:null,actorID:Number.isInteger(buildPlayer.id)?buildPlayer.id:null,dps:Number(row.amount),equipment:equipment??Object.fromEntries(groups.map(slot=>[slot,[]])),build,gearAvailable:!!equipment,report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`});
       if(players.length===config.limit)break;
     }
     if(!rankings.hasMorePages)break;
@@ -75,6 +78,7 @@ for(const target of config.targets){
   console.log(`Collected ${target.className}/${target.specName}: ${players.length} players, ${players.filter(p=>p.gearAvailable).length} with equipment.`);
 }
 const dataset={schemaVersion:1,source:'warcraftlogs',generatedAt:new Date().toISOString(),catalog,snapshots};
+await mkdir(new URL('../.cache/',import.meta.url),{recursive:true});await writeFile(reportCacheFile,JSON.stringify(cachedReports));
 const dir=new URL('data/',root);await mkdir(dir,{recursive:true});
 const temp=new URL('live.json.tmp',dir),output=new URL('live.json',dir);
 await writeFile(temp,JSON.stringify(dataset,null,2)+'\n');await rename(temp,output);

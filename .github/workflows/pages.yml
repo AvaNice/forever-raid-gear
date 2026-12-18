@@ -33,9 +33,11 @@ jobs:
         run: |
           node --check app.js
           node --check tooltips.js
+          node --check talents-ui.js
+          node --check consumables-ui.js
           node check.cjs
           node --test collector/*.test.mjs
-          node --test tooltip.test.cjs
+          node --test tooltip.test.cjs talents-ui.test.cjs
       - uses: actions/cache@v4
         with:
           path: .cache/
@@ -61,11 +63,20 @@ jobs:
         run: |
           if [ -f data/live.json ]; then
             node collector/enrich.mjs
+            node collector/enrich-talents.mjs
+          fi
+      - name: Collect observed consumables
+        env:
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
+        run: |
+          if [ -f data/live.json ]; then
+            node collector/enrich-consumables.mjs
           fi
       - name: Prepare public files
         run: |
           mkdir public
-          cp index.html style.css app.js tooltips.js public/
+          cp index.html style.css app.js tooltips.js talents-ui.js consumables-ui.js public/
           cp -r LICENSES public/
           sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then

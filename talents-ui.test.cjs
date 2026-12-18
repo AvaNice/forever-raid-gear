@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/talents-ui.js','utf8'),context);
+test('Talent view shows real rank and tree points and escapes names',()=>{const html=context.TalentView.render({buildView:{status:'complete',totalPoints:2,trees:[{name:'Protection',points:2,nodes:[{definitionID:1,name:'<img bad>',rank:2,maxPoints:5,row:0,col:1}]}],unresolved:[]}});assert.match(html,/2\/5/);assert.match(html,/Защита/);assert.ok(!html.includes('<img bad>'));assert.match(html,/&lt;img bad&gt;/);});
+test('Absent data produces no fictional zero-point build',()=>assert.match(context.TalentView.render({}),/не получены/));
+vm.runInContext(fs.readFileSync(__dirname+'/consumables-ui.js','utf8'),context);
+test('Consumable popularity counts players once and separates active buffs from casts',()=>{const p={rank:1,name:'A',consumables:{status:'available',castsAvailable:true,effects:[{spellID:1,name:'Flask',category:'flask',activeAtStart:true,observedBuff:true,casts:0},{spellID:2,name:'Potion',category:'potion',observedBuff:true,casts:2}]}};assert.equal(context.ConsumeView.aggregate([p],false).length,1);assert.equal(context.ConsumeView.aggregate([p],true)[0].castsTotal,2);});

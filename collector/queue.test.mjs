@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {makeTargets,dueTargets,collectTarget,targetKey} from './queue.mjs';
-import {QuotaGate,QuotaPause} from './api.mjs';
+import {QuotaGate,QuotaPause,stageBudget,quotaReserves} from './api.mjs';
 const config=JSON.parse(await readFile(new URL('config.json',import.meta.url)));
 const target={zoneID:3002,encounterID:3337,classIndex:0,specIndex:0,className:'Paladin',specName:'Protection'};
 const row=i=>({name:'Player'+i,server:{id:1},amount:1000-i,report:{code:'abc',fightID:i+1}});
@@ -34,4 +34,14 @@ test('Application and database budgets stop independently and include the curren
  assert.equal(gate.quota.pointsSpentThisHour,105.01);assert.equal(gate.quota.databasePointsSpentThisHour,241);assert.throws(()=>gate.check(6,5),QuotaPause);assert.doesNotThrow(()=>gate.check(2,0));
  gate.stage(1);assert.throws(()=>gate.check(2),QuotaPause);
  gate.stage(1000);gate.quota.pointsSpentThisHour=925;assert.throws(()=>gate.check(1),QuotaPause);
+});
+test('Budgets adapt to free, Gold and Platinum quotas while preserving reserves and chemistry capacity',()=>{
+ for(const [limit,db]of [[1000,250],[3000,1050],[9000,3200]]){
+  const quota={limitPerHour:limit,pointsSpentThisHour:1,databaseLimitPerHour:db,databasePointsSpentThisHour:0};
+  const reserve=quotaReserves(config,quota),ranking=stageBudget('rankings',config,quota);
+  assert.ok(ranking>(limit===1000?420:limit*.55));
+  const chemistry=stageBudget('consumables',config,{...quota,pointsSpentThisHour:1+ranking});
+  assert.ok(chemistry>limit*.3);assert.ok(ranking+chemistry+1+reserve.application<=limit);
+ }
+ assert.equal(stageBudget('rankings',config,{limitPerHour:1000,pointsSpentThisHour:930}),0);
 });

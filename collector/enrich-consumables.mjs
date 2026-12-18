@@ -1,10 +1,11 @@
 import {consumableIndex,extractConsumables} from './consumables.mjs';
-import {createAPI,QuotaPause} from './api.mjs';
+import {createAPI,QuotaPause,stageBudget} from './api.mjs';
 import {readJSON,writeJSON} from './dataset.mjs';
 import {playerKey} from './queue.mjs';
 const config=await readJSON('collector/config.json'),dataset=await readJSON('data/live.json');
 const db=await readJSON('.cache/wowsims-db.json'),index=consumableIndex(db.data.consumables),cache=await readJSON('.cache/combat-consumables.json',{});
-const api=await createAPI(config);api.gate.stage(config.consumableBudget);
+const api=await createAPI(config);api.gate.stage(stageBudget('consumables',config,api.gate.quota));
+console.log(`Consumable budget: ${api.gate.stageLimit} remaining application points.`);
 let fetched=0,available=0,paused=null;
 outer:for(const snapshot of dataset.snapshots){
  for(const player of snapshot.players.slice(config.consumableLimit))delete player.consumables;

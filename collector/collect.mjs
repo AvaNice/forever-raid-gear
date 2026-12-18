@@ -1,4 +1,4 @@
-import {createAPI,QuotaPause} from './api.mjs';
+import {createAPI,QuotaPause,stageBudget} from './api.mjs';
 import {readJSON,writeJSON,loadDataset} from './dataset.mjs';
 import {makeTargets,dueTargets,collectTarget,targetKey} from './queue.mjs';
 import {directGear,detailsPlayer,detailsGear} from './normalize.mjs';
@@ -11,7 +11,8 @@ if(!catalog||Date.now()-(state.catalogAt??0)>7*24*3600000){
 }
 const targets=makeTargets(catalog,config),snapshots=new Map(dataset.snapshots.map(s=>[targetKey(s),s]));
 const reports=await readJSON('.cache/report-details.json',{});
-api.gate.stage(config.rankingBudget);
+api.gate.stage(stageBudget('rankings',config,api.gate.quota));
+console.log(`Ranking budget: ${api.gate.stageLimit} of ${api.gate.quota.limitPerHour} hourly application points.`);
 const checkpoint=()=>writeJSON('.queue/state.json',state);
 let completed=0,paused=null;
 for(const target of dueTargets(targets,state,[...snapshots.values()],config)){

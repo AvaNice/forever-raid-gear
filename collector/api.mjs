@@ -1,12 +1,19 @@
 export class QuotaPause extends Error {}
 export const quotaFields='limitPerHour pointsSpentThisHour pointsResetIn databaseLimitPerHour databasePointsSpentThisHour currentRequest';
+export function quotaReserves(config,quota){return {application:Math.max(config.reserveApplication,Math.ceil((quota?.limitPerHour??0)*0.075)),database:Math.max(config.reserveDatabase,Math.ceil((quota?.databaseLimitPerHour??0)*0.04))};}
+export function stageBudget(phase,config,quota){
+ if(!quota)return 0;
+ const available=Math.max(0,quota.limitPerHour-quota.pointsSpentThisHour-quotaReserves(config,quota).application);
+ return Math.floor(available*(phase==='rankings'?config.rankingShare:1));
+}
 export class QuotaGate {
  constructor(config){this.config=config;this.quota=null;this.spent=0;this.stageSpent=0;this.stageLimit=Infinity;this.started=Date.now();}
  stage(limit){this.stageLimit=limit;this.stageSpent=0;}
  check(application=1,database=0){
-  if(Date.now()-this.started>8*60000)throw new QuotaPause('Run time budget reached');
+  if(Date.now()-this.started>(this.config.runMinutes??8)*60000)throw new QuotaPause('Run time budget reached');
   if(this.stageSpent+application>this.stageLimit)throw new QuotaPause('Stage budget reached');
-  if(this.quota&&(this.quota.limitPerHour-this.quota.pointsSpentThisHour<application+this.config.reserveApplication||database>0&&this.quota.databaseLimitPerHour-this.quota.databasePointsSpentThisHour<database+this.config.reserveDatabase))throw new QuotaPause('Hourly quota reserve reached');
+  const reserve=quotaReserves(this.config,this.quota);
+  if(this.quota&&(this.quota.limitPerHour-this.quota.pointsSpentThisHour<application+reserve.application||database>0&&this.quota.databaseLimitPerHour-this.quota.databasePointsSpentThisHour<database+reserve.database))throw new QuotaPause('Hourly quota reserve reached');
  }
  update(quota,estimate=1){
   const cost=Number(quota?.currentRequest?.total)||estimate;

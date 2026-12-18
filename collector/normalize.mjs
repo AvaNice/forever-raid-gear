@@ -1,4 +1,4 @@
-export const slotNames = ['head','neck','shoulders',null,'chest','waist','legs','feet','wrists','hands','rings','rings','trinkets','trinkets','back','weapon','offhand'];
+export const slotNames = ['head','neck','shoulders','shirt','chest','waist','legs','feet','wrists','hands','rings','rings','trinkets','trinkets','back','weapon','offhand','relic','tabard'];
 export const groups = [...new Set(slotNames.filter(Boolean))];
 export function normalizeGear(gear) {
   if (!Array.isArray(gear)) return null;

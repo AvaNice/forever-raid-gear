@@ -1,6 +1,5 @@
 import {readFile,mkdir,writeFile,rename} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
-import {normalizeGear,identity,reportRef,directGear,detailsGear} from './normalize.mjs';
+import {groups,identity,reportRef,directGear,detailsGear} from './normalize.mjs';
 
 const root=new URL('../',import.meta.url);
 const config=JSON.parse(await readFile(new URL('config.json',import.meta.url),'utf8'));
@@ -62,7 +61,7 @@ for(const target of config.targets){
         equipment=detailsGear(reportCache.get(cacheKey),row);
       }
       // Keep exactly the top unique players. Missing gear is visible, never replaced with a lower rank.
-      players.push({rank:players.length+1,characterID:row.id??null,name:row.name,guild:row.guild?.name??'—',realm:row.server?.name??'',dps:Number(row.amount),equipment:equipment??Object.fromEntries(['head','neck','shoulders','back','chest','wrists','hands','waist','legs','feet','rings','trinkets','weapon','offhand'].map(slot=>[slot,[]])),gearAvailable:!!equipment,report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`});
+      players.push({rank:players.length+1,characterID:row.id??null,name:row.name,guild:row.guild?.name??'—',realm:row.server?.name??'',dps:Number(row.amount),equipment:equipment??Object.fromEntries(groups.map(slot=>[slot,[]])),gearAvailable:!!equipment,report:ref,reportURL:`https://forever.warcraftlogs.com/reports/${ref.code}#fight=${ref.fightID}`});
       if(players.length===config.limit)break;
     }
     if(!rankings.hasMorePages)break;

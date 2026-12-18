@@ -1,5 +1,5 @@
 'use strict';
-// Every record in this prototype is synthetic. No API credentials or remote requests.
+// Demo records are synthetic; the published app can load a public WCL snapshot. No API credentials in the browser.
 const classes = [
   ['Паладин', '#f3a5cc', ['Защита', 'Свет', 'Воздаяние']],
   ['Воин', '#c69b6d', ['Оружие', 'Неистовство', 'Защита']],
@@ -24,6 +24,8 @@ const slots = [
   ['shoulders','Плечи','M3 9l5-4 4 3 4-3 5 4-2 7-5-2-2 3-2-3-5 2z'],
   ['back','Спина','M8 4h8l5 16-9-3-9 3z M8 4l4 13 4-13'],
   ['chest','Грудь','M8 4l4 3 4-3 5 4-3 5-2-2v10H8V11l-2 2-3-5z'],
+  ['shirt','Рубашка','M8 4l4 2 4-2 5 5-4 3-1-2v11H8V10l-1 2-4-3z'],
+  ['tabard','Гербовая накидка','M7 3h10v18l-5-3-5 3z M9 7h6 M12 7v7'],
   ['wrists','Запястья','M7 3l10 3-2 15-10-3z M6 13l10 3 M7 8l10 3'],
   ['hands','Кисти рук','M6 12V6h3v5-8h3v8-7h3v8-5h3v10l-5 4H8l-5-7 2-2 3 3'],
   ['waist','Пояс','M3 8h18v9H3z M9 7h6v11H9z M11 11h2v3h-2z'],
@@ -31,10 +33,14 @@ const slots = [
   ['feet','Ступни','M7 3h9v12l5 3v3H6V10z M7 7h9'],
   ['rings','Кольца','M17 13a6 6 0 1 1-10 0 M8 5h8l2 4-6 6-6-6z M6 9h12 M9 5l3 10 3-10'],
   ['trinkets','Аксессуары','M12 2l8 6-3 12H7L4 8z M12 6l4 5-4 6-4-6z'],
-  ['weapon','Оружие','M5 20L19 4l2-1-1 5L7 21z M5 13l6 6 M3 21l3-3'],
-  ['offhand','Левая рука','M12 3l8 3v7c0 5-8 9-8 9s-8-4-8-9V6z M12 6v12 M7 10h10']
+  ['weapon','Правая рука','M5 20L19 4l2-1-1 5L7 21z M5 13l6 6 M3 21l3-3'],
+  ['offhand','Левая рука','M12 3l8 3v7c0 5-8 9-8 9s-8-4-8-9V6z M12 6v12 M7 10h10'],
+  ['relic','Реликвия','M6 4h12v16H6z M9 8h6 M9 12h6 M9 16h4']
 ];
 const bases = {
+  shirt:['Льняная рубашка','Рубашка странника','Шёлковая рубашка','Рубашка дозорного'],
+  tabard:['Гербовая накидка гильдии','Накидка искателя','Накидка хранителя','Накидка стража'],
+  relic:['Манускрипт хранителя','Тотем рассвета','Идол древнего леса','Реликвия стража'],
   head:['Корона стража','Шлем рассвета','Капюшон древних','Венец сумерек'],
   neck:['Ожерелье вечного хранителя','Подвеска звёздного света','Цепь забытой клятвы','Талисман рассвета'],
   shoulders:['Наплечники защитника','Оплечье ночного дозора','Наплечники изгнанника','Мантия звёзд'],
@@ -60,6 +66,7 @@ const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;'
 function gearSampleSize(){return roster.filter(p=>p.equipment[state.slot]?.length).length;}
 function realSnapshot(){return liveDataset?.snapshots.find(s=>s.classIndex===state.classIndex&&s.specIndex===state.specIndex&&s.zoneID===raids[state.raid].zone&&s.encounterName===bosses[state.boss]);}
 const $=id=>document.getElementById(id);
+function slotLabel(slot){return slot==='relic'&&![0,5,8].includes(state.classIndex)?'Дальний бой':slots.find(s=>s[0]===slot)[1];}
 function svg(slot){const path=slots.find(s=>s[0]===slot)[2];return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;}
 function icon(item){return `<span class="item-icon variant-${item.variant}">${svg(item.slot)}</span>`;}
 function itemFor(slot,variant){return {id:`${state.classIndex}-${state.specIndex}-${slot}-${variant}`,slot,variant,name:bases[slot][variant],source:['Рейдовая добыча · пример','Изготовление · пример','Подземелье · пример','Репутация · пример'][variant]};}
@@ -113,9 +120,9 @@ function renderMain(){
   $('gearView').hidden=state.tab!=='gear';$('playersView').hidden=state.tab!=='players';
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
-  $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${label}" aria-label="${label}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
+  $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
   $('slots').querySelectorAll('button').forEach(button=>button.onclick=()=>{state.slot=button.dataset.slot;state.item=null;state.detail='player';renderMain();renderDetail();});
-  $('slotTitle').textContent=slots.find(s=>s[0]===state.slot)[1];
+  $('slotTitle').textContent=slotLabel(state.slot);
   $('slotTitle').nextElementSibling.textContent=(state.slot==='rings'||state.slot==='trinkets')?'Доля игроков с предметом в любом из двух слотов · сумма может превышать 100%':'Доля персонажей с предметом в выбранном слоте';
   const list=popularity();
   $('items').innerHTML=list.map(({item,players},i)=>`<button class="item-row ${state.item===item.id?'selected':''}" data-item="${i}">${icon(item)}<span class="item-body"><span class="item-name">${item.name}</span><span class="item-meta">${item.source}</span><span class="bar"><span style="width:${players.length/Math.max(1,gearSampleSize())*100}%"></span></span></span><span class="item-count">${Math.round(players.length/Math.max(1,gearSampleSize())*100)}%<small>${players.length} из ${gearSampleSize()} с экипировкой</small></span><span class="item-arrow">›</span></button>`).join('');
@@ -134,7 +141,7 @@ function renderDetail(){
   if(state.detail==='item'){
     const selected=popularity().find(x=>x.item.id===state.item);
     if(!selected){state.detail='player';renderDetail();return;}
-    $('inspector').innerHTML=`<div class="inspector-head"><div class="eyebrow">КТО НОСИТ ЭТОТ ПРЕДМЕТ</div><div style="margin-top:20px">${icon(selected.item)}</div><h2 style="font-size:23px;color:var(--purple)">${selected.item.name}</h2><p class="description">${slots.find(s=>s[0]===state.slot)[1]} · ${selected.item.source}</p><span class="stat-chip">${selected.players.length} из ${gearSampleSize()} с экипировкой · ${Math.round(selected.players.length/Math.max(1,gearSampleSize())*100)}%</span></div><div class="inspector-label">ВЫБЕРИ ИГРОКА, ЧТОБЫ УВИДЕТЬ КОМПЛЕКТ</div>${selected.players.map(i=>{const p=roster[i];return `<button class="player-button" data-player="${i}"><span class="rank">#${p.rank}</span><span><strong>${p.name}</strong><small>‹${p.guild}›</small></span><span class="score">${p.dps.toLocaleString('ru-RU')}</span><span>›</span></button>`;}).join('')}<p class="description">${liveDataset?'Экипировка из указанного боя Warcraft Logs.':'Игроки и экипировка вымышлены.'}</p>`;
+    $('inspector').innerHTML=`<div class="inspector-head"><div class="eyebrow">КТО НОСИТ ЭТОТ ПРЕДМЕТ</div><div style="margin-top:20px">${icon(selected.item)}</div><h2 style="font-size:23px;color:var(--purple)">${selected.item.name}</h2><p class="description">${slotLabel(state.slot)} · ${selected.item.source}</p><span class="stat-chip">${selected.players.length} из ${gearSampleSize()} с экипировкой · ${Math.round(selected.players.length/Math.max(1,gearSampleSize())*100)}%</span></div><div class="inspector-label">ВЫБЕРИ ИГРОКА, ЧТОБЫ УВИДЕТЬ КОМПЛЕКТ</div>${selected.players.map(i=>{const p=roster[i];return `<button class="player-button" data-player="${i}"><span class="rank">#${p.rank}</span><span><strong>${p.name}</strong><small>‹${p.guild}›</small></span><span class="score">${p.dps.toLocaleString('ru-RU')}</span><span>›</span></button>`;}).join('')}<p class="description">${liveDataset?'Экипировка из указанного боя Warcraft Logs.':'Игроки и экипировка вымышлены.'}</p>`;
     $('inspector').querySelectorAll('[data-player]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.player)));
     return;
   }
@@ -148,9 +155,16 @@ function renderDetail(){
 }
 
 function paperdoll(p){
-  const equipment=slots.flatMap(([slot,label])=>p.equipment[slot].map(item=>({item,label})));
-  const cells=equipment.map(({item,label},i)=>`<button class="paper-slot ${state.slot===item.slot?'active':''}" data-gear-slot="${item.slot}" style="grid-column:${i<8?1:3};grid-row:${i<8?i+1:i-7}" title="${label}: ${item.name}" aria-label="${label}: ${item.name}">${icon(item)}<span class="paper-slot-label">${label}</span></button>`).join('');
-  return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}› · ${classes[state.classIndex][0]} — ${classes[state.classIndex][2][state.specIndex]}</div></div><div class="paperdoll">${cells}<div class="character-art"><svg viewBox="0 0 180 360" aria-hidden="true"><defs><linearGradient id="armor" x2="1" y2="1"><stop stop-color="#b1b1a3"/><stop offset=".4" stop-color="#4d5356"/><stop offset=".65" stop-color="#878b82"/><stop offset="1" stop-color="#303537"/></linearGradient><linearGradient id="cape" x2="0" y2="1"><stop stop-color="#364559"/><stop offset="1" stop-color="#11191f"/></linearGradient></defs><ellipse cx="90" cy="335" rx="65" ry="13" fill="#000" opacity=".7"/><path d="M56 96L32 313l54-23 58 26-21-220z" fill="url(#cape)" stroke="#756340"/><path d="M65 193l3 64-11 60 29 4 9-79 9 79 27-4-10-60-1-64" fill="url(#armor)" stroke="#9f8d60" stroke-width="2"/><path d="M56 96l-10 55 18 64 57-1 18-63-14-55z" fill="url(#armor)" stroke="#b4a16f" stroke-width="2"/><path d="M64 133l30 19 29-19-6 55H70z" fill="#344861" stroke="#998456"/><path d="M94 144v40m-10-28h20" stroke="#baa36c" stroke-width="4"/><path d="M49 88l-22 13-7 32 35 9 13-33m62-21 22 13 8 32-35 9-13-33" fill="url(#armor)" stroke="#b5a16e" stroke-width="3"/><path d="M29 135l-7 57 17 6 19-56m87-7 10 57-17 6-20-56" fill="url(#armor)" stroke="#8d8061" stroke-width="2"/><path d="M71 57l6-20h33l9 20-5 36-19 14-22-15z" fill="url(#armor)" stroke="#b5a16e" stroke-width="2"/><path d="M76 65l15 5 19-5-3 9-16 4-13-5z" fill="#12191d"/><path d="M94 52v40" stroke="#b5a16e" stroke-width="3"/><path d="M65 197h57v14H65z" fill="#58472e" stroke="#b5a16e"/><path d="M89 197h15v14H89z" fill="#b5a16e"/></svg><span>Схема персонажа</span></div></div><div class="character-caption">Комплект из выбранного боя · ДЕМО</div><div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div><p class="description character-hint">Нажми на слот, чтобы посмотреть предметы.<br>Для смены игрока открой вкладку «Топ 15».</p>`;
+  const left=['head','neck','shoulders','back','chest','shirt','tabard','wrists'];
+  const right=['hands','waist','legs','feet','rings','rings','trinkets','trinkets'];
+  function cell(slot,index,position){
+    const item=p.equipment[slot]?.[index];const label=slotLabel(slot);
+    return `<button class="paper-slot ${state.slot===slot?'active':''} ${item?'':'empty-slot'}" data-gear-slot="${slot}" ${position} title="${label}: ${item?.name??'Нет данных'}" aria-label="${label}: ${item?.name??'Нет данных'}">${item?icon(item):'<span class="item-icon">'+svg(slot)+'</span>'}<span class="paper-slot-label">${label}</span></button>`;
+  }
+  function column(list,col){const seen={};return list.map((slot,i)=>{const index=seen[slot]??0;seen[slot]=index+1;return cell(slot,index,`style="grid-column:${col};grid-row:${i+1}"`);}).join('');}
+  const cells=column(left,1)+column(right,3);
+  const weapons='<div class="weapon-slots">'+['weapon','offhand','relic'].map(slot=>cell(slot,0,'')).join('')+'</div>';
+  return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${roster.length}</span></div><div class="description">‹${p.guild}› · ${classes[state.classIndex][0]} — ${classes[state.classIndex][2][state.specIndex]}</div></div><div class="paperdoll">${cells}<div class="character-art"><svg viewBox="0 0 180 360" aria-hidden="true"><defs><linearGradient id="armor" x2="1" y2="1"><stop stop-color="#b1b1a3"/><stop offset=".4" stop-color="#4d5356"/><stop offset=".65" stop-color="#878b82"/><stop offset="1" stop-color="#303537"/></linearGradient><linearGradient id="cape" x2="0" y2="1"><stop stop-color="#364559"/><stop offset="1" stop-color="#11191f"/></linearGradient></defs><ellipse cx="90" cy="335" rx="65" ry="13" fill="#000" opacity=".7"/><path d="M56 96L32 313l54-23 58 26-21-220z" fill="url(#cape)" stroke="#756340"/><path d="M65 193l3 64-11 60 29 4 9-79 9 79 27-4-10-60-1-64" fill="url(#armor)" stroke="#9f8d60" stroke-width="2"/><path d="M56 96l-10 55 18 64 57-1 18-63-14-55z" fill="url(#armor)" stroke="#b4a16f" stroke-width="2"/><path d="M64 133l30 19 29-19-6 55H70z" fill="#344861" stroke="#998456"/><path d="M94 144v40m-10-28h20" stroke="#baa36c" stroke-width="4"/><path d="M49 88l-22 13-7 32 35 9 13-33m62-21 22 13 8 32-35 9-13-33" fill="url(#armor)" stroke="#b5a16e" stroke-width="3"/><path d="M29 135l-7 57 17 6 19-56m87-7 10 57-17 6-20-56" fill="url(#armor)" stroke="#8d8061" stroke-width="2"/><path d="M71 57l6-20h33l9 20-5 36-19 14-22-15z" fill="url(#armor)" stroke="#b5a16e" stroke-width="2"/><path d="M76 65l15 5 19-5-3 9-16 4-13-5z" fill="#12191d"/><path d="M94 52v40" stroke="#b5a16e" stroke-width="3"/><path d="M65 197h57v14H65z" fill="#58472e" stroke="#b5a16e"/><path d="M89 197h15v14H89z" fill="#b5a16e"/></svg><span>Схема персонажа</span></div></div>${weapons}<div class="character-caption">Комплект из выбранного боя · ДЕМО</div><div class="player-stats"><span>DPS <b>${p.dps.toLocaleString('ru-RU')}</b></span><span>Место <b>${p.rank} / ${roster.length}</b></span></div><p class="description character-hint">Нажми на слот, чтобы посмотреть предметы.<br>Для смены игрока открой вкладку «Топ 15».</p>`;
 }
 
 $('classSelect').innerHTML=classes.map(([name],i)=>`<option value="${i}">${name}</option>`).join('');

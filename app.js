@@ -178,7 +178,10 @@ function renderMain(){
   $('sampleSize').value=String(state.sampleSize);$('sampleSizeValue').textContent='Топ '+state.sampleSize;
   $('playersTab').textContent='Топ '+state.sampleSize+' игроков';$('playersHeading').textContent='Топ '+state.sampleSize+' игроков';
   $('rankingLabel').textContent='Рейтинг по '+metricLabel();
-  const planning=state.tab==='raidPlan';
+  const planning=state.tab==='raidPlan',guildMode=state.tab==='guild';
+  document.querySelector('.app').classList.toggle('guild-mode',guildMode);
+  $('guildView').hidden=!guildMode;$('guildTab').classList.toggle('active',guildMode);$('guildTab').setAttribute('aria-pressed',guildMode);
+  document.querySelector('.sample-control').hidden=planning||guildMode;
   document.querySelector('.app').classList.toggle('planner-mode',planning);
   $('raidPlanView').hidden=!planning;$('raidPlanTab').classList.toggle('active',planning);$('raidPlanTab').setAttribute('aria-pressed',planning);
   $('bossName').textContent=planning?raids[state.raid].name:bosses[state.boss];$('crumb').textContent=planning?'Расходники на рейд':bosses[state.boss];
@@ -189,6 +192,7 @@ function renderMain(){
   if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster.filter(p=>p.rank<=(liveDataset?.limits?.consumables??20)));$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
+  if(guildMode){$('bossName').textContent='Гильдия I SHO';$('crumb').textContent='I SHO';$('heroHint').textContent='История игроков и разбор рейдов';if(typeof GuildView!=='undefined')GuildView.mount($('guildView'));return;}
   if(planning){renderRaidPlan();return;}
   $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
   $('slots').querySelectorAll('button').forEach(button=>button.onclick=()=>{state.slot=button.dataset.slot;state.item=null;state.detail='player';renderMain();renderDetail();});
@@ -250,6 +254,7 @@ $('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);st
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
 $('consumablesTab').onclick=()=>setTab('consumables');
 $('raidPlanTab').onclick=()=>setTab('raidPlan');
+$('guildTab').onclick=()=>setTab('guild');
 $('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>20)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
 renderSpecs();generate();render();

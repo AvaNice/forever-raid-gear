@@ -1,10 +1,12 @@
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {normalizeMetadata} from './item-metadata.mjs';
 import {normalizeWowsims} from './wowsims.mjs';
+import {loadGuild} from './guild-store.mjs';
 const root=new URL('../',import.meta.url),file=new URL('data/live.json',root),cacheFile=new URL('.cache/items.json',root);
 const dataset=JSON.parse(await readFile(file,'utf8'));
+const guild=await loadGuild(),allSnapshots=[...dataset.snapshots,...guild.reports.flatMap(r=>(r.fights??[]).map(f=>({players:f.players})))];
 let cache={};try{cache=JSON.parse(await readFile(cacheFile,'utf8'));}catch{}
-const ids=[...new Set(dataset.snapshots.flatMap(s=>s.players.flatMap(p=>Object.values(p.equipment).flat().map(i=>Number(i.itemID)))))].filter(id=>Number.isSafeInteger(id)&&id>0);
+const ids=[...new Set(allSnapshots.flatMap(s=>s.players.flatMap(p=>Object.values(p.equipment).flat().map(i=>Number(i.itemID)))))].filter(id=>Number.isSafeInteger(id)&&id>0);
 const items={},failures=[];let fetched=0;
 async function loadWowsims(name){
   const path=new URL('.cache/wowsims-'+name,root);
@@ -18,7 +20,7 @@ try{
   const results=await Promise.all([loadWowsims('db.json'),loadWowsims('tooltips.json'),loadWowsims('tooltips_extra.json')]);
   clientItems=new Map(results[0].items.map(item=>[item.id,item]));clientTips={...results[2].items,...results[1].items};clientSpells={...results[2].spells,...results[1].spells};
 }catch{console.warn('wowsims source unavailable; using cached/public fallback metadata.');}
-const levels=new Map(dataset.snapshots.flatMap(s=>s.players.flatMap(p=>Object.values(p.equipment).flat().map(i=>[Number(i.itemID),i.itemLevel]))));
+const levels=new Map(allSnapshots.flatMap(s=>s.players.flatMap(p=>Object.values(p.equipment).flat().map(i=>[Number(i.itemID),i.itemLevel]))));
 let fromClient=0,attempted=0;
 for(const id of ids){
   const client=normalizeWowsims(clientItems.get(id),clientTips[id],clientSpells,levels.get(id));

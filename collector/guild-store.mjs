@@ -1,0 +1,9 @@
+import {readJSON,writeJSON} from './dataset.mjs';
+export const guildConfig={id:841433,name:'I SHO',server:'PvP',region:'EU',url:'https://forever.warcraftlogs.com/guild/eu/pvp/i%20sho'};
+export async function loadGuild(){const index=await readJSON('data/guild/index.json',{schemaVersion:1,guild:guildConfig,reports:[],players:[]});const reports=[];for(const header of index.reports){if(!/^[a-zA-Z0-9]+$/.test(header.code))throw Error('Invalid guild report code');reports.push(await readJSON(`data/guild/${header.code}.json`));}return {...index,reports};}
+export async function saveGuild(data){
+ const players=new Map();
+ for(const r of data.reports){await writeJSON(`data/guild/${r.code}.json`,r);for(const f of r.fights??[])for(const p of f.players??[]){let entry=players.get(p.key);if(!entry){entry={key:p.key,name:p.name,server:p.server,className:p.className,reports:[],fightCount:0,lastSeen:0};players.set(p.key,entry);}if(!entry.reports.includes(r.code))entry.reports.push(r.code);entry.fightCount++;entry.lastSeen=Math.max(entry.lastSeen,f.date);}}
+ const reports=data.reports.map(r=>({code:r.code,title:r.title,startTime:r.startTime,endTime:r.endTime,fightCount:r.fightCatalog?.length??0,collectedCount:r.fights?.length??0,file:`${r.code}.json`}));
+ await writeJSON('data/guild/index.json',{...data,reports,players:[...players.values()].sort((a,b)=>a.name.localeCompare(b.name))});
+}

@@ -1,0 +1,40 @@
+import {createAPI,QuotaPause,waitingForReset,rememberQuotaWindow,diagnostics,stageBudget} from './api.mjs';
+import {readJSON,writeJSON} from './dataset.mjs';
+import {loadGuild,saveGuild,guildConfig} from './guild-store.mjs';
+import {normalizeFight} from './guild-analysis.mjs';
+import {consumableIndex,extractConsumables} from './consumables.mjs';
+const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:1};
+const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
+if(waitingForReset(state)){console.log('Guild waits for shared API reset.');process.exit(0);}
+const api=await createAPI(config);api.gate.stage(Math.min(1200,stageBudget('consumables',config,api.gate.quota)));
+const progress=state.guild??={page:1};let paused=null;
+const checkpoint=async()=>{guild.updatedAt=new Date().toISOString();await saveGuild(guild);rememberQuotaWindow(state,api.gate,config);await writeJSON('.queue/state.json',state);};
+try{
+ if(!progress.listedAt||Date.now()-progress.listedAt>3600000||progress.page>1){
+  const result=await api.query('query($page:Int!){reportData{reports(guildID:841433,limit:20,page:$page){data{code title startTime endTime visibility} has_more_pages}}}',{page:progress.page},2);
+  for(const r of result.reportData?.reports?.data??[])if(r.visibility==='public'&&!guild.reports.some(e=>e.code===r.code))guild.reports.push({...r,fights:[]});
+  progress.listedAt=Date.now();progress.page=result.reportData?.reports?.has_more_pages?progress.page+1:1;progress.backfill=progress.page>1;
+  await checkpoint();
+ }
+ for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime)){
+  if(!r.fightCatalog){const data=await api.query('query($code:String!){reportData{report(code:$code){visibility masterData{actors{id name type subType server} abilities{gameID name}} fights{id encounterID name startTime endTime kill difficulty friendlyPlayers friendlySpecs bossPercentage wipeCalledTime}}}}',{code:r.code},2);
+   const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}r.masterData=report.masterData;r.fightCatalog=report.fights.filter(f=>f.encounterID>0);await checkpoint();}
+  for(const f of r.fightCatalog??[]){if(r.fights.some(s=>s.id===f.id))continue;
+   const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true) damage:table(fightIDs:[$fight],dataType:DamageDone) healing:table(fightIDs:[$fight],dataType:Healing) deaths:events(fightIDs:[$fight],dataType:Deaths,limit:10000){data nextPageTimestamp}}}}',{code:r.code,fight:f.id},6);
+   const fight=normalizeFight(r,f,result.reportData.report);r.fights.push(fight);await checkpoint();
+  }
+ }
+ const db=await readJSON('.cache/wowsims-db.json',null),index=consumableIndex(db?.data?.consumables??[]);
+ for(const r of guild.reports)for(const f of r.fights??[]) {
+  if(f.kill&&!f.rankingsChecked){const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){dps:rankings(fightIDs:[$fight],playerMetric:dps) hps:rankings(fightIDs:[$fight],playerMetric:hps)}}}',{code:r.code,fight:f.id},12,10);
+   for(const metric of ['dps','hps'])for(const rankedFight of result.reportData.report[metric]?.data??[])for(const role of Object.values(rankedFight.roles??{}))for(const ranked of role.characters??[]){const matches=f.players.filter(p=>p.name===ranked.name&&(!ranked.server?.name||p.server===ranked.server.name));if(matches.length===1){const n=Number(ranked.rankPercent);if(Number.isFinite(n))matches[0][metric+'Percentile']=n;}}
+   f.rankingsChecked=true;await checkpoint();
+  }
+  for(const p of f.players){if(p.consumables?.status==='available'||(p.consumableRetryAt??0)>Date.now())continue;
+   const result=await api.query('query($code:String!,$fight:Int!,$source:Int!){reportData{report(code:$code){buffs:table(fightIDs:[$fight],dataType:Buffs,sourceID:$source) casts:table(fightIDs:[$fight],dataType:Casts,sourceID:$source)}}}',{code:r.code,fight:f.id,source:p.actorID},3);
+   p.consumables=extractConsumables(result.reportData.report.buffs,result.reportData.report.casts,f,index);if(p.consumables.status!=='available')p.consumableRetryAt=Date.now()+6*3600000;await checkpoint();
+  }
+ }
+}catch(error){if(error instanceof QuotaPause)paused=error.message;else{paused=error.message;console.warn('Guild collection deferred: '+error.message);}}
+guild.queue={backfill:!!progress.backfill,pendingReports:guild.reports.filter(r=>!r.fightCatalog).length,pendingFights:guild.reports.reduce((n,r)=>n+(r.fightCatalog?.length??0)-(r.fights?.length??0),0),pendingConsumables:guild.reports.reduce((n,r)=>n+(r.fights??[]).reduce((a,f)=>a+f.players.filter(p=>p.consumables?.status!=='available').length,0),0),paused};
+await checkpoint();console.log('GUILD DIAGNOSTICS',JSON.stringify({...diagnostics(api,config,paused),reports:guild.reports.length,players:(await readJSON('data/guild/index.json')).players.length,queue:guild.queue}));

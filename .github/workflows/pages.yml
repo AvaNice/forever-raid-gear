@@ -36,9 +36,10 @@ jobs:
           node --check talents-ui.js
           node --check consumables-ui.js
           node --check raid-plan.js
+          node --check guild-ui.js
           node check.cjs
           node --test collector/*.test.mjs
-          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs
+          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs
       - name: Restore durable queue and snapshots
         run: node collector/state.mjs restore
       - uses: actions/cache@v4
@@ -51,6 +52,12 @@ jobs:
             item-metadata-v1-
       - name: Materialize saved snapshots
         run: node collector/materialize.mjs
+      - name: Collect I SHO public guild history
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
+        env:
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
+        run: node collector/collect-guild.mjs
       - name: Collect public Warcraft Logs data
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
         env:
@@ -97,7 +104,7 @@ jobs:
       - name: Prepare public files
         run: |
           mkdir public
-          cp index.html style.css app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js public/
+          cp index.html style.css app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-ui.js public/
           cp -r LICENSES public/
           sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then

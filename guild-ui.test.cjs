@@ -12,10 +12,16 @@ test('Graphs require matching boss, spec and difficulty and do not invent percen
  assert.match(View.chart([fight(10000)],'dps',true),/не получен/);
  const bad=fight(10000);bad.name='<img src=x>';assert.ok(!View.chart([bad],'dps').includes('<img src=x>'));
 });
-test('Performance, deaths and historical versus current Parse stay separate',()=>{
+test('Performance and deaths stay separate and Parse always uses the fight date',()=>{
  const f=fight(10000);f.deathsComplete=true;f.deaths=[{actorID:1,timeMs:10000,status:'review'}];f.players[0].parses={Historical:{dps:{value:82}},Today:{dps:{value:79}}};f.players[0].dpsPercentile=99;
  Object.assign(View.state,{selected:'one',boss:'Boss',spec:'Marksmanship',difficulty:'3',parseTimeframe:'Historical'});
  assert.ok(!View.chart([f],'dps').includes('class="early"'));assert.match(View.deathChart([f]),/death-review/);assert.match(View.chart([f],'dps',true),/82%/);
- View.state.parseTimeframe='Today';assert.match(View.chart([f],'dps',true),/79%/);
+ View.state.parseTimeframe='Today';assert.match(View.chart([f],'dps',true),/82%/);
  const partial=View.deathChart([{...f,deathsComplete:false}]);assert.match(partial,/death-incomplete/);assert.ok(!partial.includes('<rect'));
+});
+test('Guild filters cascade from raid to boss and a single specialization stays plain text',()=>{
+ const first={...fight(10000),zoneID:3001,raidName:'Onyxia'},second={...fight(20000),zoneID:3002,raidName:'Hyjal',name:'Other',players:[{...fight(0).players[0],specName:'Survival'}]};
+ Object.assign(View.state,{selected:'one',raid:'3001',boss:'',spec:''});let context=View.filterContext([first,second]),html=View.filterControls(context);
+ assert.deepEqual([...context.bosses],['Boss']);assert.ok(!html.includes('id="guildSpec"'));assert.match(html,/Стрельба/);assert.ok(html.indexOf('id="guildRaid"')<html.indexOf('id="guildBoss"'));
+ Object.assign(View.state,{raid:'',boss:'',spec:''});context=View.filterContext([first,second]);html=View.filterControls(context);assert.ok(html.includes('id="guildSpec"'));assert.ok(html.indexOf('id="guildSpec"')<html.indexOf('id="guildResult"'));
 });

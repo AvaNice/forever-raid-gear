@@ -4,6 +4,7 @@ export function detailPlayers(value){const root=value?.data?.playerDetails??valu
 const entries=value=>value?.data?.entries??[];
 export function equipmentItemLevel(equipment){const items=Object.entries(equipment??{}).filter(([slot])=>!['shirt','tabard'].includes(slot)).flatMap(([,items])=>items).map(i=>Number(i.itemLevel)).filter(n=>Number.isFinite(n)&&n>0);return {itemLevel:items.length?Math.round(items.reduce((a,b)=>a+b,0)/items.length*10)/10:null,itemLevelSource:'equipment',itemLevelCount:items.length};}
 export function applyFightItemLevels(fight,source={}){for(const p of fight.players){const index=(source.friendlyPlayers??[]).indexOf(p.actorID),level=source.friendlyItemLevels?.[index];if(typeof level==='number'&&Number.isFinite(level)&&level>0)Object.assign(p,{itemLevel:level,itemLevelSource:'warcraftlogs'});else if(!Number.isFinite(p.itemLevel))Object.assign(p,equipmentItemLevel(p.equipment));}return fight;}
+export function applyFightRaid(fight,catalog){const matches=catalog.filter(z=>z.encounters?.some(e=>e.id===fight.encounterID||e.name===fight.name));if(matches.length===1){fight.zoneID=matches[0].id;fight.raidName=matches[0].name;}return fight;}
 export function normalizeFight(report,fight,data){
  const damage=new Map(entries(data.damage).map(p=>[p.id,p])),healing=new Map(entries(data.healing).map(p=>[p.id,p]));
  const actors=new Map((report.masterData?.actors??[]).filter(a=>a.type==='Player').map(a=>[a.id,a]));

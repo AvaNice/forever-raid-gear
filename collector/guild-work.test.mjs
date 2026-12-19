@@ -11,8 +11,8 @@ test('Guild work takes priority until discovery, fight, Parse and chemistry task
  assert.equal(guildWork({reports:[{...guild.reports[0],fights:[{...fight,parseStatus:undefined}]}]},state,now).parses,1);
  assert.equal(guildWork({reports:[{...guild.reports[0],fights:[{...fight,players:[{actorID:1}]}]}]},state,now).consumables,1);
 });
-test('Delayed retries release the queue, while hourly polling restores guild priority',()=>{
+test('Delayed retries release the queue, while five-minute polling restores guild priority',()=>{
  const waiting={...fight,parseStatus:undefined,parsesRetryAt:now+3600000,players:[{actorID:1,consumableRetryAt:now+3600000}]};
  assert.equal(guildWork({reports:[{...guild.reports[0],fights:[waiting]}]},state,now).ready,false);
- assert.equal(guildWork(guild,state,now+3600000).discovery,true);
+ assert.equal(guildWork(guild,state,now+299999).discovery,false);assert.equal(guildWork(guild,state,now+300000).discovery,true);
 });

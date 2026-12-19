@@ -4,7 +4,7 @@ import {loadGuild,saveGuild,guildConfig} from './guild-store.mjs';
 import {normalizeFight} from './guild-analysis.mjs';
 import {consumableIndex,extractConsumables} from './consumables.mjs';
 import {needsParses,applyParses,parseQuery} from './guild-parses.mjs';
-import {guildWork} from './guild-work.mjs';
+import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
 const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
 if(waitingForReset(state)){console.log('Guild waits for shared API reset.');process.exit(0);}
@@ -13,7 +13,7 @@ const api=await createAPI(config);api.gate.stage(stageBudget('consumables',confi
 const progress=state.guild??={page:1};let paused=null;
 const checkpoint=async()=>{guild.updatedAt=new Date().toISOString();await saveGuild(guild);rememberQuotaWindow(state,api.gate,config);await writeJSON('.queue/state.json',state);};
 try{
- if(!progress.listedAt||Date.now()-progress.listedAt>3600000||progress.page>1){
+ if(!progress.listedAt||Date.now()-progress.listedAt>=guildPollMs||progress.page>1){
   const result=await api.query('query($page:Int!){reportData{reports(guildID:841433,limit:20,page:$page){data{code title startTime endTime visibility} has_more_pages}}}',{page:progress.page},2);
   for(const r of result.reportData?.reports?.data??[])if(r.visibility==='public'){const old=guild.reports.find(e=>e.code===r.code);if(!old)guild.reports.push({...r,fights:[]});else if(old.endTime!==r.endTime){Object.assign(old,r);delete old.fightCatalog;}}
   progress.listedAt=Date.now();progress.page=result.reportData?.reports?.has_more_pages?progress.page+1:1;progress.backfill=progress.page>1;

@@ -2,8 +2,9 @@ import {writeFile} from 'node:fs/promises';
 import {needsParses} from './guild-parses.mjs';
 import {readJSON} from './dataset.mjs';
 import {loadGuild} from './guild-store.mjs';
+export const guildPollMs=5*60*1000;
 export function guildWork(guild,state,now=Date.now()){
- const progress=state.guild,work={discovery:!progress?.listedAt||now-progress.listedAt>=3600000||progress.page>1,metadata:0,fights:0,parses:0,consumables:0};
+ const progress=state.guild,work={discovery:!progress?.listedAt||now-progress.listedAt>=guildPollMs||progress.page>1,metadata:0,fights:0,parses:0,consumables:0};
  for(const r of guild.reports??[]){
   if((r.retryAt??0)>now||r.inaccessible)continue;
   if(!r.fightCatalog||r.catalogVersion!==2)work.metadata++;

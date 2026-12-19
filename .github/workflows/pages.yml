@@ -32,6 +32,7 @@ jobs:
       - name: Validate application and collector
         run: |
           node --check item-links.js
+          node --check analytics.js
           node --check router.js
           node --check app-routes.js
           node --check app.js
@@ -43,7 +44,7 @@ jobs:
           node --check guild-battle.js
           node check.cjs
           node --test collector/*.test.mjs
-          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs guild-battle.test.cjs router.test.cjs item-links.test.cjs
+          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs guild-battle.test.cjs router.test.cjs item-links.test.cjs analytics.test.cjs
       - name: Restore durable queue and snapshots
         run: node collector/state.mjs restore
       - uses: actions/cache@v4

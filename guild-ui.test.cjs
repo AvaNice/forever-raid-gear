@@ -34,3 +34,9 @@ test('Parse connects recorded kills across wipes without inventing wipe values',
  const a=fight(10000),b=fight(30000);a.players[0].parses={Historical:{dps:{value:40}}};b.players[0].parses={Historical:{dps:{value:80}}};const wipe={...fight(20000),kill:false};View.state.selected='one';
  const html=View.resultsChart([a,wipe,b]);assert.match(html,/class="guild-parse-line" d="M50 126  L670 62"/);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,2);
 });
+
+test('Overall history ignores raid, boss, specialization and result filters; early chart excludes group and wipe deaths',()=>{
+ const a=fight(10000),b={...fight(150000),zoneID:3002,name:'Other boss',key:'abc:2',kill:false,deathsComplete:true};a.deathsComplete=true;a.players[0].itemLevel=62;a.players[0].parses={Historical:{dps:{value:86,compare:'Rankings'}}};b.deaths=[{actorID:1,timeMs:10000,status:'review'},{actorID:1,timeMs:80000,status:'group'},{actorID:1,timeMs:115000,status:'wipe'}];
+ Object.assign(View.state,{selected:'one',raid:'missing',boss:'missing',spec:'missing',result:'kill',reports:new Map([['abc',{fights:[a,b]}]])});
+ const html=View.overview();assert.match(html,/Other boss/);assert.match(html,/86%/);assert.match(html,/class="death-review"/);assert.ok(!html.includes('<rect class="death-group"'));assert.ok(!html.includes('<rect class="death-wipe"'));assert.match(html,/все рейды и боссы/);
+});

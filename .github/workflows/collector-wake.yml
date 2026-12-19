@@ -1,0 +1,32 @@
+name: Resume collector after quota reset
+on:
+  workflow_dispatch:
+    inputs:
+      wake_at:
+        description: Absolute quota reset time in milliseconds
+        required: true
+        type: string
+  workflow_run:
+    workflows: [Publish raid equipment explorer]
+    types: [completed]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  wake:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure' }}
+    concurrency:
+      group: collector-wake
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Wait for reset or retry a failed collection
+        env:
+          WAKE_AT: ${{ inputs.wake_at }}
+        run: |
+          node -e 'const target=Number(process.env.WAKE_AT);const delay=target?Math.max(0,Math.min(3600000,target-Date.now())):60000;console.log("Resume in "+Math.ceil(delay/1000)+" seconds");setTimeout(()=>{},delay)'
+      - name: Resume quota-limited collector
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo '${{ github.repository }}' --ref main -f refresh=true

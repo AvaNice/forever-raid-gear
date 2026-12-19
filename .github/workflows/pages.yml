@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       continue_loading: ${{ steps.next.outputs.continue }}
+      wake_at: ${{ steps.next.outputs.wake_at }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -119,13 +120,20 @@ jobs:
         uses: actions/deploy-pages@v4
   continue:
     needs: [build, deploy]
-    if: ${{ needs.build.outputs.continue_loading == 'true' }}
+    if: ${{ needs.build.outputs.continue_loading == 'true' || needs.build.outputs.wake_at != '' && needs.build.outputs.wake_at != '0' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
       contents: read
     steps:
       - name: Start the next quota-limited batch
+        if: ${{ needs.build.outputs.continue_loading == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo '${{ github.repository }}' -f refresh=true
+      - name: Arrange wake-up after quota reset
+        if: ${{ needs.build.outputs.wake_at != '' && needs.build.outputs.wake_at != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAKE_AT: ${{ needs.build.outputs.wake_at }}
+        run: gh workflow run collector-wake.yml --repo '${{ github.repository }}' -f wake_at="$WAKE_AT"

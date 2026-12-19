@@ -28,7 +28,7 @@ globalThis.RaidPlan=(()=>{
   return {...boss,available:players.length,castsAvailable:castPlayers.length,prep:[...prepGroups.values()],combat,unresolved:[...unresolved.values()].filter(e=>e.players/Math.max(1,players.length)*100>=options.threshold)};
  }
  function build(bosses,catalog={},input={}){
-  const options={top:Math.max(1,Math.min(20,Number(input.top)||20)),hours:Math.max(.25,Math.min(12,Number(input.hours)||3)),attempts:Math.max(1,Math.min(20,Math.floor(Number(input.attempts)||1))),threshold:Math.max(1,Math.min(100,Number(input.threshold)||30)),raidName:String(input.raidName??'')};
+  const options={top:Math.max(1,Math.min(20,Number(input.top)||20)),hours:Math.max(.25,Math.min(12,Number(input.hours)||4)),attempts:Math.max(1,Math.min(20,Math.floor(Number(input.attempts)||1))),threshold:Math.max(1,Math.min(100,Number(input.threshold)||30)),raidName:String(input.raidName??'')};
   options.attemptsByBoss=Object.fromEntries(Object.entries(input.attemptsByBoss??{}).map(([id,value])=>[id,attemptCount(value,options.attempts)]));
   const analyzed=bosses.map(b=>({...analyzeBoss(b,catalog,options),attempts:options.attemptsByBoss[b.id]??options.attempts})),rows=new Map(),active=new Map(),unknown=new Map();
   const totalAttempts=analyzed.reduce((total,b)=>total+b.attempts,0),segment=options.hours*3600/Math.max(1,totalAttempts);let elapsed=0;

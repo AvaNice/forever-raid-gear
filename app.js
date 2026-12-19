@@ -64,7 +64,7 @@ try{const saved=Number(localStorage.getItem('forever-gear-sample-size'));if(Numb
 let roster=[];
 let liveDataset=null;
 const snapshotRequests=new Map();
-const raidPlanState={bosses:new Map(),hours:3,attempts:1,threshold:30,excluded:new Set(),activeRequests:0,plan:null};
+const raidPlanState={bosses:new Map(),hours:4,attempts:1,threshold:30,excluded:new Set(),activeRequests:0,plan:null};
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function gearSampleSize(){return roster.filter(p=>p.equipment[state.slot]?.length).length;}
 function rankingMetric(){return (state.classIndex===0&&state.specIndex===1||state.classIndex===4&&state.specIndex<2||state.classIndex===5&&state.specIndex===2||state.classIndex===8&&state.specIndex===3)?'hps':'dps';}

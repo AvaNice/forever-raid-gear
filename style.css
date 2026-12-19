@@ -52,3 +52,5 @@ a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inheri
 .item-row{cursor:pointer}.item-row a{text-decoration:none}.item-row a:hover{text-decoration:underline}.item-row .item-arrow{border:0;background:none;box-shadow:none;padding:6px;flex-shrink:0}
 
 .battle-flask-cell{min-width:85px}
+
+.analytics-consent{position:fixed;bottom:32px;left:16px;right:16px;max-width:660px;z-index:10000;padding:16px;background:#1c1c14;border:1px solid #b89a56;box-shadow:0 4px 24px #000}.analytics-consent[hidden]{display:none}.analytics-consent p{margin:0 0 12px;color:#e4cf9a}.analytics-consent a{color:#f3cf70}.analytics-consent div{display:flex;gap:12px}.analytics-settings{display:block;margin:12px auto;font-size:11px}

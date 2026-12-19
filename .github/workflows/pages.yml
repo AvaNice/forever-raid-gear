@@ -112,7 +112,7 @@ jobs:
       - name: Prepare public files
         run: |
           mkdir public
-          cp index.html style.css router.js app-routes.js item-links.js app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-ui.js guild-battle.js public/
+          cp index.html style.css analytics.js router.js app-routes.js item-links.js app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-ui.js guild-battle.js public/
           cp -r LICENSES public/
           sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then

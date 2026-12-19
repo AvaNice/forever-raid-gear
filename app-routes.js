@@ -2,7 +2,7 @@
 globalThis.AppRoutes=(()=>{
  const classKeys=['paladin','warrior','hunter','rogue','priest','shaman','mage','warlock','druid'];
  const specKeys=[['protection','holy','retribution'],['arms','fury','protection'],['beastmastery','marksmanship','survival'],['assassination','combat','subtlety'],['discipline','holy','shadow'],['elemental','enhancement','restoration'],['arcane','fire','frost'],['affliction','demonology','destruction'],['balance','feral','guardian','restoration']];
- let pendingRank=null;
+ let pendingRank=null,pendingItem=null;
  const bounded=(value,min,max,fallback)=>{const n=Number(value);return value!==undefined&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;};
  const text=(value,max=250)=>typeof value==='string'?value.slice(0,max):'';
  const list=value=>text(value,4000).split(',').filter(Boolean).map(Number).filter(n=>Number.isSafeInteger(n)&&n>=0);
@@ -14,7 +14,7 @@ globalThis.AppRoutes=(()=>{
    const selection=raidPlanState.routeSelection?.zone===raids[state.raid].zone?raidPlanState.routeSelection:raidPlanState.bosses.get(raids[state.raid].zone);
    return {parts:['raid-plan'],params:{...params,hours:raidPlanState.hours,attempts:selection?.defaultAttempts??raidPlanState.attempts,popularity:raidPlanState.threshold,bosses:selection?.ids?[...selection.ids].sort((a,b)=>a-b).join(','):undefined,bossAttempts:selection?.attempts?[...selection.attempts].sort((a,b)=>a[0]-b[0]).map(p=>p.join(':')).join(','):undefined,excluded:[...raidPlanState.excluded].sort((a,b)=>a-b).join(',')}};
   }
-  return {parts:['top',({gear:'items',players:'players',consumables:'consumables'})[state.tab]??'items'],params:{...params,boss:bosses[state.boss],slot:state.slot,player:pendingRank??roster[state.player]?.rank??state.player+1,panel:state.playerPanel,tree:state.talentTree,item:state.detail==='item'?state.item:undefined}};
+  return {parts:['top',({gear:'items',players:'players',consumables:'consumables'})[state.tab]??'items'],params:{...params,boss:bosses[state.boss],slot:state.slot,player:pendingRank??roster[state.player]?.rank??state.player+1,panel:state.playerPanel,tree:state.talentTree,item:state.detail==='item'||state.item===pendingItem?state.item:undefined}};
  }
  function apply(route){
   const parts=route?.parts??[],p=route?.params??{};
@@ -27,7 +27,7 @@ globalThis.AppRoutes=(()=>{
   const boss=bosses.indexOf(p.boss);state.boss=boss>=0?boss:0;
   state.sampleSize=Math.floor(bounded(p.top,1,20,20));state.slot=slots.some(s=>s[0]===p.slot)?p.slot:'neck';
   state.playerPanel=p.panel==='talents'?'talents':'gear';state.talentTree=p.tree===undefined?null:Math.floor(bounded(p.tree,0,2,0));
-  pendingRank=Math.floor(bounded(p.player,1,20,1));state.player=0;state.item=text(p.item,100)||null;state.detail=state.item?'item':'player';
+  pendingRank=Math.floor(bounded(p.player,1,20,1));state.player=0;state.item=text(p.item,100)||null;pendingItem=state.item;state.detail=state.item?'item':'player';
   state.tab=parts[0]==='raid-plan'?'raidPlan':({players:'players',consumables:'consumables',items:'gear'})[parts[1]]??'gear';
   if(state.tab==='raidPlan'){
    raidPlanState.hours=bounded(p.hours,.25,12,4);raidPlanState.attempts=Math.floor(bounded(p.attempts,1,20,1));raidPlanState.threshold=bounded(p.popularity,1,100,30);raidPlanState.excluded=new Set(list(p.excluded));
@@ -36,7 +36,7 @@ globalThis.AppRoutes=(()=>{
   $('classSelect').value=String(state.classIndex);renderSpecs();$('specSelect').value=String(state.specIndex);$('raidSelect').value=String(state.raid);
   generate();resolvePlayer();render();if(liveDataset&&state.tab!=='raidPlan')ensureSnapshot();
  }
- function resolvePlayer(){if(pendingRank===null||!liveDataset)return;const snapshot=realSnapshot();if(!Array.isArray(snapshot?.players))return;const found=roster.findIndex(p=>p.rank===pendingRank);state.player=found>=0?found:0;pendingRank=null;}
+ function resolvePlayer(){if(pendingRank===null||!liveDataset)return;const snapshot=realSnapshot();if(!Array.isArray(snapshot?.players))return;const found=roster.findIndex(p=>p.rank===pendingRank);state.player=found>=0?found:0;pendingRank=null;pendingItem=null;}
  AppRouter.start({capture,apply});
- return {capture,apply,resolvePlayer,reapply(){const route=AppRouter.read();if(!route)return false;apply(route);return true;}};
+ return {capture,apply,resolvePlayer,clearPendingItem(){pendingItem=null;},reapply(){const route=AppRouter.read();if(!route)return false;apply(route);return true;}};
 })();

@@ -61,7 +61,7 @@ globalThis.ItemTooltips=(()=>{
     box.innerHTML=html(element.dataset.tooltipItem,{name:element.dataset.tooltipName,level:Number(element.dataset.tooltipLevel)||null,slot:element.dataset.tooltipSlot,rank:Number(element.dataset.tooltipRank)||0,demo:element.dataset.tooltipDemo==='true'});
     box.hidden=false;element.setAttribute('aria-describedby','item-tooltip');position();
   }
-  function target(event){return event.target.closest?.('button[data-tooltip-item]')??event.target.closest?.('[data-tooltip-item]')??event.target.closest?.('button')?.querySelector('[data-tooltip-item]');}
+  function target(event){if(event.target.closest?.('.item-row .item-arrow'))return null;return event.target.closest?.('button[data-tooltip-item]')??event.target.closest?.('[data-tooltip-item]')??event.target.closest?.('button')?.querySelector('[data-tooltip-item]');}
   function install(){
     box=document.createElement('div');box.id='item-tooltip';box.role='tooltip';box.hidden=true;box.className='wow-tooltip';document.body.append(box);
     document.addEventListener('pointerover',event=>{const el=target(event);if(el&&(!anchor||anchor!==el))show(el,event);if(box.contains(event.target))clearTimeout(timer);});

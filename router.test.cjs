@@ -49,3 +49,11 @@ test('A click render waits until bubbling ends before committing its history ent
  f.run("setTab('players')");f.flushMicrotasks();assert.equal(f.location.hash,before);
  f.documentEvents.click();f.flush();assert.equal(f.history.at(-1).method,'pushState');assert.match(f.location.hash,/#\/top\/players/);
 });
+
+test('A selected item survives the demo placeholder until the live snapshot arrives',()=>{
+ const f=fixture('#/top/items?class=paladin&spec=protection&raid=3002&slot=chest&item=226992');
+ assert.match(f.location.hash,/item=226992/);
+ f.run("liveDataset={catalog:[],snapshots:[{zoneID:3002,encounterName:bosses[0],classIndex:0,specIndex:0,players:[{...roster[0],equipment:{chest:[{id:226992,itemID:226992,slot:'chest',name:'Soulforge Chestguards'}]}}]}]};AppRoutes.reapply()");f.flush();
+ assert.equal(f.run('state.detail'),'item');assert.match(f.elements.get('inspector').innerHTML,/Soulforge Chestguards/);assert.match(f.location.hash,/item=226992/);
+ f.run('choosePlayer(0)');f.documentEvents.click();f.flush();assert.ok(!f.location.hash.includes('item=226992'));
+});

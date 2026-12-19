@@ -45,5 +45,5 @@ test('Raid planner initially selects every boss, supports clearing, and changes 
 });
 
 test('Popular item names are Wowhead links outside the roster selection button',()=>{
- const f=fixture();vm.runInContext(fs.readFileSync(__dirname+'/item-links.js','utf8'),f.context);f.run;vm.runInContext("liveDataset.snapshots[0].players=[{...fixturePlayer,equipment:{chest:[{id:226992,itemID:226992,slot:'chest',name:'Soulforge Chestguards'}]}}];state.slot='chest';generate();renderMain();",f.context);const html=f.elements.get('items').innerHTML;assert.match(html,/<div class=\"item-row/);assert.match(html,/<a href=\"https:\/\/www.wowhead.com\/forever\/item=226992\"[^>]*class=\"item-name[^>]*>Soulforge Chestguards<\/a>/);assert.ok(!html.includes('<button class=\"item-row'));
+ const f=fixture();vm.runInContext(fs.readFileSync(__dirname+'/item-links.js','utf8'),f.context);vm.runInContext("liveDataset.snapshots[0].players=[{...fixturePlayer,equipment:{chest:[{id:226992,itemID:226992,slot:'chest',name:'Soulforge Chestguards'}]}}];state.slot='chest';generate();renderMain();",f.context);const html=f.elements.get('items').innerHTML;assert.match(html,/<div class=\"item-row/);assert.match(html,/<a href=\"https:\/\/www.wowhead.com\/forever\/item=226992\"[^>]*class=\"item-name[^>]*>Soulforge Chestguards<\/a>/);assert.ok(!html.includes('<button class=\"item-row'));
 });

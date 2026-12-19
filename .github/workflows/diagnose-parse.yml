@@ -21,5 +21,5 @@ jobs:
           const query=async(q)=>{const r=await fetch('https://forever.warcraftlogs.com/api/v2/client',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query:q})});if(!r.ok)throw Error('API '+r.status);const body=await r.json();if(body.errors)throw Error(JSON.stringify(body.errors));return body.data;};
           const q=(await query('{rateLimitData{limitPerHour pointsSpentThisHour databaseLimitPerHour databasePointsSpentThisHour}}')).rateLimitData;
           if(q.limitPerHour-q.pointsSpentThisHour<20||q.databaseLimitPerHour-q.databasePointsSpentThisHour<20)throw Error('Insufficient quota for one diagnostic request');
-          console.log(JSON.stringify(await query('{reportData{report(code:"pnwLgGdN89Rq7Amz"){rankings(fightIDs:[7],playerMetric:hps,compare:Parses,timeframe:Historical)}}}')));
+          console.log(JSON.stringify(await query('{reportData{report(code:"pnwLgGdN89Rq7Amz"){historicalHps:rankings(fightIDs:[7],playerMetric:hps,compare:Rankings,timeframe:Historical) historicalDps:rankings(fightIDs:[7],playerMetric:dps,compare:Rankings,timeframe:Historical)}}}')));
           JS

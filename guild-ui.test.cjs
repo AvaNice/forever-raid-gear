@@ -29,3 +29,8 @@ test('Combined chart positions by historical Parse, overlays ilvl and annotates 
  const kill=fight(10000);kill.players[0].itemLevel=62;kill.players[0].parses={Historical:{dps:{value:80}}};const wipe={...fight(20000),kill:false,players:[{...kill.players[0],parses:undefined,dps:700}]};View.state.selected='one';
  const html=View.resultsChart([kill,wipe]);assert.match(html,/guild-parse-line/);assert.match(html,/guild-level-line/);assert.match(html,/DPS 1.?000/);assert.match(html,/DPS 700/);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,1);assert.equal((html.match(/class="guild-level-dot"/g)??[]).length,2);assert.match(html,/guild-kill-band/);
 });
+
+test('Parse connects recorded kills across wipes without inventing wipe values',()=>{
+ const a=fight(10000),b=fight(30000);a.players[0].parses={Historical:{dps:{value:40}}};b.players[0].parses={Historical:{dps:{value:80}}};const wipe={...fight(20000),kill:false};View.state.selected='one';
+ const html=View.resultsChart([a,wipe,b]);assert.match(html,/class="guild-parse-line" d="M50 126  L670 62"/);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,2);
+});

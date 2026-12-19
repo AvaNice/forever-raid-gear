@@ -12,17 +12,20 @@ const checkpoint=async()=>{guild.updatedAt=new Date().toISOString();await saveGu
 try{
  if(!progress.listedAt||Date.now()-progress.listedAt>3600000||progress.page>1){
   const result=await api.query('query($page:Int!){reportData{reports(guildID:841433,limit:20,page:$page){data{code title startTime endTime visibility} has_more_pages}}}',{page:progress.page},2);
-  for(const r of result.reportData?.reports?.data??[])if(r.visibility==='public'&&!guild.reports.some(e=>e.code===r.code))guild.reports.push({...r,fights:[]});
+  for(const r of result.reportData?.reports?.data??[])if(r.visibility==='public'){const old=guild.reports.find(e=>e.code===r.code);if(!old)guild.reports.push({...r,fights:[]});else if(old.endTime!==r.endTime){Object.assign(old,r);delete old.fightCatalog;}}
   progress.listedAt=Date.now();progress.page=result.reportData?.reports?.has_more_pages?progress.page+1:1;progress.backfill=progress.page>1;
   await checkpoint();
  }
  for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime)){
+  if((r.retryAt??0)>Date.now())continue;
+  try{
   if(!r.fightCatalog){const data=await api.query('query($code:String!){reportData{report(code:$code){visibility masterData{actors{id name type subType server} abilities{gameID name}} fights{id encounterID name startTime endTime kill difficulty friendlyPlayers friendlySpecs bossPercentage wipeCalledTime}}}}',{code:r.code},2);
    const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}r.masterData=report.masterData;r.fightCatalog=report.fights.filter(f=>f.encounterID>0);await checkpoint();}
-  for(const f of r.fightCatalog??[]){if(r.fights.some(s=>s.id===f.id))continue;
+  for(const f of r.fightCatalog??[]){if(r.fights.some(s=>s.id===f.id&&s.endTime===f.endTime&&s.kill===f.kill))continue;
    const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true) damage:table(fightIDs:[$fight],dataType:DamageDone) healing:table(fightIDs:[$fight],dataType:Healing) deaths:events(fightIDs:[$fight],dataType:Deaths,limit:10000){data nextPageTimestamp}}}}',{code:r.code,fight:f.id},6);
-   const fight=normalizeFight(r,f,result.reportData.report);r.fights.push(fight);await checkpoint();
+   const fight=normalizeFight(r,f,result.reportData.report);r.fights=r.fights.filter(s=>s.id!==f.id);r.fights.push(fight);await checkpoint();
   }
+  }catch(error){if(error instanceof QuotaPause)throw error;r.retryAt=Date.now()+3600000;r.error=error.message;console.warn(`Guild report ${r.code} deferred: ${error.message}`);}
  }
  const db=await readJSON('.cache/wowsims-db.json',null),index=consumableIndex(db?.data?.consumables??[]);
  for(const r of guild.reports)for(const f of r.fights??[]) {

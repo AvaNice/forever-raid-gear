@@ -26,7 +26,7 @@ globalThis.GuildView=(()=>{
  function chart(fights,metric,percentile=false){
   if(!state.boss||!state.spec||!state.difficulty)return '<p class="description">Для графика выбери одного босса, специализацию и сложность.</p>';
   if(percentile&&fights.length&&!fights.some(f=>f.kill))return '<p class="description">Parse % доступен для убийств босса.</p>';
-  const value=p=>percentile?p.parses?.Historical?.[metric]?.value:p[metric];
+  const value=p=>percentile?(p.parses?.Historical?.[metric]?.compare==='Parses'?undefined:p.parses?.Historical?.[metric]?.value):p[metric];
   const points=fights.map(f=>{const p=f.players.find(p=>p.key===state.selected),peers=f.players.filter(x=>x.key!==p.key&&x.className===p.className&&x.specName===p.specName&&Number.isFinite(value(x))).map(value).sort((a,b)=>a-b);return {f,p,value:value(p),median:peers.length?peers.length%2?peers[Math.floor(peers.length/2)]:(peers[peers.length/2-1]+peers[peers.length/2])/2:null};});
   const good=points.filter(p=>Number.isFinite(p.value));if(!good.length)return '<p class="description">'+(percentile?'Parse % для этих боёв ещё не получен.':'Результаты для графика ещё не загружены.')+'</p>';
   const max=percentile?100:Math.max(1,...points.flatMap(p=>[p.value,p.median].filter(Number.isFinite)))*1.1,minDate=Math.min(...points.map(p=>p.f.date)),maxDate=Math.max(...points.map(p=>p.f.date));
@@ -47,7 +47,7 @@ globalThis.GuildView=(()=>{
  }
  function resultsChart(fights){
   if(!fights.length)return '<p class="description">Нет боёв с выбранными фильтрами.</p>';
-  const points=[...fights].sort((a,b)=>a.date-b.date).map((f,i)=>{const p=f.players.find(p=>p.key===state.selected),metric=healer(p)?'hps':'dps';return {f,p,i,metric,parse:p.parses?.Historical?.[metric]?.value};}),upperLevel=Math.max(100,Math.ceil(Math.max(0,...points.map(p=>p.p.itemLevel).filter(Number.isFinite))/10)*10);
+  const points=[...fights].sort((a,b)=>a.date-b.date).map((f,i)=>{const p=f.players.find(p=>p.key===state.selected),metric=healer(p)?'hps':'dps';return {f,p,i,metric,parse:p.parses?.Historical?.[metric]?.compare==='Parses'?undefined:p.parses?.Historical?.[metric]?.value};}),upperLevel=Math.max(100,Math.ceil(Math.max(0,...points.map(p=>p.p.itemLevel).filter(Number.isFinite))/10)*10);
   const x=p=>50+(points.length===1?310:p.i/(points.length-1)*620),parseY=n=>190-n/100*160,levelY=n=>190-n/upperLevel*160,step=points.length>1?620/(points.length-1):80,labelStep=Math.max(1,Math.ceil(points.length/8));
   function line(value,y,bridge=false){let started=false;return points.map(p=>{const n=value(p);if(!Number.isFinite(n)){if(!bridge)started=false;return '';}const path=(started?'L':'M')+x(p)+' '+y(n);started=true;return path;}).join(' ');}
   const killBands=points.filter(p=>p.f.kill).map(p=>`<rect class="guild-kill-band" x="${x(p)-Math.min(step*.4,20)}" y="25" width="${Math.min(step*.8,40)}" height="170"/><text class="guild-kill-label" x="${x(p)}" y="19" text-anchor="middle">✓</text>`).join('');

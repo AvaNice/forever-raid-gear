@@ -11,6 +11,7 @@ globalThis.I18n=(()=>{
    const classes={Paladin:'Паладин',Warrior:'Воин',Hunter:'Охотник',Rogue:'Разбойник',Priest:'Жрец',Shaman:'Шаман',Mage:'Маг',Warlock:'Чернокнижник',Druid:'Друид'};
    result=gameName(source);for(const [en,ru]of Object.entries(classes))result=result.replace(new RegExp('(^|[ ·,])'+en+'(?=$|[ ·,])','g'),'$1'+ru);
   }else{
+   if(ui[trimmed])return source.replace(trimmed,ui[trimmed]);
    if(reverse[trimmed])return source.replace(trimmed,reverse[trimmed]);
    if(englishPattern)result=source.replace(englishPattern,match=>ui[match]);
    result=gameName(result);

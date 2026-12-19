@@ -3,7 +3,7 @@ import {readJSON,writeJSON} from './dataset.mjs';
 import {loadGuild,saveGuild,guildConfig} from './guild-store.mjs';
 import {normalizeFight} from './guild-analysis.mjs';
 import {consumableIndex,extractConsumables} from './consumables.mjs';
-import {needsParses,applyParses,parseQuery} from './guild-parses.mjs';
+import {needsParses,applyParses,parseQuery,parseVersion} from './guild-parses.mjs';
 import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
 const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
@@ -33,7 +33,7 @@ try{
  // Complete the small per-fight Parse pass before entering per-player chemistry.
  parsePass:for(const r of guild.reports)for(const f of r.fights??[])if(needsParses(f)){
   try{const result=await api.query(parseQuery,{code:r.code,fight:f.id},12,10);const matched=applyParses(f,result.reportData.report);console.log(`Guild Parse ${r.code}:${f.id}: ${matched} values stored (Rankings, Historical).`);}
-  catch(error){if(error instanceof QuotaPause){if(error.message.includes('database')){paused=error.message;break parsePass;}throw error;}f.parsesRetryAt=Date.now()+3600000;f.parsesError=error.message;console.warn('Guild Parse deferred: '+error.message);}
+  catch(error){if(error instanceof QuotaPause){if(error.message.includes('database')){paused=error.message;break parsePass;}throw error;}f.parsesRetryAt=Date.now()+3600000;f.parsesRetryVersion=parseVersion;f.parsesError=error.message;console.warn('Guild Parse deferred: '+error.message);}
   await checkpoint();
  }
  const db=await readJSON('.cache/wowsims-db.json',null),index=consumableIndex(db?.data?.consumables??[]);

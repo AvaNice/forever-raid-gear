@@ -1,6 +1,6 @@
 export const parseVersion=4;
 export const parseQuery='query($code:String!,$fight:Int!){reportData{report(code:$code){historicalDps:rankings(fightIDs:[$fight],playerMetric:dps,compare:Rankings,timeframe:Historical) historicalHps:rankings(fightIDs:[$fight],playerMetric:hps,compare:Rankings,timeframe:Historical)}}}';
-export function needsParses(fight,now=Date.now()) {return fight.kill&&(fight.parseStatus?.version!==parseVersion||((fight.parsesRetryAt??0)<=now&&(fight.parseStatus?.state!=='available'||now-Date.parse(fight.parseStatus.fetchedAt)>24*3600000))); }
+export function needsParses(fight,now=Date.now()) {const old=fight.parseStatus?.version!=null&&fight.parseStatus.version!==parseVersion;const retryCurrent=!old||fight.parsesRetryVersion===parseVersion;return fight.kill&&(!retryCurrent||(fight.parsesRetryAt??0)<=now)&&(old||fight.parseStatus?.state!=='available'||now-Date.parse(fight.parseStatus.fetchedAt)>24*3600000);}
 export function applyParses(fight,result,now=new Date().toISOString()){
  let matched=0;
  for(const [alias,timeframe,metric]of [['historicalDps','Historical','dps'],['historicalHps','Historical','hps']]){
@@ -15,6 +15,6 @@ export function applyParses(fight,result,now=new Date().toISOString()){
   }
  }
  fight.parseStatus={version:parseVersion,state:matched?'available':'pending',compare:'Rankings',fetchedAt:now};
- if(!matched)fight.parsesRetryAt=Date.parse(now)+6*3600000;else delete fight.parsesRetryAt;
+ if(!matched){fight.parsesRetryAt=Date.parse(now)+6*3600000;fight.parsesRetryVersion=parseVersion;}else{delete fight.parsesRetryAt;delete fight.parsesRetryVersion;}
  return matched;
 }

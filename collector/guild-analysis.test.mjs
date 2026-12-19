@@ -25,3 +25,10 @@ test('Kills retain deaths, repeated deaths remain distinct and identities includ
 test('Whole-fight DPS uses full duration, absent tables stay unknown',()=>{
  const f=normalizeFight({code:'abc',startTime:10000,masterData:{actors:[{id:1,name:'Name',server:'PvP',type:'Player',subType:'Hunter'}]}},{id:1,startTime:0,endTime:120000,friendlyPlayers:[1],friendlySpecs:['Marksmanship']},{damage:{data:{entries:[{id:1,total:120000}]}},deaths:{data:[]}});assert.equal(f.players[0].dps,1000);assert.equal(f.players[0].hps,null);assert.equal(f.players[0].gearAvailable,false);
 });
+
+test('Deaths after at least a quarter of the raid is down are not early, and repeat death events do not inflate losses',()=>{
+ const base={durationMs:600000,startTime:0,kill:false,players:Array.from({length:20},(_,i)=>({actorID:i+1})),deathsComplete:true};const deaths=Array.from({length:7},(_,i)=>({actorID:i+1,timeMs:20000*(i+1)}));
+ const rows=classifyDeaths({...base,deaths});assert.equal(rows[4].status,'review');assert.equal(rows[5].status,'raid-loss');assert.equal(rows[5].deadBeforeCount,5);assert.equal(rows[6].status,'raid-loss');
+ const repeats=classifyDeaths({...base,deaths:[...Array.from({length:6},(_,i)=>({actorID:1,timeMs:20000*(i+1)})),{actorID:2,timeMs:160000}]});assert.equal(repeats.at(-1).status,'review');assert.equal(repeats.at(-1).deadBeforeCount,1);
+ const revived=classifyDeaths({...base,deaths:deaths.slice(0,6),resurrections:[{actorID:1,timeMs:110000}]});assert.equal(revived.at(-1).status,'review');
+});

@@ -5,7 +5,7 @@ globalThis.GuildBattle=(()=>{
  const time=n=>`${Math.floor(n/60000)}:${String(Math.floor(n/1000)%60).padStart(2,'0')}`;
  const healer=p=>['Paladin:Holy','Priest:Holy','Priest:Discipline','Shaman:Restoration','Druid:Restoration'].includes(p.className+':'+p.specName);
  const parse=p=>{const record=p.parses?.Historical?.[healer(p)?'hps':'dps'];return record?.compare==='Parses'?undefined:record?.value;};
- const statuses={review:'Ранняя смерть',group:'Групповая смерть',wipe:'Финал вайпа',short:'Короткая попытка',late:'В конце боя',incomplete:'Неполные события'};
+ const statuses={'raid-loss':'После потерь рейда',review:'Ранняя смерть',group:'Групповая смерть',wipe:'Финал вайпа',short:'Короткая попытка',late:'В конце боя',incomplete:'Неполные события'};
  const source=f=>/^[a-zA-Z0-9]+$/.test(f.reportCode)?`https://forever.warcraftlogs.com/reports/${f.reportCode}#fight=${Number(f.id)}`:'#';
  function summary(f){const known=key=>f.players.map(p=>p[key]).filter(Number.isFinite),sum=key=>{const values=known(key);return values.length?values.reduce((a,b)=>a+b,0):null;},levels=known('itemLevel');return {players:f.players.length,dps:sum('dps'),hps:sum('hps'),itemLevel:levels.length?levels.reduce((a,b)=>a+b,0)/levels.length:null,levelCount:levels.length,chemistry:f.players.filter(p=>p.consumables?.status==='available').length,deaths:f.deathsComplete?f.deaths.length:null,early:f.deathsComplete?f.players.filter(p=>f.deaths.some(d=>d.actorID===p.actorID&&d.status==='review')).length:null};}
  function sortedPlayers(f,field='dps',direction='desc'){

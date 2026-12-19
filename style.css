@@ -40,3 +40,5 @@
 .guild-results-chart .guild-parse-value{fill:#e2bf66;font-size:10px;paint-order:stroke;stroke:#191c14;stroke-width:3px}.guild-results-chart .guild-parse-line{stroke-width:2}.guild-results-legend span:before{content:"";display:inline-block;width:20px;border-top:2px solid currentColor;vertical-align:middle;margin-right:5px}.guild-results-legend .guild-kill-label:before{display:none}
 
 .guild-overview{margin:20px 0 24px;padding-bottom:20px;border-bottom:1px solid #6b603d}.guild-overview>h3{margin:0 0 12px;color:#edcf83;font-size:19px}
+
+.death-raid-loss{fill:#899486;color:#899486}.guild-death.raid-loss{border-color:#777f70;color:#bbc1b5}

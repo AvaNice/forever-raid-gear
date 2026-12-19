@@ -1,13 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const source=file=>fs.readFileSync(__dirname+'/'+file,'utf8');
 function fixture(hash=''){
- const events={},documentEvents={},elements=new Map(),history=[],microtasks=[];
+ const events={},documentEvents={},elements=new Map(),history=[],microtasks=[],timers=[];
  const element=()=>({innerHTML:'',textContent:'',hidden:false,style:{},value:'',nextElementSibling:{textContent:''},querySelector(){return null;},classList:{toggle(){}},setAttribute(){},querySelectorAll(){return[]},scrollIntoView(){},append(){}});
  const location={hash,protocol:'file:'};
- const context=vm.createContext({URLSearchParams,console,setInterval:()=>1,fetch:()=>new Promise(()=>{}),location,innerWidth:1400,queueMicrotask:fn=>microtasks.push(fn),addEventListener:(key,fn)=>events[key]=fn,history:Object.fromEntries(['pushState','replaceState'].map(method=>[method,(_,__,hash)=>{location.hash=hash;history.push({method,hash});}])),document:{addEventListener:(key,fn)=>documentEvents[key]=fn,querySelector:element,querySelectorAll:()=>[],createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}}});
+ const context=vm.createContext({URLSearchParams,console,setInterval:()=>1,fetch:()=>new Promise(()=>{}),location,innerWidth:1400,queueMicrotask:fn=>microtasks.push(fn),setTimeout:fn=>timers.push(fn),addEventListener:(key,fn)=>events[key]=fn,history:Object.fromEntries(['pushState','replaceState'].map(method=>[method,(_,__,hash)=>{location.hash=hash;history.push({method,hash});}])),document:{addEventListener:(key,fn)=>documentEvents[key]=fn,querySelector:element,querySelectorAll:()=>[],createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}}});
  vm.runInContext(source('router.js'),context);vm.runInContext(source('raid-plan.js'),context);vm.runInContext(source('guild-ui.js'),context);vm.runInContext(source('app.js'),context);vm.runInContext(source('app-routes.js'),context);
- const flush=()=>{while(microtasks.length)microtasks.shift()();};flush();
- return {context,location,history,events,documentEvents,flush,elements,run:code=>vm.runInContext(code,context)};
+ const flushMicrotasks=()=>{while(microtasks.length)microtasks.shift()();};const flush=()=>{flushMicrotasks();while(timers.length){timers.shift()();flushMicrotasks();}};flush();
+ return {context,location,history,events,documentEvents,flush,flushMicrotasks,elements,run:code=>vm.runInContext(code,context)};
 }
 test('Routes safely roundtrip Unicode, reserved characters and empty planner selections',()=>{
  const f=fixture(),router=f.context.AppRouter,route={parts:['guild','players','Øne ßutton /?'],params:{realm:'PvP',boss:'Boss & One',bosses:''}};

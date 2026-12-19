@@ -143,7 +143,7 @@ globalThis.GuildView=(()=>{
  function applyRoute(route){
   const parts=route?.parts??[],p=route?.params??{},text=v=>typeof v==='string'?v.slice(0,250):'',result=['kill','wipe'].includes(p.result)?p.result:'';
   state.failures.clear();state.search=text(p.search);state.tree=/^[012]$/.test(p.tree)?Number(p.tree):null;
-  if(parts[1]==='fights')Object.assign(state,{mode:'fights',battleRaid:text(p.raid),battleReport:/^[a-zA-Z0-9]{1,32}$/.test(parts[2])?parts[2]:null,battleFight:/^[a-zA-Z0-9]{1,32}$/.test(parts[2])&&/^\d+$/.test(parts[3])?parts[2]+':'+parts[3]:null,battleBoss:text(p.boss),battleResult:result,battleSort:['name','dps','hps','parse','deaths','itemLevel'].includes(p.sort)?p.sort:'dps',battleDirection:p.direction==='asc'?'asc':'desc'});
+  if(parts[1]==='fights')Object.assign(state,{mode:'fights',battleRaid:text(p.raid),battleReport:/^[a-zA-Z0-9]{1,32}$/.test(parts[2])?parts[2]:null,battleFight:/^[a-zA-Z0-9]{1,32}$/.test(parts[2])&&/^\d+$/.test(parts[3])?parts[2]+':'+parts[3]:null,battleBoss:text(p.boss),battleResult:result,battleSort:['name','dps','hps','parse','deaths','itemLevel','flask'].includes(p.sort)?p.sort:'dps',battleDirection:p.direction==='asc'?'asc':'desc'});
   else Object.assign(state,{mode:'players',selected:parts[2]?JSON.stringify([text(parts[2]).toLocaleLowerCase(),text(p.realm||'pvp').toLocaleLowerCase()]):state.index?.players[0]?.key??null,raid:text(p.raid),boss:text(p.boss),spec:text(p.spec),difficulty:'',result,fight:/^[a-zA-Z0-9]+:\d+$/.test(p.fight)?p.fight:null,defaultsSet:!!parts[2],routePanels:p.panels===undefined?null:p.panels.split(',').filter(v=>['gear','talents','review'].includes(v))});
   if(state.index){render();loadReports();}
  }

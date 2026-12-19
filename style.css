@@ -50,3 +50,5 @@ a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inheri
 .guild-results-chart .guild-level-series{opacity:.5}.guild-results-chart .guild-level-line{stroke-width:1}.guild-results-chart .guild-parse-line{stroke-width:2.5}.guild-results-chart .guild-parse-dot{stroke:#191c14;stroke-width:1.5}
 
 .item-row{cursor:pointer}.item-row a{text-decoration:none}.item-row a:hover{text-decoration:underline}.item-row .item-arrow{border:0;background:none;box-shadow:none;padding:6px;flex-shrink:0}
+
+.battle-flask-cell{min-width:85px}

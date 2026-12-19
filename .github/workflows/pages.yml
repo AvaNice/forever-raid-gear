@@ -31,6 +31,8 @@ jobs:
           node-version: '22'
       - name: Validate application and collector
         run: |
+          node --check router.js
+          node --check app-routes.js
           node --check app.js
           node --check tooltips.js
           node --check talents-ui.js
@@ -40,7 +42,7 @@ jobs:
           node --check guild-battle.js
           node check.cjs
           node --test collector/*.test.mjs
-          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs guild-battle.test.cjs
+          node --test tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs guild-battle.test.cjs router.test.cjs
       - name: Restore durable queue and snapshots
         run: node collector/state.mjs restore
       - uses: actions/cache@v4
@@ -109,7 +111,7 @@ jobs:
       - name: Prepare public files
         run: |
           mkdir public
-          cp index.html style.css app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-ui.js guild-battle.js public/
+          cp index.html style.css router.js app-routes.js app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-ui.js guild-battle.js public/
           cp -r LICENSES public/
           sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then

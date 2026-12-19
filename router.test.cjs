@@ -1,0 +1,40 @@
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const source=file=>fs.readFileSync(__dirname+'/'+file,'utf8');
+function fixture(hash=''){
+ const events={},documentEvents={},elements=new Map(),history=[],microtasks=[];
+ const element=()=>({innerHTML:'',textContent:'',hidden:false,style:{},value:'',nextElementSibling:{textContent:''},querySelector(){return null;},classList:{toggle(){}},setAttribute(){},querySelectorAll(){return[]},scrollIntoView(){},append(){}});
+ const location={hash,protocol:'file:'};
+ const context=vm.createContext({URLSearchParams,console,setInterval:()=>1,fetch:()=>new Promise(()=>{}),location,innerWidth:1400,queueMicrotask:fn=>microtasks.push(fn),addEventListener:(key,fn)=>events[key]=fn,history:Object.fromEntries(['pushState','replaceState'].map(method=>[method,(_,__,hash)=>{location.hash=hash;history.push({method,hash});}])),document:{addEventListener:(key,fn)=>documentEvents[key]=fn,querySelector:element,querySelectorAll:()=>[],createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}}});
+ vm.runInContext(source('router.js'),context);vm.runInContext(source('raid-plan.js'),context);vm.runInContext(source('guild-ui.js'),context);vm.runInContext(source('app.js'),context);vm.runInContext(source('app-routes.js'),context);
+ const flush=()=>{while(microtasks.length)microtasks.shift()();};flush();
+ return {context,location,history,events,documentEvents,flush,elements,run:code=>vm.runInContext(code,context)};
+}
+test('Routes safely roundtrip Unicode, reserved characters and empty planner selections',()=>{
+ const f=fixture(),router=f.context.AppRouter,route={parts:['guild','players','Øne ßutton /?'],params:{realm:'PvP',boss:'Boss & One',bosses:''}};
+ const encoded=router.encode(route),decoded=router.decode(encoded);assert.equal(decoded.parts[2],route.parts[2]);assert.equal(decoded.params.boss,route.params.boss);assert.equal(decoded.params.bosses,'');assert.equal(router.decode('#/%ZZ'),null);
+});
+test('Top deep links restore class, specialization, boss, sample, slot and talents after real data loads',()=>{
+ const f=fixture('#/top/players?class=hunter&spec=marksmanship&raid=3001&boss=Onyxia&top=17&slot=weapon&player=2&panel=talents&tree=1');
+ assert.equal(f.run('state.classIndex'),2);assert.equal(f.run('state.specIndex'),1);assert.equal(f.run('raids[state.raid].zone'),3001);assert.equal(f.run('state.sampleSize'),17);assert.equal(f.run('state.playerPanel'),'talents');
+ f.run("liveDataset={catalog:[],snapshots:[{zoneID:3001,encounterName:'Onyxia',classIndex:2,specIndex:1,players:[{...roster[0],rank:1},{...roster[1],rank:2}]}]};AppRoutes.reapply()");f.flush();assert.equal(f.run('state.player'),1);assert.equal(f.run('state.talentTree'),1);assert.match(f.location.hash,/class=hunter/);
+});
+test('Navigation pushes history and Back restores the previous screen without another push',()=>{
+ const f=fixture();f.run("setTab('players')");f.documentEvents.click();f.flush();const previous=f.location.hash;assert.match(previous,/#\/top\/players/);assert.equal(f.history.at(-1).method,'pushState');
+ f.run("setTab('consumables')");f.documentEvents.click();f.flush();const pushes=f.history.filter(e=>e.method==='pushState').length;
+ f.location.hash=previous;f.events.popstate();f.flush();assert.equal(f.run('state.tab'),'players');assert.equal(f.history.filter(e=>e.method==='pushState').length,pushes);
+ f.events.hashchange();f.flush();assert.equal(f.history.filter(e=>e.method==='pushState').length,pushes);
+});
+test('Guild player deep links preserve identity and filters until reports arrive',()=>{
+ const f=fixture('#/guild/players/ace%20rangers?realm=pvp&raid=3002&boss=Kathris%20the%20Haunted&spec=Affliction&result=all&fight=abc:7&tree=2&panels=talents');
+ assert.equal(f.run('state.tab'),'guild');assert.equal(f.run('GuildView.state.selected'),'["ace rangers","pvp"]');assert.equal(f.run('GuildView.state.boss'),'Kathris the Haunted');assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.equal(f.run('GuildView.state.tree'),2);assert.match(f.location.hash,/panels=talents/);
+ f.run('GuildView.filterContext([])');assert.equal(f.run('GuildView.state.raid'),'3002');assert.equal(f.run('GuildView.state.boss'),'Kathris the Haunted');
+});
+test('Guild fight links preserve the report, fight, filters and roster sort',()=>{
+ const f=fixture('#/guild/fights/abc/7?raid=3002&boss=Kathris&result=kill&sort=hps&direction=asc');
+ assert.equal(f.run('GuildView.state.mode'),'fights');assert.equal(f.run('GuildView.state.battleReport'),'abc');assert.equal(f.run('GuildView.state.battleFight'),'abc:7');assert.equal(f.run('GuildView.state.battleSort'),'hps');assert.equal(f.run('GuildView.state.battleDirection'),'asc');
+});
+test('Planner links restore durations, selection, individual attempts and excluded consumables after catalog loads',()=>{
+ const f=fixture('#/raid-plan?class=hunter&spec=marksmanship&raid=3002&hours=5&attempts=2&popularity=40&bosses=3337&bossAttempts=3337:4&excluded=123');
+ f.run("liveDataset={catalog:[{id:3002,encounters:[{id:3337,name:'First'},{id:3338,name:'Second'}]}],snapshots:[]};AppRoutes.reapply()");f.flush();assert.equal(f.run('raidPlanState.hours'),5);assert.equal(f.run('raidPlanState.bosses.get(3002).ids.size'),1);assert.equal(f.run('raidPlanState.bosses.get(3002).attempts.get(3337)'),4);assert.equal(f.run('raidPlanState.excluded.has(123)'),true);assert.match(f.location.hash,/bosses=3337/);
+ f.location.hash='#/raid-plan?raid=3002&bosses=';f.events.hashchange();f.flush();assert.equal(f.run('raidPlanState.bosses.get(3002).ids.size'),0);
+});

@@ -83,7 +83,7 @@ function generate(){
   if(liveDataset){
     const snapshot=realSnapshot();
     roster=(snapshot?.players??[]).filter(p=>p.rank<=state.sampleSize).map(player=>({...player,className:snapshot.className,rawName:player.name,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
-    return;
+    if(typeof AppRoutes!=='undefined')AppRoutes.resolvePlayer();return;
   }
   const seed=state.classIndex*7+state.specIndex*3+state.boss*5+state.raid*11;
   roster=names.map((name,i)=>{
@@ -140,10 +140,12 @@ function setRaidAttempts(value,bossID){
  renderRaidPlan();
 }
 function renderRaidPlan(){
+ if(typeof AppRouter!=='undefined')AppRouter.refresh();
  if(typeof RaidPlan==='undefined')return;
  const raid=raids[state.raid],bossList=liveDataset?.catalog?.find(z=>z.id===raid.zone)?.encounters??raid.bosses.map((name,id)=>({id,name}));
  const signature=bossList.map(b=>b.id).join(',');let selection=raidPlanState.bosses.get(raid.zone);
  if(!selection||selection.signature!==signature){selection={signature,ids:new Set(bossList.map(b=>b.id)),defaultAttempts:raidPlanState.attempts,attempts:new Map()};raidPlanState.bosses.set(raid.zone,selection);}
+ if(liveDataset&&raidPlanState.routeSelection?.zone===raid.zone){const pending=raidPlanState.routeSelection,valid=new Set(bossList.map(b=>b.id));selection={signature,ids:new Set([...pending.ids].filter(id=>valid.has(id))),defaultAttempts:pending.defaultAttempts,attempts:new Map([...pending.attempts].filter(([id])=>valid.has(id)))};raidPlanState.bosses.set(raid.zone,selection);raidPlanState.routeSelection=null;}
  const snapshots=bossList.filter(b=>selection.ids.has(b.id)).map(b=>({...b,snapshot:liveDataset?.snapshots.find(s=>s.zoneID===raid.zone&&s.encounterID===b.id&&s.classIndex===state.classIndex&&s.specIndex===state.specIndex&&(s.metric??'dps')===rankingMetric())}));
  const options={...raidPlanState,attempts:selection.defaultAttempts,attemptsByBoss:Object.fromEntries(selection.attempts),top:Math.min(state.sampleSize,liveDataset?.limits?.consumables??20),raidName:raid.name};
  const plan=RaidPlan.build(snapshots.map(b=>({id:b.id,name:b.name,players:b.snapshot?.players??[]})),liveDataset?.consumableCatalog??{},options);raidPlanState.plan=plan;
@@ -175,6 +177,7 @@ function render(){
   renderMain();renderDetail();
 }
 function renderMain(){
+ if(typeof AppRouter!=='undefined')AppRouter.refresh();
   $('sampleSize').value=String(state.sampleSize);$('sampleSizeValue').textContent='Топ '+state.sampleSize;
   $('playersTab').textContent='Игроки';$('playersHeading').textContent='Топ '+state.sampleSize+' игроков';
   $('rankingLabel').textContent='Рейтинг по '+metricLabel();
@@ -212,10 +215,11 @@ function renderMain(){
   }
 }
 function renderDetail(){
+ if(typeof AppRouter!=='undefined')AppRouter.refresh();
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
   if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>'+(snapshot?.players?.length?'В выбранном топ-'+state.sampleSize+' пока нет загруженных игроков.':snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 20 игроков с вещами, талантами и расходниками.')+'</p></div>';return;}
   if(state.detail==='item'){
-    const selected=popularity().find(x=>x.item.id===state.item);
+    const selected=popularity().find(x=>String(x.item.id)===String(state.item));
     if(!selected){state.detail='player';renderDetail();return;}
     $('inspector').innerHTML=`<div class="inspector-head"><div class="eyebrow">КТО НОСИТ ЭТОТ ПРЕДМЕТ</div><div style="margin-top:20px">${icon(selected.item)}</div><h2 style="font-size:23px;color:var(--purple)">${selected.item.name}</h2><p class="description">${slotLabel(state.slot)} · ${selected.item.source}</p><span class="stat-chip">${selected.players.length} из ${gearSampleSize()} с экипировкой · ${Math.round(selected.players.length/Math.max(1,gearSampleSize())*100)}%</span></div><div class="inspector-label">ВЫБЕРИ ИГРОКА, ЧТОБЫ УВИДЕТЬ КОМПЛЕКТ</div>${selected.players.map(i=>{const p=roster[i];return `<button class="player-button" data-player="${i}"><span class="rank">#${p.rank}</span><span><strong>${p.name}</strong><small>‹${p.guild}›</small></span><span class="score">${scoreText(p)}</span><span>›</span></button>`;}).join('')}<p class="description">${liveDataset?'Экипировка из указанного боя Warcraft Logs.':'Игроки и экипировка вымышлены.'}</p>`;
     $('inspector').querySelectorAll('[data-player]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.player)));
@@ -279,7 +283,7 @@ async function loadLiveData(){
     $('classSelect').value=String(state.classIndex);renderSpecs();$('specSelect').value=String(state.specIndex);$('raidSelect').value=String(state.raid);
     document.querySelector('.demo-caption').textContent='Обновлено: '+new Date(data.generatedAt).toLocaleString('ru-RU');
     document.querySelector('#playersView .section-heading p').textContent='Один лучший результат на персонажа · Warcraft Logs';
-    contextChanged();
+    if(typeof AppRoutes==='undefined'||!AppRoutes.reapply())contextChanged();
   }catch(error){document.querySelector('.demo-caption').textContent='Реальные данные не загружены · показана демонстрация';console.warn('Live dataset unavailable; demo remains labeled.');}
 }
 loadLiveData();

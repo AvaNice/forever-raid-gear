@@ -40,3 +40,7 @@ test('Overall history ignores raid, boss, specialization and result filters; ear
  Object.assign(View.state,{selected:'one',raid:'missing',boss:'missing',spec:'missing',result:'kill',reports:new Map([['abc',{fights:[a,b]}]])});
  const html=View.overview();assert.match(html,/Other boss/);assert.match(html,/86%/);assert.match(html,/class="death-review"/);assert.ok(!html.includes('<rect class="death-group"'));assert.ok(!html.includes('<rect class="death-wipe"'));assert.match(html,/все рейды и боссы/);
 });
+
+test('Item level uses a 50 to 80 axis while Parse remains zero to one hundred',()=>{
+ const f=fight(10000);f.players[0].itemLevel=62;f.players[0].parses={Historical:{dps:{value:80}}};View.state.selected='one';const html=View.resultsChart([f]);assert.match(html,/class="guild-level-dot"[^>]*cy="126"/);assert.match(html,/guild-level-axis[^>]*>50</);assert.match(html,/guild-level-axis[^>]*>65</);assert.match(html,/guild-level-axis[^>]*>80</);assert.ok(html.includes('>100%</text>'));
+});

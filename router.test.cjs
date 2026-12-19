@@ -43,3 +43,9 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  const f=fixture('#/guild/players/name?realm=pvp&fight=abc:7');const host=f.elements.get('guildView');host.querySelector=selector=>selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
  f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.equal(f.run('GuildView.state.fight'),'abc:7');
 });
+
+test('A click render waits until bubbling ends before committing its history entry',()=>{
+ const f=fixture(),before=f.location.hash;
+ f.run("setTab('players')");f.flushMicrotasks();assert.equal(f.location.hash,before);
+ f.documentEvents.click();f.flush();assert.equal(f.history.at(-1).method,'pushState');assert.match(f.location.hash,/#\/top\/players/);
+});

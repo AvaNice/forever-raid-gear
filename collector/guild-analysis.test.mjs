@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyDeaths,guildIdentity,normalizeFight,buildGuildReview} from './guild-analysis.mjs';
+import {classifyDeaths,guildIdentity,normalizeFight,buildGuildReview,equipmentItemLevel,applyFightItemLevels} from './guild-analysis.mjs';
 test('Early isolated deaths are separated from the final wipe cluster',()=>{
  const f={durationMs:180000,startTime:1000,kill:false,players:Array.from({length:10},(_,i)=>({actorID:i})),deathsComplete:true,deaths:[{actorID:1,timeMs:58000},...Array.from({length:5},(_,i)=>({actorID:i+2,timeMs:165000+i*1000}))]};
  const d=classifyDeaths(f);assert.equal(d[0].status,'review');assert.equal(d[0].remainingMs,122000);assert.ok(d.slice(1).every(d=>d.status==='wipe'));
  assert.ok(classifyDeaths({...f,wipeCalledTime:51000}).every(d=>d.status==='wipe'));
  assert.ok(classifyDeaths({...f,deathsComplete:false}).every(d=>d.status==='incomplete'));
  assert.equal(classifyDeaths({...f,durationMs:59000,deaths:[{actorID:1,timeMs:5000}]})[0].status,'short');
+});
+test('Item level excludes cosmetics, preserves unknowns and prefers reported WCL levels',()=>{
+ const equipment={head:[{itemLevel:60}],weapon:[{itemLevel:70}],shirt:[{itemLevel:999}],tabard:[{itemLevel:999}],offhand:[]};
+ assert.deepEqual(equipmentItemLevel(equipment),{itemLevel:65,itemLevelSource:'equipment',itemLevelCount:2});assert.equal(equipmentItemLevel({}).itemLevel,null);
+ const f={players:[{actorID:3,equipment}]};applyFightItemLevels(f);assert.equal(f.players[0].itemLevel,65);
+ applyFightItemLevels(f,{friendlyPlayers:[3],friendlyItemLevels:[62]});assert.equal(f.players[0].itemLevel,62);assert.equal(f.players[0].itemLevelSource,'warcraftlogs');
 });
 test('Automatic reviews require repeated evidence and never count final wipe deaths as individual patterns',()=>{
  const p={key:'one',actorID:1,name:'Name',specName:'Spec'},fights=Array.from({length:5},(_,i)=>({id:i,name:'Boss',difficulty:3,kill:false,durationMs:180000,deathsComplete:true,players:[p],deaths:i<3?[{actorID:1,timeMs:10000,status:'review',abilityID:42}]:[{actorID:1,timeMs:170000,status:'wipe',abilityID:42}]}));

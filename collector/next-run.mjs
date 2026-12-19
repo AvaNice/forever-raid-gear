@@ -18,7 +18,7 @@ if(process.argv[1]?.replaceAll('\\','/').endsWith('/collector/next-run.mjs')){
  const state=await readJSON('.queue/state.json',{jobs:{}}),config=await readJSON('collector/config.json'),dataset=await loadDataset();
  const work={ranking:dueTargets(dataset.targets??[],state,dataset.snapshots,config).length>0,consumables:dataset.snapshots.some(s=>s.players.some(p=>p.rank<=config.consumableLimit&&p.consumables?.status!=='available'&&Number.isInteger(p.actorID)&&(p.consumableRetryAt??0)<=Date.now()))};
  const guild=await readJSON('data/guild/index.json',null),queue=guild?.queue;
- if(queue?.backfill||queue?.pendingReports||queue?.pendingFights||queue?.pendingConsumables)work.consumables=true;
+ if(queue?.backfill||queue?.pendingReports||queue?.pendingFights||queue?.pendingConsumables||queue?.dueParses)work.consumables=true;
  const more=canContinue(state,config,work);
  const wake=wakeAt(state,config,work);
  if(process.env.GITHUB_OUTPUT)await writeFile(process.env.GITHUB_OUTPUT,`continue=${more}\nwake_at=${wake}\n`,{flag:'a'});

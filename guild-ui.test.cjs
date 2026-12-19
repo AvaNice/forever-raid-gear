@@ -25,3 +25,7 @@ test('Guild filters cascade from raid to boss and a single specialization stays 
  assert.deepEqual([...context.bosses],['Boss']);assert.ok(!html.includes('id="guildSpec"'));assert.match(html,/Стрельба/);assert.ok(html.indexOf('id="guildRaid"')<html.indexOf('id="guildBoss"'));
  Object.assign(View.state,{raid:'',boss:'',spec:''});context=View.filterContext([first,second]);html=View.filterControls(context);assert.ok(html.includes('id="guildSpec"'));assert.ok(html.indexOf('id="guildSpec"')<html.indexOf('id="guildResult"'));
 });
+test('Combined chart positions by historical Parse, overlays ilvl and annotates DPS without ranking wipes',()=>{
+ const kill=fight(10000);kill.players[0].itemLevel=62;kill.players[0].parses={Historical:{dps:{value:80}}};const wipe={...fight(20000),kill:false,players:[{...kill.players[0],parses:undefined,dps:700}]};View.state.selected='one';
+ const html=View.resultsChart([kill,wipe]);assert.match(html,/guild-parse-line/);assert.match(html,/guild-level-line/);assert.match(html,/DPS 1.?000/);assert.match(html,/DPS 700/);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,1);assert.equal((html.match(/class="guild-level-dot"/g)??[]).length,2);assert.match(html,/guild-kill-band/);
+});

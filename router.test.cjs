@@ -38,3 +38,8 @@ test('Planner links restore durations, selection, individual attempts and exclud
  f.run("liveDataset={catalog:[{id:3002,encounters:[{id:3337,name:'First'},{id:3338,name:'Second'}]}],snapshots:[]};AppRoutes.reapply()");f.flush();assert.equal(f.run('raidPlanState.hours'),5);assert.equal(f.run('raidPlanState.bosses.get(3002).ids.size'),1);assert.equal(f.run('raidPlanState.bosses.get(3002).attempts.get(3337)'),4);assert.equal(f.run('raidPlanState.excluded.has(123)'),true);assert.match(f.location.hash,/bosses=3337/);
  f.location.hash='#/raid-plan?raid=3002&bosses=';f.events.hashchange();f.flush();assert.equal(f.run('raidPlanState.bosses.get(3002).ids.size'),0);
 });
+
+test('A populated guild profile renders and retains a deep-linked fight',()=>{
+ const f=fixture('#/guild/players/name?realm=pvp&fight=abc:7');const host=f.elements.get('guildView');host.querySelector=selector=>selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
+ f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.equal(f.run('GuildView.state.fight'),'abc:7');
+});

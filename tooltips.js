@@ -3,7 +3,7 @@ globalThis.ItemTooltips=(()=>{
   let catalog={},box=null,anchor=null,timer=null,pointer=null;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];
-  const quality=id=>qualities.includes(catalog[id]?.quality)?catalog[id].quality:'epic';
+  const quality=id=>qualities.includes(catalog[id]?.quality)?catalog[id].quality:'unknown';
   const labels={Strength:'силе',Agility:'ловкости',Stamina:'выносливости',Intellect:'интеллекту',Spirit:'духу','Spell Power':'силе заклинаний','Attack Power':'силе атаки','Healing Power':'силе исцеления','Spell Damage':'урону заклинаний','Hit Rating':'рейтингу меткости','Crit Rating':'рейтингу критического удара','Defense Rating':'рейтингу защиты','Block Value':'блокированию','Dodge Rating':'рейтингу уклонения','Parry Rating':'рейтингу парирования',Defense:'защите'};
   const binding={'Binds when equipped':'Становится персональным при надевании','Binds when picked up':'Становится персональным при получении','Soulbound':'Персональный предмет'};
   const subtypes={Plate:'Латы',Mail:'Кольчуга',Leather:'Кожа',Cloth:'Ткань',Sword:'Меч',Bow:'Лук',Crossbow:'Арбалет',Gun:'Огнестрельное',Shield:'Щит',Axe:'Топор',Mace:'Дробящее',Staff:'Посох',Dagger:'Кинжал',Polearm:'Древковое',Wand:'Жезл'};

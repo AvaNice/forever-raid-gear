@@ -10,7 +10,9 @@ export function normalizeGear(gear) {
     if (!slot || !Number.isInteger(id) || id <= 0) continue;
     const iconName=typeof raw.icon==='string'?raw.icon.match(/(?:^|\/)([a-zA-Z0-9_]+?)(?:\.(?:jpg|png))?$/)?.[1]:null;
     const iconURL=iconName?`https://wow.zamimg.com/images/wow/icons/large/${iconName.toLowerCase()}.jpg`:null;
-    equipment[slot].push({id:String(id),itemID:id,slot,variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null,iconURL});
+    const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];
+    const quality=Number.isInteger(raw.quality)?qualities[raw.quality]:qualities.includes(raw.quality)?raw.quality:null;
+    equipment[slot].push({id:String(id),itemID:id,slot,variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null,quality:quality??null,iconURL});
   }
   return Object.values(equipment).some(items => items.length) ? equipment : null;
 }

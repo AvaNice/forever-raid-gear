@@ -23,3 +23,6 @@
 .guild-auto-review{padding:10px;border:1px solid #6c5a35;background:#29271d;font-size:12px;line-height:1.6}.guild-finding{border-top:1px solid #51472e;padding:10px 0}.guild-finding p{margin:5px 0}.guild-auto-review>summary{font-size:14px}
 
 .guild-mode #raidCrumb,.guild-mode .slash,.guild-mode .demo-caption{display:none}
+
+/* Guild controls must fit text instead of inheriting the compact 28px select. */
+.guild-profile select{height:auto;min-height:36px;max-width:100%;padding:7px 28px 7px 9px;line-height:1.4;text-overflow:ellipsis}.guild-filters{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.guild-filters label,.guild-slot,.guild-fight .section-heading>div{min-width:0}.guild-fight .section-heading{flex-wrap:wrap}.guild-profile>label{margin-top:14px}.guild-slot,.guild-finding{overflow-wrap:anywhere}.guild-gear{color:inherit;min-width:0;flex-wrap:wrap}.guild-gear-name{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--item-quality,#b8b8b8)}.guild-gear.changed>small{color:#d1b56c}.q-unknown{--item-quality:#b8b8b8}.guild-player strong{display:block;overflow-wrap:anywhere}@media(max-width:520px){.guild-filters{grid-template-columns:1fr}}

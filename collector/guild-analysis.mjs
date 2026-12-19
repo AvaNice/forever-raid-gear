@@ -30,10 +30,10 @@ export function buildGuildReview(report){
  for(const f of eligible){
   const grouped=f.deaths.filter(d=>d.status==='group'),used=new Set();
   for(const d of grouped){if(used.has(d))continue;const group=grouped.filter(e=>e.timeMs>=d.timeMs&&e.timeMs<=d.timeMs+8000&&e.abilityID===d.abilityID);group.forEach(e=>used.add(e));const actors=[...new Set(group.map(e=>e.actorID))];if(actors.length<3)continue;
-   findings.push({type:'group-death',title:'Групповая потеря игроков',fightID:f.id,boss:f.name,timeMs:d.timeMs,ability:d.ability,abilityID:d.abilityID,affected:actors.length,participants:f.players.length,remainingMs:f.durationMs-d.timeMs,players:actors.map(id=>f.players.find(p=>p.actorID===id)?.name).filter(Boolean)});
+   findings.push({type:'group-death',title:'Групповая потеря игроков',reportCode:f.reportCode??report.code,fightID:f.id,boss:f.name,timeMs:d.timeMs,ability:d.ability,abilityID:d.abilityID,affected:actors.length,participants:f.players.length,remainingMs:f.durationMs-d.timeMs,players:actors.map(id=>f.players.find(p=>p.actorID===id)?.name).filter(Boolean)});
   }
   for(const d of f.deaths.filter(d=>d.status==='review'&&d.abilityID)){
-   const p=f.players.find(p=>p.actorID===d.actorID);if(!p)continue;const key=JSON.stringify([p.key,f.name,f.difficulty,p.specName,d.abilityID]);const pattern=patterns.get(key)??{type:'repeated-early-death',playerKey:p.key,player:p.name,boss:f.name,difficulty:f.difficulty,specName:p.specName,ability:d.ability,abilityID:d.abilityID,cases:[]};if(!pattern.cases.some(e=>e.fightID===f.id))pattern.cases.push({fightID:f.id,timeMs:d.timeMs});patterns.set(key,pattern);
+   const p=f.players.find(p=>p.actorID===d.actorID);if(!p)continue;const key=JSON.stringify([p.key,f.name,f.difficulty,p.specName,d.abilityID]);const pattern=patterns.get(key)??{type:'repeated-early-death',playerKey:p.key,player:p.name,boss:f.name,difficulty:f.difficulty,specName:p.specName,ability:d.ability,abilityID:d.abilityID,cases:[]};const reportCode=f.reportCode??report.code;if(!pattern.cases.some(e=>e.fightID===f.id&&e.reportCode===reportCode))pattern.cases.push({reportCode,fightID:f.id,timeMs:d.timeMs});patterns.set(key,pattern);
   }
  }
  for(const pattern of patterns.values()){

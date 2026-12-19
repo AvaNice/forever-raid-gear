@@ -42,5 +42,5 @@ test('Overall history ignores raid, boss, specialization and result filters; ear
 });
 
 test('Item level uses a 50 to 80 axis while Parse remains zero to one hundred',()=>{
- const f=fight(10000);f.players[0].itemLevel=62;f.players[0].parses={Historical:{dps:{value:80}}};View.state.selected='one';const html=View.resultsChart([f]);assert.match(html,/class="guild-level-dot"[^>]*cy="126"/);assert.match(html,/guild-level-axis[^>]*>50</);assert.match(html,/guild-level-axis[^>]*>65</);assert.match(html,/guild-level-axis[^>]*>80</);assert.ok(html.includes('>100%</text>'));
+ const f=fight(10000);f.players[0].itemLevel=62;f.players[0].parses={Historical:{dps:{value:80}}};View.state.selected='one';const html=View.resultsChart([f]);assert.match(html,/class="guild-level-dot"[^>]*cy="126"/);assert.match(html,/guild-level-axis" x="42"[^>]*>50</);assert.match(html,/guild-level-axis[^>]*>65</);assert.match(html,/guild-level-axis[^>]*>80</);assert.match(html,/<text x="681"[^>]*>100%<\/text>/);
 });

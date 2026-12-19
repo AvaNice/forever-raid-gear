@@ -10,3 +10,7 @@ test('Effect text comes from the spell database; unresolved expressions are not 
  const meta=normalizeWowsims(base,{e:[[1,10,0],[1,11,0]]},{10:{d:['Reduces cooldown by 10 sec.']},11:{d:['Deals ',{formula:'x'},' damage.']}},65);
  assert.deepEqual(meta.effects,['Equip: Reduces cooldown by 10 sec.']);assert.equal(meta.partialEffects,true);
 });
+
+test('Item flavor comes from the same client tooltip',()=>{
+ const meta=normalizeWowsims({id:1,name:'Item',quality:3,scalingOptions:{0:{ilvl:60}}},{f:'Original flavor text.'},{},60);assert.equal(meta.flavor,'Original flavor text.');
+});

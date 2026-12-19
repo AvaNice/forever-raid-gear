@@ -1,10 +1,11 @@
 'use strict';
 globalThis.ItemTooltips=(()=>{
   let catalog={},box=null,anchor=null,timer=null,pointer=null;
-  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const esc=value=>String(globalThis.I18n?.text(value)??value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];
   const quality=id=>qualities.includes(catalog[id]?.quality)?catalog[id].quality:'unknown';
   const labels={Strength:'силе',Agility:'ловкости',Stamina:'выносливости',Intellect:'интеллекту',Spirit:'духу','Spell Power':'силе заклинаний','Attack Power':'силе атаки','Healing Power':'силе исцеления','Spell Damage':'урону заклинаний','Hit Rating':'рейтингу меткости','Crit Rating':'рейтингу критического удара','Defense Rating':'рейтингу защиты','Block Value':'блокированию','Dodge Rating':'рейтингу уклонения','Parry Rating':'рейтингу парирования',Defense:'защите'};
+  Object.assign(labels,{'Arcane Damage':'урону от тайной магии','Fire Damage':'урону от огня','Frost Damage':'урону от магии льда','Holy Damage':'урону от светлой магии','Nature Damage':'урону от сил природы','Shadow Damage':'урону от темной магии','Spell Piercing':'проникающей способности заклинаний','Ranged Attack Power':'силе атаки дальнего боя','Feral Attack Power':'силе атаки в облике зверя','Haste Rating':'рейтингу скорости','Armor Penetration':'пробиванию брони','Expertise Rating':'рейтингу мастерства','Block Rating':'рейтингу блока',Armor:'броне','Bonus Armor':'дополнительной броне',Health:'здоровью',Mana:'мане',MP5:'восстановлению маны каждые 5 сек.',HP5:'восстановлению здоровья каждые 5 сек.','Arcane Resistance':'сопротивлению тайной магии','Fire Resistance':'сопротивлению огню','Frost Resistance':'сопротивлению магии льда','Nature Resistance':'сопротивлению силам природы','Shadow Resistance':'сопротивлению темной магии','Physical Damage':'физическому урону'});
   const binding={'Binds when equipped':'Становится персональным при надевании','Binds when picked up':'Становится персональным при получении','Soulbound':'Персональный предмет'};
   const subtypes={Plate:'Латы',Mail:'Кольчуга',Leather:'Кожа',Cloth:'Ткань',Sword:'Меч',Bow:'Лук',Crossbow:'Арбалет',Gun:'Огнестрельное',Shield:'Щит',Axe:'Топор',Mace:'Дробящее',Staff:'Посох',Dagger:'Кинжал',Polearm:'Древковое',Wand:'Жезл'};
   function safeLink(value){try{const u=new URL(value);return u.protocol==='https:'&&((u.hostname==='thewowdb.com'&&u.pathname.startsWith('/wow-forever/item/'))||(u.hostname==='github.com'&&u.pathname==='/wowsims/forever'))?u.href:null;}catch{return null;}}
@@ -69,6 +70,7 @@ globalThis.ItemTooltips=(()=>{
     document.addEventListener('pointerout',event=>{if(anchor&&(anchor.contains(event.target)||box.contains(event.target))&&!anchor.contains(event.relatedTarget)&&!box.contains(event.relatedTarget))timer=setTimeout(hide,130);});
     document.addEventListener('focusin',event=>{const el=target(event);if(el)show(el,event);else if(!box.contains(event.target))hide();});
     document.addEventListener('focusout',event=>{if(anchor&&!anchor.contains(event.relatedTarget)&&!box.contains(event.relatedTarget))timer=setTimeout(hide,130);});
+    document.addEventListener('languagechange',()=>{if(anchor)show(anchor);});
     document.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
     document.addEventListener('click',event=>{if(!box.contains(event.target))hide();});
     document.addEventListener('error',event=>{if(event.target.matches?.('.item-icon img')){

@@ -59,8 +59,8 @@ const bases = {
 const names=['Aurelion','Dawnkeeper','Solvair','Ashwarden','Luminar','Thalorin','Vespera','Goldcrest','Eldaris','Moonveil','Kaelwyn','Ironvow','Seraphis','Raventhorn','Velorian'];
 const guilds=['Last Ember','Dawn Patrol','Nightfall','Silver Covenant','Evermore'];
 const realms=['Everlook','Silvermoon','Ravencrest'];
-const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',sampleSize:50,playerPanel:'gear',talentTree:null,detail:'player',player:0,item:null};
-try{const saved=Number(localStorage.getItem('forever-gear-sample-size'));if(Number.isInteger(saved)&&saved>=1&&saved<=50)state.sampleSize=saved;}catch{}
+const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',sampleSize:20,playerPanel:'gear',talentTree:null,detail:'player',player:0,item:null};
+try{const saved=Number(localStorage.getItem('forever-gear-sample-size'));if(Number.isInteger(saved)&&saved>=1)state.sampleSize=Math.min(20,saved);}catch{}
 let roster=[];
 let liveDataset=null;
 const snapshotRequests=new Map();
@@ -208,7 +208,7 @@ function renderMain(){
 }
 function renderDetail(){
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
-  if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>'+(snapshot?.players?.length?'В выбранном топ-'+state.sampleSize+' пока нет загруженных игроков.':snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 50 игроков с вещами и талантами; расходники — для первых 20.')+'</p></div>';return;}
+  if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>'+(snapshot?.players?.length?'В выбранном топ-'+state.sampleSize+' пока нет загруженных игроков.':snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 20 игроков с вещами, талантами и расходниками.')+'</p></div>';return;}
   if(state.detail==='item'){
     const selected=popularity().find(x=>x.item.id===state.item);
     if(!selected){state.detail='player';renderDetail();return;}
@@ -250,7 +250,7 @@ $('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);st
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
 $('consumablesTab').onclick=()=>setTab('consumables');
 $('raidPlanTab').onclick=()=>setTab('raidPlan');
-$('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>50)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
+$('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>20)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
 renderSpecs();generate();render();
 

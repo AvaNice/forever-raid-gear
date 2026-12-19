@@ -1,5 +1,5 @@
 {
-  "limit": 50,
+  "limit": 20,
   "batchSize": 10,
   "consumableLimit": 20,
   "maxPages": 5,

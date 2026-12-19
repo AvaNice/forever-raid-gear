@@ -23,7 +23,9 @@ test('A legacy healer DPS snapshot is not displayed as an HPS ranking',()=>{
  const f=fixture();assert.equal(vm.runInContext("state.specIndex=1;liveDataset.snapshots[1].metric='dps';generate();roster.length",f.context),0);
 });
 test('Sample slider accepts individual ranks, filters by actual rank and makes no network requests',()=>{
- const f=fixture();vm.runInContext("liveDataset.snapshots[0].players=Array.from({length:50},(_,i)=>({...fixturePlayer,name:'Player'+i,rank:i+1}));generate();render();$('sampleSize').oninput({target:{value:'17'}});",f.context);
+ const f=fixture();assert.equal(vm.runInContext('state.sampleSize',f.context),20);
+ vm.runInContext("$('sampleSize').oninput({target:{value:'50'}})",f.context);assert.equal(vm.runInContext('state.sampleSize',f.context),20);
+ vm.runInContext("liveDataset.snapshots[0].players=Array.from({length:50},(_,i)=>({...fixturePlayer,name:'Player'+i,rank:i+1}));generate();render();$('sampleSize').oninput({target:{value:'17'}});",f.context);
  assert.equal(vm.runInContext('roster.length',f.context),17);assert.equal(vm.runInContext('gearSampleSize()',f.context),17);assert.equal(f.waiting.length,0);assert.equal(f.elements.get('sampleSizeValue').textContent,'Топ 17');
  vm.runInContext("liveDataset.snapshots[0].players=[{...fixturePlayer,rank:2},{...fixturePlayer,rank:18},{...fixturePlayer,rank:48}];generate();render();",f.context);assert.equal(vm.runInContext('roster.length',f.context),1);
  vm.runInContext("$('sampleSize').oninput({target:{value:'1'}})",f.context);assert.equal(vm.runInContext('roster.length',f.context),0);assert.ok(f.elements.get('inspector').innerHTML.includes('топ-1'));assert.ok(!f.elements.get('inspector').innerHTML.includes('Загружается выбранная выборка'));

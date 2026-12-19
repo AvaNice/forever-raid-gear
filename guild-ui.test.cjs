@@ -1,6 +1,18 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
+test('Duplicate loggers merge flask evidence, keep maximum cast count and leave other attempts separate',()=>{
+ const a=fight(10000),b=fight(10500,'second'),other=fight(150000,'other');
+ const flask={spellID:1293742,name:'Flask of Natural Precision',category:'flask',observedBuff:true,activeAtStart:false,casts:0};
+ a.players[0].consumables={status:'available',castsAvailable:true,effects:[{spellID:1,observedBuff:true,activeAtStart:true,casts:2}]};
+ b.players[0].consumables={status:'available',castsAvailable:true,effects:[flask,{spellID:1,observedBuff:true,activeAtStart:false,casts:3}]};
+ const merged=View.canonicalFights([a,b,other]);assert.equal(merged.length,2);
+ const effects=merged[0].players[0].consumables.effects;assert.ok(effects.some(e=>e.spellID===1293742&&e.observedBuff&&!e.activeAtStart));
+ assert.equal(effects.find(e=>e.spellID===1).casts,3);assert.equal(effects.find(e=>e.spellID===1).activeAtStart,true);assert.equal(other.players[0].consumables,undefined);
+ assert.equal(View.canonicalFights([a,b])[0].players[0].consumables.effects.find(e=>e.spellID===1).casts,3);
+ const consumeContext=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/consumables-ui.js','utf8'),consumeContext);
+ assert.match(consumeContext.ConsumeView.player(merged[0].players[0]),/Эффекты в бою[\s\S]*Flask of Natural Precision/);
+});
 test('Duplicate uploads merge while different attempts, rosters and results remain distinct',()=>{
  const a=fight(10000),duplicate=fight(11000,'def');duplicate.players[0].consumables={status:'available'};
  const result=View.canonicalFights([a,duplicate,fight(150000),{...fight(12000),kill:false},{...fight(10000),players:[{key:'other'}]}]);assert.equal(result.length,4);assert.ok(result.includes(duplicate));

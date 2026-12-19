@@ -16,7 +16,13 @@ globalThis.GuildView=(()=>{
   const out=[];for(const f of [...fights].sort((a,b)=>a.date-b.date)){
    const keys=new Set(f.players.map(p=>p.key));const old=out.slice(-6).find(o=>o.name===f.name&&o.difficulty===f.difficulty&&o.kill===f.kill&&Math.abs(o.date-f.date)<5000&&Math.abs(o.durationMs-f.durationMs)<5000&&o.players.length&&o.players.filter(p=>keys.has(p.key)).length/Math.max(keys.size,o.players.length)>=.9);
    if(!old)out.push(f);else{const score=x=>x.players.filter(p=>p.consumables?.status==='available').length+x.players.filter(p=>p.buildView).length;const selected=score(f)>score(old)?f:old,other=selected===f?old:f;
-    for(const p of selected.players){const source=other.players.find(s=>s.key===p.key);if(!source?.parses)continue;p.parses??={};for(const timeframe of ['Historical','Today'])for(const metric of ['dps','hps']){const record=source.parses[timeframe]?.[metric];if(!record)continue;p.parses[timeframe]??={};if(!p.parses[timeframe][metric]||Date.parse(record.fetchedAt)>Date.parse(p.parses[timeframe][metric].fetchedAt))p.parses[timeframe][metric]=record;}}
+    for(const p of selected.players){const source=other.players.find(s=>s.key===p.key);if(!source)continue;
+     if(source.consumables?.status==='available'){
+      const current=p.consumables?.status==='available'?p.consumables:null,effects=new Map((current?.effects??[]).map(e=>[Number(e.spellID),{...e}]));
+      for(const effect of source.consumables.effects??[]){const key=Number(effect.spellID),previous=effects.get(key);effects.set(key,previous?{...effect,...previous,observedBuff:!!(previous.observedBuff||effect.observedBuff),activeAtStart:!!(previous.activeAtStart||effect.activeAtStart),casts:Math.max(previous.casts??0,effect.casts??0)}:{...effect});}
+      p.consumables={...source.consumables,...current,status:'available',castsAvailable:!!(current?.castsAvailable||source.consumables.castsAvailable),effects:[...effects.values()]};
+     }
+     if(!source.parses)continue;p.parses??={};for(const timeframe of ['Historical','Today'])for(const metric of ['dps','hps']){const record=source.parses[timeframe]?.[metric];if(!record)continue;p.parses[timeframe]??={};if(!p.parses[timeframe][metric]||Date.parse(record.fetchedAt)>Date.parse(p.parses[timeframe][metric].fetchedAt))p.parses[timeframe][metric]=record;}}
     out[out.indexOf(old)]=selected;
    }
   }return out;

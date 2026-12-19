@@ -95,11 +95,11 @@ jobs:
         run: node collector/enrich-consumable-catalog.mjs
       - name: Split snapshots and persist queue
         run: |
+          node collector/review-guild.mjs
           node collector/publish.mjs
           node collector/state.mjs save
       - name: Check immediate continuation
         id: next
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
         run: node collector/next-run.mjs
       - name: Prepare public files
         run: |

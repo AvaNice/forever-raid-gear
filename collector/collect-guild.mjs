@@ -29,13 +29,13 @@ try{
  }
  const db=await readJSON('.cache/wowsims-db.json',null),index=consumableIndex(db?.data?.consumables??[]);
  for(const r of guild.reports)for(const f of r.fights??[]) {
-  if(f.kill&&!f.rankingsChecked){const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){dps:rankings(fightIDs:[$fight],playerMetric:dps) hps:rankings(fightIDs:[$fight],playerMetric:hps)}}}',{code:r.code,fight:f.id},12,10);
+  if(f.kill&&!f.rankingsChecked&&(f.rankingsRetryAt??0)<=Date.now()){try{const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){dps:rankings(fightIDs:[$fight],playerMetric:dps) hps:rankings(fightIDs:[$fight],playerMetric:hps)}}}',{code:r.code,fight:f.id},12,10);
    for(const metric of ['dps','hps'])for(const rankedFight of result.reportData.report[metric]?.data??[])for(const role of Object.values(rankedFight.roles??{}))for(const ranked of role.characters??[]){const matches=f.players.filter(p=>p.name===ranked.name&&(!ranked.server?.name||p.server===ranked.server.name));if(matches.length===1){const n=Number(ranked.rankPercent);if(Number.isFinite(n))matches[0][metric+'Percentile']=n;}}
-   f.rankingsChecked=true;await checkpoint();
+   f.rankingsChecked=true;}catch(error){if(error instanceof QuotaPause)throw error;f.rankingsRetryAt=Date.now()+3600000;f.rankingsError=error.message;}await checkpoint();
   }
   for(const p of f.players){if(p.consumables?.status==='available'||(p.consumableRetryAt??0)>Date.now())continue;
-   const result=await api.query('query($code:String!,$fight:Int!,$source:Int!){reportData{report(code:$code){buffs:table(fightIDs:[$fight],dataType:Buffs,sourceID:$source) casts:table(fightIDs:[$fight],dataType:Casts,sourceID:$source)}}}',{code:r.code,fight:f.id,source:p.actorID},3);
-   p.consumables=extractConsumables(result.reportData.report.buffs,result.reportData.report.casts,f,index);if(p.consumables.status!=='available')p.consumableRetryAt=Date.now()+6*3600000;await checkpoint();
+   try{const result=await api.query('query($code:String!,$fight:Int!,$source:Int!){reportData{report(code:$code){buffs:table(fightIDs:[$fight],dataType:Buffs,sourceID:$source) casts:table(fightIDs:[$fight],dataType:Casts,sourceID:$source)}}}',{code:r.code,fight:f.id,source:p.actorID},3);
+   p.consumables=extractConsumables(result.reportData.report.buffs,result.reportData.report.casts,f,index);if(p.consumables.status!=='available')p.consumableRetryAt=Date.now()+6*3600000;}catch(error){if(error instanceof QuotaPause)throw error;p.consumableRetryAt=Date.now()+3600000;}await checkpoint();
   }
  }
 }catch(error){if(error instanceof QuotaPause)paused=error.message;else{paused=error.message;console.warn('Guild collection deferred: '+error.message);}}

@@ -162,7 +162,7 @@ function renderRaidPlan(){
 }
 function render(){
   const cls=classes[state.classIndex];
-  if(liveDataset){const snapshot=realSnapshot();document.querySelector('.demo-caption').textContent=snapshot?.updatedAt?'Выборка: '+new Date(snapshot.rankingFetchedAt??snapshot.updatedAt).toLocaleString('ru-RU'):'Сбор данных по очереди';const progress=liveDataset.collection;if(progress)$('queueStatus').textContent=progress.coverage?`Круг ${Math.ceil(progress.roundDepth/10)} из 5 · до ${progress.roundDepth} игроков: обработано ${progress.coverage[progress.roundDepth]} из ${progress.total} выборок`:`Проверено выборок: ${progress.completed} из ${progress.total} · остальные в очереди`;}
+  if(liveDataset){const snapshot=realSnapshot();document.querySelector('.demo-caption').textContent=snapshot?.updatedAt?'Выборка: '+new Date(snapshot.rankingFetchedAt??snapshot.updatedAt).toLocaleString('ru-RU'):'Сбор данных по очереди';const progress=liveDataset.collection;if(progress)$('queueStatus').textContent=progress.coverage?`Круг ${Math.ceil(progress.roundDepth/10)} из ${Math.ceil((liveDataset.limits?.equipment??20)/10)} · до ${progress.roundDepth} игроков: обработано ${progress.coverage[progress.roundDepth]} из ${progress.total} выборок`:`Проверено выборок: ${progress.completed} из ${progress.total} · остальные в очереди`;}
   $('raidCrumb').textContent=raids[state.raid].name;
   $('raidArtName').textContent=raids[state.raid].name;
   $('bossCount').textContent='('+bosses.length+')';

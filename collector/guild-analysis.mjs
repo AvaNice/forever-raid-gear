@@ -15,12 +15,13 @@ export function normalizeFight(report,fight,data){
 }
 export function classifyDeaths(fight,{minimumFightMs=60000,remainingMs=30000,clusterWindowMs=8000}={}){
  const deaths=[...(fight.deaths??[])].sort((a,b)=>a.timeMs-b.timeMs),duration=fight.durationMs;
+ const threshold=Math.max(3,Math.ceil(fight.players.length*.2)),grouped=new Set();
+ for(const d of deaths){const group=deaths.filter(e=>e.timeMs>=d.timeMs&&e.timeMs<=d.timeMs+clusterWindowMs);if(new Set(group.map(e=>e.actorID)).size>=threshold)group.forEach(e=>grouped.add(e));}
  const explicit=Number.isFinite(fight.wipeCalledTime)?fight.wipeCalledTime-fight.startTime:null;
  let cutoff=explicit;
  if(!fight.kill&&cutoff===null){
-  const threshold=Math.max(3,Math.ceil(fight.players.length*.2));
   const cluster=deaths.find(d=>d.timeMs>=duration-30000&&new Set(deaths.filter(e=>e.timeMs>=d.timeMs&&e.timeMs<=d.timeMs+clusterWindowMs).map(e=>e.actorID)).size>=threshold);
   if(cluster)cutoff=cluster.timeMs;
  }
- return deaths.map((death,index)=>{const group=new Set(deaths.filter(e=>Math.abs(e.timeMs-death.timeMs)<=clusterWindowMs/2).map(e=>e.actorID)).size>=Math.max(3,Math.ceil(fight.players.length*.2));return {...death,order:index+1,remainingMs:Math.max(0,duration-death.timeMs),status:!fight.deathsComplete?'incomplete':!fight.kill&&cutoff!==null&&death.timeMs>=cutoff?'wipe':group?'group':duration<minimumFightMs?'short':duration-death.timeMs>=remainingMs?'review':'late'};});
+ return deaths.map((death,index)=>({...death,order:index+1,remainingMs:Math.max(0,duration-death.timeMs),status:!fight.deathsComplete?'incomplete':!fight.kill&&cutoff!==null&&death.timeMs>=cutoff?'wipe':grouped.has(death)?'group':duration<minimumFightMs?'short':duration-death.timeMs>=remainingMs?'review':'late'}));
 }

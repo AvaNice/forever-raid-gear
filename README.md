@@ -103,3 +103,6 @@ node --test tooltip.test.cjs talents-ui.test.cjs
 
 
 Посещаемость: Google Analytics 4, ресурс 571024623, поток G-EW9BTEGEBZ. Скрипт загружается только после согласия; выбор можно изменить кнопкой «Настройки cookies». Событие app_screen_view передаёт категорию экрана screen_name (guild_player, guild_fight, raid_planner, top_items, top_players, top_consumables). Это отдельное событие использования интерфейса, не дополнительный page_view. Имена игроков и поисковые строки не добавляются в параметры этого события. Отказавшиеся посетители не учитываются; идентификация браузера приблизительна. Панель: https://analytics.google.com/analytics/web/#/a421594545p571024623/reports/intelligenthome
+
+
+Локализация: переключатель Русский / English в хэдере, выбор хранится локально. Исходные идентификаторы, маршруты и снимки WCL не переводятся. Интерфейс — locales/en-ui.json; игровые имена — locales/ru-game.json, официальные ruRU-таблицы ItemSparse и SpellName сборки Forever 1.60.1.71427 (wago.tools), сопоставленные с wowsims. Пересобрать каталог: node collector/localize.mjs (требуется кэш базы wowsims из этапа enrich). При отсутствии русского имени используется исходное имя. Ссылки Wowhead открываются в выбранной локали.

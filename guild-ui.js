@@ -1,15 +1,15 @@
 'use strict';
 globalThis.GuildView=(()=>{
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const number=n=>Number.isFinite(n)?Math.round(n).toLocaleString('ru-RU'):'—';
- const date=n=>new Date(n).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const number=n=>Number.isFinite(n)?Math.round(n).toLocaleString(globalThis.I18n?.locale??'ru-RU'):'—';
+ const date=n=>new Date(n).toLocaleString(globalThis.I18n?.locale??'ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
  const time=n=>`${Math.floor(n/60000)}:${String(Math.floor(n/1000)%60).padStart(2,'0')}`;
  const healer=p=>['Paladin:Holy','Priest:Holy','Priest:Discipline','Shaman:Restoration','Druid:Restoration'].includes(p.className+':'+p.specName);
  function qualityClass(item){const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];const raw=Number.isInteger(item.quality)?qualities[item.quality]:item.quality;const quality=qualities.includes(raw)?raw:typeof ItemTooltips!=='undefined'?ItemTooltips.quality(item.itemID):'unknown';return 'q-'+(qualities.includes(quality)?quality:'unknown');}
  const slotNames={head:'Голова',neck:'Шея',shoulders:'Плечи',shirt:'Рубашка',chest:'Грудь',waist:'Пояс',legs:'Ноги',feet:'Ступни',wrists:'Запястья',hands:'Кисти рук',rings:'Кольца',trinkets:'Аксессуары',back:'Спина',weapon:'Правая рука',offhand:'Левая рука',relic:'Дальний бой / реликвия',tabard:'Гербовая накидка'};
  const labels={'raid-loss':'После потерь рейда',review:'Для разбора',group:'Групповая смерть',wipe:'Завершение вайпа',short:'Короткая попытка',late:'В конце боя',incomplete:'События загружены частично'};
  const state={index:null,error:null,loading:false,reports:new Map(),failures:new Set(),pending:new Set(),staleReports:new Set(),selected:null,search:'',raid:'',boss:'',spec:'',difficulty:'',result:'',fight:null,tree:null,defaultsSet:false,mode:'players',battleRaid:'',battleReport:null,battleBoss:'',battleResult:'',battleFight:null,battleSort:'dps',battleDirection:'desc'};
- const level=p=>Number.isFinite(p.itemLevel)?p.itemLevel.toLocaleString('ru-RU',{maximumFractionDigits:1}):'—';
+ const level=p=>Number.isFinite(p.itemLevel)?p.itemLevel.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:1}):'—';
  let host=null,pollTimer=null,polling=false;
  const url=f=>`https://forever.warcraftlogs.com/reports/${f.reportCode}#fight=${f.id}`;
  function canonicalFights(fights){

@@ -69,7 +69,7 @@ const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;'
 function gearSampleSize(){return roster.filter(p=>p.equipment[state.slot]?.length).length;}
 function rankingMetric(){return (state.classIndex===0&&state.specIndex===1||state.classIndex===4&&state.specIndex<2||state.classIndex===5&&state.specIndex===2||state.classIndex===8&&state.specIndex===3)?'hps':'dps';}
 function metricLabel(){return rankingMetric().toUpperCase();}
-function scoreText(player){const score=Number(player.score??player[rankingMetric()]??(!liveDataset?player.dps:NaN));return Number.isFinite(score)?score.toLocaleString('ru-RU'):'—';}
+function scoreText(player){const score=Number(player.score??player[rankingMetric()]??(!liveDataset?player.dps:NaN));return Number.isFinite(score)?score.toLocaleString(globalThis.I18n?.locale??'ru-RU'):'—';}
 function realSnapshot(){return liveDataset?.snapshots.find(s=>s.classIndex===state.classIndex&&s.specIndex===state.specIndex&&s.zoneID===raids[state.raid].zone&&s.encounterName===bosses[state.boss]&&(s.metric??'dps')===rankingMetric());}
 const $=id=>document.getElementById(id);
 function slotLabel(slot){return slot==='relic'&&![0,5,8].includes(state.classIndex)?'Дальний бой':slots.find(s=>s[0]===slot)[1];}
@@ -159,12 +159,12 @@ function renderRaidPlan(){
  $('raidPlanView').querySelectorAll('[data-plan-attempts]').forEach(input=>input.onchange=()=>setRaidAttempts(input.value,Number(input.dataset.planAttempts)));
  for(const [id,key,min,max]of [['planHours','hours',.25,12],['planThreshold','threshold',1,100]])$(id).onchange=e=>{const n=Number(e.target.value);if(!Number.isFinite(n))return;raidPlanState[key]=Math.max(min,Math.min(max,key==='hours'?n:Math.floor(n)));refresh();};
  $('raidPlanView').querySelectorAll('[data-plan-item]').forEach(input=>{input.onclick=e=>e.stopPropagation();input.onchange=()=>{const id=Number(input.dataset.planItem);input.checked?raidPlanState.excluded.delete(id):raidPlanState.excluded.add(id);refresh();};});
- const copy=$('planCopy');if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(RaidPlan.copyText(raidPlanState.plan,raidPlanState.excluded));const status=$('planCopyStatus');if(status)status.textContent='Список скопирован.';}catch{const status=$('planCopyStatus');if(status)status.textContent='Не удалось скопировать. Можно выделить список вручную.';}};
+ const copy=$('planCopy');if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(globalThis.I18n?I18n.text(RaidPlan.copyText(raidPlanState.plan,raidPlanState.excluded)):RaidPlan.copyText(raidPlanState.plan,raidPlanState.excluded));const status=$('planCopyStatus');if(status)status.textContent='Список скопирован.';}catch{const status=$('planCopyStatus');if(status)status.textContent='Не удалось скопировать. Можно выделить список вручную.';}};
  for(const entry of loading.filter(b=>!b.snapshot.fetching).slice(0,Math.max(0,3-raidPlanState.activeRequests))){raidPlanState.activeRequests++;fetchSnapshot(entry.snapshot).finally(()=>{raidPlanState.activeRequests--;if(state.tab==='raidPlan')renderRaidPlan();});}
 }
 function render(){
   const cls=classes[state.classIndex];
-  if(liveDataset){const snapshot=realSnapshot();document.querySelector('.demo-caption').textContent=snapshot?.updatedAt?'Выборка: '+new Date(snapshot.rankingFetchedAt??snapshot.updatedAt).toLocaleString('ru-RU'):'Сбор данных по очереди';const progress=liveDataset.collection;if(progress)$('queueStatus').textContent=progress.coverage?`Круг ${Math.ceil(progress.roundDepth/10)} из ${Math.ceil((liveDataset.limits?.equipment??20)/10)} · до ${progress.roundDepth} игроков: обработано ${progress.coverage[progress.roundDepth]} из ${progress.total} выборок`:`Проверено выборок: ${progress.completed} из ${progress.total} · остальные в очереди`;}
+  if(liveDataset){const snapshot=realSnapshot();document.querySelector('.demo-caption').textContent=snapshot?.updatedAt?'Выборка: '+new Date(snapshot.rankingFetchedAt??snapshot.updatedAt).toLocaleString(globalThis.I18n?.locale??'ru-RU'):'Сбор данных по очереди';const progress=liveDataset.collection;if(progress)$('queueStatus').textContent=progress.coverage?`Круг ${Math.ceil(progress.roundDepth/10)} из ${Math.ceil((liveDataset.limits?.equipment??20)/10)} · до ${progress.roundDepth} игроков: обработано ${progress.coverage[progress.roundDepth]} из ${progress.total} выборок`:`Проверено выборок: ${progress.completed} из ${progress.total} · остальные в очереди`;}
   $('raidCrumb').textContent=raids[state.raid].name;
   $('raidArtName').textContent=raids[state.raid].name;
   $('bossCount').textContent='('+bosses.length+')';
@@ -281,7 +281,7 @@ async function loadLiveData(){
     const first=data.snapshots.find(s=>s.count>0||s.players?.length)??data.snapshots[0];state.raid=raids.findIndex(r=>r.zone===first.zoneID);state.classIndex=first.classIndex;state.specIndex=first.specIndex;
     state.boss=raids[state.raid].bosses.indexOf(first.encounterName);
     $('classSelect').value=String(state.classIndex);renderSpecs();$('specSelect').value=String(state.specIndex);$('raidSelect').value=String(state.raid);
-    document.querySelector('.demo-caption').textContent='Обновлено: '+new Date(data.generatedAt).toLocaleString('ru-RU');
+    document.querySelector('.demo-caption').textContent='Обновлено: '+new Date(data.generatedAt).toLocaleString(globalThis.I18n?.locale??'ru-RU');
     document.querySelector('#playersView .section-heading p').textContent='Один лучший результат на персонажа · Warcraft Logs';
     if(typeof AppRoutes==='undefined'||!AppRoutes.reapply())contextChanged();
   }catch(error){document.querySelector('.demo-caption').textContent='Реальные данные не загружены · показана демонстрация';console.warn('Live dataset unavailable; demo remains labeled.');}

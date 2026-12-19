@@ -54,3 +54,5 @@ a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inheri
 .battle-flask-cell{min-width:85px}
 
 .analytics-consent{position:fixed;bottom:32px;left:16px;right:16px;max-width:660px;z-index:10000;padding:16px;background:#1c1c14;border:1px solid #b89a56;box-shadow:0 4px 24px #000}.analytics-consent[hidden]{display:none}.analytics-consent p{margin:0 0 12px;color:#e4cf9a}.analytics-consent a{color:#f3cf70}.analytics-consent div{display:flex;gap:12px}.analytics-settings{display:block;margin:12px auto;font-size:11px}
+
+.language-control{margin-left:auto;align-self:center;flex-shrink:0}.language-control select{min-width:100px;padding:7px;background:#14150f;color:#f1d78f;border:1px solid #9d874c}.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}

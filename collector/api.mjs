@@ -60,7 +60,7 @@ export async function createAPI(config){
   if(r.status===429){const pause=new QuotaPause('API rate limit reached');pause.retryAt=Date.now()+Math.max(1,Number(r.headers.get('retry-after'))||60)*1000;throw pause;}
   if(!r.ok){gate.update(null,cost);throw Error(`API HTTP ${r.status}`);}
   const body=await r.json();gate.update(body.data?.rateLimitData,cost);
-  if(body.errors?.length||!body.data)throw Error('GraphQL query rejected');
+  if(body.errors?.length||!body.data)throw Error('GraphQL query rejected: '+(body.errors??[]).map(e=>String(e.message??'').replace(/[\x00-\x1f]/g,' ').slice(0,400)).join('; '));
   return body.data;
   }finally{const ms=Date.now()-start;metrics.apiWaitMs+=ms;metrics.slowestRequestMs=Math.max(metrics.slowestRequestMs,ms);const entry=metrics.kinds[kind];entry.requests++;entry.ms+=ms;entry.points=Math.round((entry.points+gate.spent-before)*100)/100;}
  }

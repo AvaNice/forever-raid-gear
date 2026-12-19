@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {guildWork} from './guild-work.mjs';
+const now=Date.parse('2026-12-19T13:00:00Z'),state={guild:{listedAt:now,page:1}};
+const fight={id:1,endTime:120000,kill:true,players:[{actorID:1,consumables:{status:'available'}}],parseStatus:{version:1,state:'available',fetchedAt:new Date(now).toISOString()}};
+const guild={reports:[{catalogVersion:2,fightCatalog:[fight],fights:[fight]}]};
+test('Guild work takes priority until discovery, fight, Parse and chemistry tasks finish',()=>{
+ assert.equal(guildWork(guild,state,now).ready,false);
+ assert.equal(guildWork(guild,{},now).discovery,true);
+ assert.equal(guildWork({reports:[{...guild.reports[0],fights:[]}]},state,now).fights,1);
+ assert.equal(guildWork({reports:[{...guild.reports[0],fights:[{...fight,parseStatus:undefined}]}]},state,now).parses,1);
+ assert.equal(guildWork({reports:[{...guild.reports[0],fights:[{...fight,players:[{actorID:1}]}]}]},state,now).consumables,1);
+});
+test('Delayed retries release the queue, while hourly polling restores guild priority',()=>{
+ const waiting={...fight,parseStatus:undefined,parsesRetryAt:now+3600000,players:[{actorID:1,consumableRetryAt:now+3600000}]};
+ assert.equal(guildWork({reports:[{...guild.reports[0],fights:[waiting]}]},state,now).ready,false);
+ assert.equal(guildWork(guild,state,now+3600000).discovery,true);
+});

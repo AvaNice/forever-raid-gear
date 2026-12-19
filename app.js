@@ -109,7 +109,7 @@ function popularity(){
   });
   return [...counts.values()].sort((a,b)=>b.players.length-a.players.length);
 }
-function setTab(tab){state.tab=tab;renderMain();}
+function setTab(tab){if(['gear','players','consumables'].includes(tab))state.topTab=tab;state.tab=tab;renderMain();}
 function choosePlayer(index){state.talentTree=null;state.player=index;state.detail='player';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});}
 function contextChanged(){state.talentTree=null;bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();if(liveDataset)ensureSnapshot();}
 async function fetchSnapshot(snapshot){
@@ -176,9 +176,10 @@ function render(){
 }
 function renderMain(){
   $('sampleSize').value=String(state.sampleSize);$('sampleSizeValue').textContent='Топ '+state.sampleSize;
-  $('playersTab').textContent='Топ '+state.sampleSize+' игроков';$('playersHeading').textContent='Топ '+state.sampleSize+' игроков';
+  $('playersTab').textContent='Игроки';$('playersHeading').textContent='Топ '+state.sampleSize+' игроков';
   $('rankingLabel').textContent='Рейтинг по '+metricLabel();
   const planning=state.tab==='raidPlan',guildMode=state.tab==='guild';
+  $('topTab').classList.toggle('active',!planning&&!guildMode);$('topTab').setAttribute('aria-pressed',!planning&&!guildMode);
   document.querySelector('.app').classList.toggle('guild-mode',guildMode);
   $('guildView').hidden=!guildMode;$('guildTab').classList.toggle('active',guildMode);$('guildTab').setAttribute('aria-pressed',guildMode);
   document.querySelector('.sample-control').hidden=planning||guildMode;
@@ -255,6 +256,7 @@ $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);cont
 $('consumablesTab').onclick=()=>setTab('consumables');
 $('raidPlanTab').onclick=()=>setTab('raidPlan');
 $('guildTab').onclick=()=>setTab('guild');
+$('topTab').onclick=()=>setTab(state.topTab??'gear');
 $('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>20)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
 renderSpecs();generate();render();

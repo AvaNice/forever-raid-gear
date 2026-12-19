@@ -57,9 +57,13 @@ jobs:
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
+          FORCE_API_RECHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh == true }}
         run: node collector/collect-guild.mjs
+      - name: Give unfinished guild work priority
+        id: guild_priority
+        run: node collector/guild-work.mjs
       - name: Collect public Warcraft Logs data
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.refresh) && steps.guild_priority.outputs.priority != 'true' }}
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
@@ -82,7 +86,7 @@ jobs:
             node collector/enrich-talents.mjs
           fi
       - name: Collect observed consumables
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.refresh) && steps.guild_priority.outputs.priority != 'true' }}
         env:
           FORCE_API_RECHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh == true }}
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}

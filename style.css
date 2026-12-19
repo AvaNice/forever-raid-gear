@@ -46,3 +46,5 @@
 .consume-row a,.player-consume-row a,.plan-item a,.guild-gear{text-decoration:none;color:inherit}.consume-row a:hover,.player-consume-row a:hover,.plan-item a:hover,.guild-gear:hover{text-decoration:underline;color:#ffe1a0}.plan-item a.item-icon{display:inline-flex}.battle-consume:focus-visible,.guild-gear:focus-visible{outline:2px solid #e6c46e;outline-offset:3px}
 
 a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inherit;text-decoration:underline}
+
+.guild-results-chart .guild-level-series{opacity:.5}.guild-results-chart .guild-level-line{stroke-width:1}.guild-results-chart .guild-parse-line{stroke-width:2.5}.guild-results-chart .guild-parse-dot{stroke:#191c14;stroke-width:1.5}

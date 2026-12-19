@@ -13,3 +13,7 @@ test('Absent or ambiguous Parse data never becomes an invented zero',()=>{
  const f={id:6,kill:true,players:[]},empty={data:[]};applyParses(f,{historicalDps:empty,historicalHps:empty,todayDps:empty,todayHps:empty});assert.equal(f.parseStatus.state,'pending');assert.ok(f.parsesRetryAt>Date.now());
  assert.throws(()=>applyParses(f,{}),/Missing Parse/);
 });
+
+test('Old comparison records are refetched despite a previous no-data delay',()=>{
+ assert.equal(needsParses({kill:true,parseStatus:{version:2,state:'pending'},parsesRetryAt:Date.now()+21600000}),true);
+});

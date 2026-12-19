@@ -233,7 +233,7 @@ function renderDetail(){
   if(liveDataset){
     const link=document.createElement('a');link.textContent='Открыть исходный бой на Warcraft Logs ↗';link.href=p.reportURL;link.target='_blank';link.rel='noreferrer';link.className='report-link';$('inspector').append(link);
   }
-  $('inspector').querySelectorAll('[data-gear-slot]').forEach(button=>button.onclick=()=>{state.slot=button.dataset.gearSlot;state.item=null;setTab('gear');renderDetail();});
+  $('inspector').querySelectorAll('[data-gear-slot]').forEach(button=>button.onclick=()=>{if(button.tagName==='A')return;state.slot=button.dataset.gearSlot;state.item=null;setTab('gear');renderDetail();});
 }
 
 function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${state.sampleSize}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]}${p.race?' · '+escapeHTML(p.race):''}</div></div>`;}
@@ -242,7 +242,7 @@ function paperdoll(p){
   const right=['hands','waist','legs','feet','rings','rings','trinkets','trinkets'];
   function cell(slot,index,position){
     const item=p.equipment[slot]?.[index];const label=slotLabel(slot);
-    return `<button class="paper-slot ${state.slot===slot?'active':''} ${item?'':'empty-slot'}" data-gear-slot="${slot}" ${position} ${item?tooltipAttrs(item):'title="Нет данных о предмете"'} aria-label="${label}: ${item?.name??'Нет данных'}">${item?icon(item):'<span class="item-icon">'+svg(slot)+'</span>'}<span class="paper-slot-label">${label}</span></button>`;
+    const attrs=`class="paper-slot ${state.slot===slot?'active':''} ${item?'':'empty-slot'}" data-gear-slot="${slot}" ${position} ${item?tooltipAttrs(item):'title="Нет данных о предмете"'} aria-label="${label}: ${item?.name??'Нет данных'}"`,body=`${item?icon(item):'<span class="item-icon">'+svg(slot)+'</span>'}<span class="paper-slot-label">${label}</span>`;return item&&typeof ItemLinks!=='undefined'&&ItemLinks.url(item)?ItemLinks.render(item,body,attrs):`<button ${attrs}>${body}</button>`;
   }
   function column(list,col){const seen={};return list.map((slot,i)=>{const index=seen[slot]??0;seen[slot]=index+1;return cell(slot,index,`style="grid-column:${col};grid-row:${i+1}"`);}).join('');}
   const cells=column(left,1)+column(right,3);

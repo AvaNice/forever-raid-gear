@@ -42,3 +42,7 @@
 .guild-overview{margin:20px 0 24px;padding-bottom:20px;border-bottom:1px solid #6b603d}.guild-overview>h3{margin:0 0 12px;color:#edcf83;font-size:19px}
 
 .death-raid-loss{fill:#899486;color:#899486}.guild-death.raid-loss{border-color:#777f70;color:#bbc1b5}
+
+.consume-row a,.player-consume-row a,.plan-item a,.guild-gear{text-decoration:none;color:inherit}.consume-row a:hover,.player-consume-row a:hover,.plan-item a:hover,.guild-gear:hover{text-decoration:underline;color:#ffe1a0}.plan-item a.item-icon{display:inline-flex}.battle-consume:focus-visible,.guild-gear:focus-visible{outline:2px solid #e6c46e;outline-offset:3px}
+
+a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inherit;text-decoration:underline}

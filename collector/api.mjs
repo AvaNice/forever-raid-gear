@@ -42,6 +42,7 @@ export class QuotaGate {
  }
 }
 export async function createAPI(config){
+ const apiHost=config.apiHost==='forever.warcraftlogs.com'?'forever.warcraftlogs.com':'www.warcraftlogs.com';
  const id=process.env.WCL_CLIENT_ID,secret=process.env.WCL_CLIENT_SECRET;
  if(!id||!secret)throw Error('Missing WCL repository secrets');
  const auth=await fetch('https://www.warcraftlogs.com/oauth/token',{method:'POST',headers:{Authorization:`Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials',signal:AbortSignal.timeout(30000)});
@@ -56,7 +57,7 @@ export async function createAPI(config){
   const start=Date.now(),before=gate.spent;metrics.requests++;metrics.kinds[kind]??={requests:0,ms:0,points:0};
   try{
   if(!query.includes('rateLimitData')){const end=query.lastIndexOf('}');query=query.slice(0,end)+` rateLimitData{${quotaFields}}`+query.slice(end);}
-  const r=await fetch('https://www.warcraftlogs.com/api/v2/client',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(60000)});
+  const r=await fetch(`https://${apiHost}/api/v2/client`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(60000)});
   if(r.status===429){const pause=new QuotaPause('API rate limit reached');pause.retryAt=Date.now()+Math.max(1,Number(r.headers.get('retry-after'))||60)*1000;throw pause;}
   if(!r.ok){gate.update(null,cost);throw Error(`API HTTP ${r.status}`);}
   const body=await r.json();gate.update(body.data?.rateLimitData,cost);

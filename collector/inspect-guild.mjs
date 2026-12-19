@@ -1,6 +1,6 @@
 import {createAPI} from './api.mjs';
 import {readJSON,writeJSON} from './dataset.mjs';
-const api=await createAPI(await readJSON('collector/config.json'));
+const api=await createAPI({...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com'});
 const listing=await api.query('query{reportData{reports(guildName:"I SHO",guildServerSlug:"pvp",guildServerRegion:"eu",limit:10){data{code title startTime endTime visibility guild{id name}} has_more_pages}}}');
 await writeJSON('.cache/guild-probe.json',listing);
 console.log('GUILD REPORTS',JSON.stringify(listing.reportData));

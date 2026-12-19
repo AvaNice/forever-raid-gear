@@ -12,3 +12,13 @@ test('Battle sorting links original player indices and leaves unknown results la
 test('Simultaneous group deaths collapse into one expandable episode',()=>{
  const groups=Battle.deathGroups({...fight,deaths:[{actorID:1,timeMs:10000,status:'group',abilityID:5},{actorID:2,timeMs:10020,status:'group',abilityID:5},{actorID:1,timeMs:40000,status:'review',abilityID:6}]});assert.equal(groups.length,2);assert.equal(groups[0].rows.length,2);
 });
+
+test('Flask coverage counts all eight two-hour buffs active at pull, not loaded chemistry or potion casts',()=>{
+ const buffs=[17626,17627,17628,17629,1293740,1293741,1293742,1293743];
+ const player=(name,effects,status='available')=>({name,consumables:{status,effects}});
+ const active=spellID=>({spellID,observedBuff:true,activeAtStart:true});
+ const players=buffs.map((id,i)=>player('Flask '+i,[active(id),active(id)]));
+ players.push(player('Elixir',[active(17538)]),player('Drank later',[{...active(17626),activeAtStart:false,casts:1}]),player('Cast only',[{spellID:17626,casts:1}]),player('Unknown',[],'unavailable'));
+ const f={...fight,players},s=Battle.summary(f);assert.equal(s.flasks,8);assert.equal(s.chemistry,11);assert.equal(s.flaskUnknown,1);assert.deepEqual([...s.flaskMissing],['Elixir','Drank later','Cast only']);
+ const html=Battle.render(f,{});assert.match(html,/Фласка · 2 ч/);assert.match(html,/>8\/12</);assert.match(html,/Нет данных: 1/);assert.ok(!html.includes('<span>Химия'));
+});

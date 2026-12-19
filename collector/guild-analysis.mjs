@@ -25,3 +25,21 @@ export function classifyDeaths(fight,{minimumFightMs=60000,remainingMs=30000,clu
  }
  return deaths.map((death,index)=>({...death,order:index+1,remainingMs:Math.max(0,duration-death.timeMs),status:!fight.deathsComplete?'incomplete':!fight.kill&&cutoff!==null&&death.timeMs>=cutoff?'wipe':grouped.has(death)?'group':duration<minimumFightMs?'short':duration-death.timeMs>=remainingMs?'review':'late'}));
 }
+export function buildGuildReview(report){
+ const fights=report.fights??[],eligible=fights.filter(f=>f.deathsComplete&&f.durationMs>=60000),findings=[],patterns=new Map();
+ for(const f of eligible){
+  const grouped=f.deaths.filter(d=>d.status==='group'),used=new Set();
+  for(const d of grouped){if(used.has(d))continue;const group=grouped.filter(e=>e.timeMs>=d.timeMs&&e.timeMs<=d.timeMs+8000&&e.abilityID===d.abilityID);group.forEach(e=>used.add(e));const actors=[...new Set(group.map(e=>e.actorID))];if(actors.length<3)continue;
+   findings.push({type:'group-death',title:'Групповая потеря игроков',fightID:f.id,boss:f.name,timeMs:d.timeMs,ability:d.ability,abilityID:d.abilityID,affected:actors.length,participants:f.players.length,remainingMs:f.durationMs-d.timeMs,players:actors.map(id=>f.players.find(p=>p.actorID===id)?.name).filter(Boolean)});
+  }
+  for(const d of f.deaths.filter(d=>d.status==='review'&&d.abilityID)){
+   const p=f.players.find(p=>p.actorID===d.actorID);if(!p)continue;const key=JSON.stringify([p.key,f.name,f.difficulty,p.specName,d.abilityID]);const pattern=patterns.get(key)??{type:'repeated-early-death',playerKey:p.key,player:p.name,boss:f.name,difficulty:f.difficulty,specName:p.specName,ability:d.ability,abilityID:d.abilityID,cases:[]};if(!pattern.cases.some(e=>e.fightID===f.id))pattern.cases.push({fightID:f.id,timeMs:d.timeMs});patterns.set(key,pattern);
+  }
+ }
+ for(const pattern of patterns.values()){
+  const denominator=eligible.filter(f=>f.name===pattern.boss&&f.difficulty===pattern.difficulty&&f.players.some(p=>p.key===pattern.playerKey&&p.specName===pattern.specName)).length;
+  if(pattern.cases.length>=3&&denominator>=5)findings.push({...pattern,eligibleAttempts:denominator,title:'Повторяющиеся ранние смерти'});
+ }
+ const participants=fights.flatMap(f=>f.players),chemistry=participants.filter(p=>p.consumables?.status==='available');
+ return {version:1,complete:fights.length===(report.fightCatalog?.length??fights.length),fights:fights.length,expectedFights:report.fightCatalog?.length??fights.length,kills:fights.filter(f=>f.kill).length,wipes:fights.filter(f=>!f.kill).length,participants:new Set(participants.map(p=>p.key)).size,eligibleAttempts:eligible.length,chemistryChecked:chemistry.length,chemistryExpected:participants.length,findings};
+}

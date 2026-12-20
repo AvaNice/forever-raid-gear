@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyParses,needsParses,parseQuery} from './guild-parses.mjs';
+import {applyParses,needsParses,parseQuery,dueParseFights} from './guild-parses.mjs';
 test('Parse requests use historical Rankings matching the report Parse column',()=>{
  assert.equal((parseQuery.match(/compare:Rankings/g)??[]).length,2);assert.equal((parseQuery.match(/timeframe:Historical/g)??[]).length,2);assert.equal((parseQuery.match(/timeframe:Today/g)??[]).length,0);
  const f={id:6,kill:true,players:[{name:'Name',server:'PvP',className:'Hunter',specName:'Marksmanship'}]},data=value=>({data:[{fightID:6,roles:{dps:{characters:[{name:'Name',server:{name:'PvP'},class:'Hunter',spec:'Marksmanship',rankPercent:value}]}}}]});
@@ -16,4 +16,17 @@ test('Absent or ambiguous Parse data never becomes an invented zero',()=>{
 
 test('Old comparison records are refetched despite a previous no-data delay',()=>{
  assert.equal(needsParses({kill:true,parseStatus:{version:2,state:'pending'},parsesRetryAt:Date.now()+21600000}),true);
+});
+test('Fresh pending Parse retries after five minutes and backs off; legacy waits become due',()=>{
+ const now=Date.parse('2026-12-20T00:00:00Z'),f={id:1,date:now-600000,kill:true,players:[{name:'Prot Odin',server:'PvP',className:'Paladin',specName:'Protection'}]},empty={data:[]};
+ applyParses(f,{historicalDps:empty,historicalHps:empty},new Date(now).toISOString());assert.equal(f.parsesRetryAt,now+300000);assert.equal(needsParses(f,now+299999),false);assert.equal(needsParses(f,now+300000),true);
+ applyParses(f,{historicalDps:empty,historicalHps:empty},new Date(now+300000).toISOString());assert.equal(f.parsesRetryAt,now+900000);
+ const legacy={...f,parsesPendingAttempts:undefined,parsesRetryAt:now+21600000};assert.equal(needsParses(legacy,now+600000),true);
+ legacy.parsesError='HTTP 503';assert.equal(needsParses(legacy,now+600000),false);
+});
+test('Partial responses retain values but retry missing players before daily refreshes',()=>{
+ const now=Date.parse('2026-12-20T00:00:00Z'),players=['One','Two'].map(name=>({name,server:'PvP',className:'Paladin',specName:'Protection'})),f={id:1,date:now-600000,kill:true,players};
+ const data={data:[{fightID:1,roles:{tanks:{characters:[{name:'One',rankPercent:99}]}}}]};applyParses(f,{historicalDps:data,historicalHps:{data:[]}},new Date(now).toISOString());assert.equal(f.parseStatus.state,'partial');assert.equal(f.parseStatus.missingPlayers,1);assert.equal(f.players[0].parses.Historical.dps.value,99);assert.equal(f.players[1].parses,undefined);
+ const available={...f,id:2,date:now,parseStatus:{version:4,state:'available',fetchedAt:new Date(now-25*3600000).toISOString()},parsesRetryAt:undefined};
+ assert.deepEqual(dueParseFights([{code:'report',fights:[available,f]}],now+300000).map(job=>job.f.id),[1,2]);
 });

@@ -13,6 +13,11 @@ test('Absent or ambiguous Parse data never becomes an invented zero',()=>{
  const f={id:6,kill:true,players:[]},empty={data:[]};applyParses(f,{historicalDps:empty,historicalHps:empty,todayDps:empty,todayHps:empty});assert.equal(f.parseStatus.state,'pending');assert.ok(f.parsesRetryAt>Date.now());
  assert.throws(()=>applyParses(f,{}),/Missing Parse/);
 });
+test('A historical dash stays pending even when Today has a percentile',()=>{
+ const f={id:6,date:Date.now(),kill:true,players:[{name:'Prot Odin',server:'PvP',className:'Paladin',specName:'Protection'}]},data=value=>({data:[{fightID:6,roles:{tanks:{characters:[{name:'Prot Odin',rankPercent:value}]}}}]});
+ applyParses(f,{historicalDps:data('-'),historicalHps:data('-'),todayDps:data(98)});
+ assert.equal(f.parseStatus.state,'pending');assert.equal(f.parseStatus.rankedCharacters,2);assert.equal(f.parseStatus.rankedValues,0);assert.equal(f.players[0].parses,undefined);
+});
 
 test('Old comparison records are refetched despite a previous no-data delay',()=>{
  assert.equal(needsParses({kill:true,parseStatus:{version:2,state:'pending'},parsesRetryAt:Date.now()+21600000}),true);

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyParses,needsParses,parseQuery,dueParseFights} from './guild-parses.mjs';
-test('Parse requests use historical Rankings matching the report Parse column',()=>{
- assert.equal((parseQuery.match(/compare:Rankings/g)??[]).length,2);assert.equal((parseQuery.match(/timeframe:Historical/g)??[]).length,2);assert.equal((parseQuery.match(/timeframe:Today/g)??[]).length,0);
+test('Historical Parse queries compare all parses rather than personal-best rankings',()=>{
+ assert.equal((parseQuery.match(/compare:Parses/g)??[]).length,2);assert.equal((parseQuery.match(/timeframe:Historical/g)??[]).length,2);assert.equal((parseQuery.match(/timeframe:Today/g)??[]).length,0);
  const f={id:6,kill:true,players:[{name:'Name',server:'PvP',className:'Hunter',specName:'Marksmanship'}]},data=value=>({data:[{fightID:6,roles:{dps:{characters:[{name:'Name',server:{name:'PvP'},class:'Hunter',spec:'Marksmanship',rankPercent:value}]}}}]});
  assert.equal(applyParses(f,{historicalDps:data(82),historicalHps:data(0),todayDps:data(79),todayHps:data(0)},'2026-12-19T13:00:00Z'),2);
- assert.equal(f.players[0].parses.Historical.dps.value,82);assert.equal(f.players[0].parses.Today,undefined);assert.equal(f.players[0].parses.Historical.hps.value,0);
+ assert.equal(f.players[0].parses.Historical.dps.value,82);assert.equal(f.players[0].parses.Historical.dps.compare,'Parses');assert.equal(f.players[0].parses.Historical.dps.version,5);assert.equal(f.players[0].parses.Today,undefined);assert.equal(f.players[0].parses.Historical.hps.value,0);
  assert.equal(needsParses(f,Date.parse('2026-12-19T14:00:00Z')),false);assert.equal(needsParses({...f,rankingsChecked:true,parseStatus:undefined}),true);
  assert.equal(needsParses({...f,kill:false}),false);
 });
@@ -21,6 +21,7 @@ test('A historical dash stays pending even when Today has a percentile',()=>{
 
 test('Old comparison records are refetched despite a previous no-data delay',()=>{
  assert.equal(needsParses({kill:true,parseStatus:{version:2,state:'pending'},parsesRetryAt:Date.now()+21600000}),true);
+ assert.equal(needsParses({kill:true,parseStatus:{version:4,state:'available',fetchedAt:new Date().toISOString()},parsesRetryAt:Date.now()+21600000,parsesRetryVersion:4}),true);
 });
 test('Fresh pending Parse retries after five minutes and backs off; legacy waits become due',()=>{
  const now=Date.parse('2026-12-20T00:00:00Z'),f={id:1,date:now-600000,kill:true,players:[{name:'Prot Odin',server:'PvP',className:'Paladin',specName:'Protection'}]},empty={data:[]};

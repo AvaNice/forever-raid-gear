@@ -5,7 +5,7 @@ globalThis.GuildBattle=(()=>{
  const num=(n,d=0)=>Number.isFinite(n)?n.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:d}):'—';
  const time=n=>`${Math.floor(n/60000)}:${String(Math.floor(n/1000)%60).padStart(2,'0')}`;
  const healer=p=>['Paladin:Holy','Priest:Holy','Priest:Discipline','Shaman:Restoration','Druid:Restoration'].includes(p.className+':'+p.specName);
- const parse=p=>{const record=p.parses?.Historical?.[healer(p)?'hps':'dps'];return record?.compare==='Parses'?undefined:record?.value;};
+ const parse=p=>{const record=p.parses?.Historical?.[healer(p)?'hps':'dps'];return record?.compare==='Parses'&&record.version===5&&record.timeframe==='Historical'?record.value:undefined;};
  // All eight two-hour flask effects from the Forever client consumable catalog.
  const flaskBuffs=new Set([17626,17627,17628,17629,1293740,1293741,1293742,1293743]);
  const hasFlask=p=>p.consumables?.status==='available'&&(p.consumables.effects??[]).some(e=>e.observedBuff&&flaskBuffs.has(Number(e.spellID)));

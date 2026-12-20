@@ -54,7 +54,7 @@ globalThis.GuildView=(()=>{
  }
  function resultsChart(fights){
   if(!fights.length)return '<p class="description">Нет боёв с выбранными фильтрами.</p>';
-  const points=[...fights].sort((a,b)=>a.date-b.date).map((f,i)=>{const p=f.players.find(p=>p.key===state.selected),metric=healer(p)?'hps':'dps';return {f,p,i,metric,parse:parseValue(p.parses?.Today?.[metric])};}),lowerLevel=50,upperLevel=80;
+  const points=[...fights].sort((a,b)=>a.date-b.date).map((f,i)=>{const p=f.players.find(p=>p.key===state.selected),metric=healer(p)?'hps':'dps';return {f,p,i,metric,parse:parseValue(p.parses?.Today?.[metric])};}),lowerLevel=40,upperLevel=80;
   const x=p=>50+(points.length===1?310:p.i/(points.length-1)*620),parseY=n=>190-n/100*160,levelY=n=>190-(Math.max(lowerLevel,Math.min(upperLevel,n))-lowerLevel)/(upperLevel-lowerLevel)*160,step=points.length>1?620/(points.length-1):80,labelStep=Math.max(1,Math.ceil(points.length/8));
   function line(value,y,bridge=false){let started=false;return points.map(p=>{const n=value(p);if(!Number.isFinite(n)){if(!bridge)started=false;return '';}const path=(started?'L':'M')+x(p)+' '+y(n);started=true;return path;}).join(' ');}
   const killBands=points.filter(p=>p.f.kill).map(p=>`<rect class="guild-kill-band" x="${x(p)-Math.min(step*.4,20)}" y="25" width="${Math.min(step*.8,40)}" height="170"/><text class="guild-kill-label" x="${x(p)}" y="19" text-anchor="middle">✓</text>`).join('');

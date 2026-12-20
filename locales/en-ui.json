@@ -393,5 +393,6 @@
   "к сопротивлению темной магии": "Shadow Resistance",
   "к физическому урону": "Physical Damage",
   "Если на персонаже: ": "Equip: ",
-  "Использование: ": "Use: "
+  "Использование: ": "Use: ",
+  "ожидаем исторический Parse от WCL: ": "waiting for historical Parse from WCL: "
 }

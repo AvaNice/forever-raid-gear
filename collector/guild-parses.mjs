@@ -1,5 +1,5 @@
-export const parseVersion=5;
-export const parseQuery='query($code:String!,$fight:Int!){reportData{report(code:$code){historicalDps:rankings(fightIDs:[$fight],playerMetric:dps,compare:Parses,timeframe:Historical) historicalHps:rankings(fightIDs:[$fight],playerMetric:hps,compare:Parses,timeframe:Historical)}}}';
+export const parseVersion=6;
+export const parseQuery='query($code:String!,$fight:Int!){reportData{report(code:$code){todayDps:rankings(fightIDs:[$fight],playerMetric:dps,compare:Parses,timeframe:Today) todayHps:rankings(fightIDs:[$fight],playerMetric:hps,compare:Parses,timeframe:Today)}}}';
 const minute=60000;
 export function needsParses(fight,now=Date.now()) {
  const old=fight.parseStatus?.version!=null&&fight.parseStatus.version!==parseVersion,retryCurrent=!old||fight.parsesRetryVersion===parseVersion;
@@ -14,7 +14,7 @@ export function dueParseFights(reports,now=Date.now()){
 export function applyParses(fight,result,now=new Date().toISOString()){
  if(fight.parseStatus?.version!==parseVersion){delete fight.parsesPendingAttempts;delete fight.parsesRetryAt;delete fight.parsesRetryVersion;}
  let matched=0,rankedCharacters=0,rankedValues=0,unmatchedValues=0;
- for(const [alias,timeframe,metric]of [['historicalDps','Historical','dps'],['historicalHps','Historical','hps']]){
+ for(const [alias,timeframe,metric]of [['todayDps','Today','dps'],['todayHps','Today','hps']]){
   if(!Array.isArray(result?.[alias]?.data))throw Error('Missing Parse response: '+alias);
   for(const rankedFight of result[alias].data){if(Number(rankedFight.fightID)!==fight.id)continue;
    for(const role of Object.values(rankedFight.roles??{}))for(const ranked of role.characters??[]){
@@ -26,7 +26,7 @@ export function applyParses(fight,result,now=new Date().toISOString()){
   }
  }
  const healer=p=>['Paladin:Holy','Priest:Holy','Priest:Discipline','Shaman:Restoration','Druid:Restoration'].includes(p.className+':'+p.specName);
- const missingPlayers=fight.players.filter(p=>{const record=p.parses?.Historical?.[healer(p)?'hps':'dps'];return !Number.isFinite(record?.value)||record.compare!=='Parses'||record.version!==parseVersion||record.timeframe!=='Historical';}).length;
+ const missingPlayers=fight.players.filter(p=>{const record=p.parses?.Today?.[healer(p)?'hps':'dps'];return !Number.isFinite(record?.value)||record.compare!=='Parses'||record.version!==parseVersion||record.timeframe!=='Today';}).length;
  fight.parseStatus={version:parseVersion,state:!matched?'pending':missingPlayers?'partial':'available',compare:'Parses',fetchedAt:now,rankedCharacters,rankedValues,unmatchedValues,missingPlayers};
  delete fight.parsesError;
  if(missingPlayers||!matched){fight.parsesPendingAttempts=(fight.parsesPendingAttempts??0)+1;const recent=Date.parse(now)-(fight.date??0)<24*3600000,delay=recent?Math.min(60,5*2**Math.min(4,fight.parsesPendingAttempts-1))*minute:6*3600000;fight.parsesRetryAt=Date.parse(now)+delay;fight.parsesRetryVersion=parseVersion;}else{delete fight.parsesRetryAt;delete fight.parsesRetryVersion;delete fight.parsesPendingAttempts;}

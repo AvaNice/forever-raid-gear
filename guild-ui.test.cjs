@@ -1,12 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
-test('Charts reject legacy rankings and old parse imports, and duplicate merge prefers the new historical parse',()=>{
+test('Charts reject legacy rankings and old parse imports, and duplicate merge prefers the new table Parse',()=>{
  const a=fight(10000),b=fight(10500,'second');View.state.selected='one';
- a.players[0].parses={Historical:{dps:{value:90,compare:'Rankings',timeframe:'Historical',version:4,fetchedAt:'2026-12-20T01:00:00Z'}}};
+ a.players[0].parses={Today:{dps:{value:90,compare:'Rankings',timeframe:'Today',version:4,fetchedAt:'2026-12-20T01:00:00Z'}}};
  assert.ok(!View.resultsChart([a]).includes('class="guild-parse-dot"'));
- a.players[0].parses.Historical.dps.compare='Parses';assert.ok(!View.resultsChart([a]).includes('class="guild-parse-dot"'));
- b.players[0].parses={Historical:{dps:{value:82,compare:'Parses',timeframe:'Historical',version:5,fetchedAt:'2026-12-20T00:00:00Z'}}};
+ a.players[0].parses.Today.dps.compare='Parses';a.players[0].parses.Today.dps.version=5;assert.ok(!View.resultsChart([a]).includes('class="guild-parse-dot"'));
+ b.players[0].parses={Today:{dps:{value:82,compare:'Parses',timeframe:'Today',version:6,fetchedAt:'2026-12-20T00:00:00Z'}}};
  assert.match(View.resultsChart(View.canonicalFights([a,b])),/82%/);
 });
 test('Duplicate loggers merge flask evidence, keep maximum cast count and leave other attempts separate',()=>{
@@ -32,11 +32,11 @@ test('Graphs require matching boss, spec and difficulty and do not invent percen
  assert.match(View.chart([fight(10000)],'dps',true),/не получен/);
  const bad=fight(10000);bad.name='<img src=x>';assert.ok(!View.chart([bad],'dps').includes('<img src=x>'));
 });
-test('Performance and deaths stay separate and Parse always uses the fight date',()=>{
- const f=fight(10000);f.deathsComplete=true;f.deaths=[{actorID:1,timeMs:10000,status:'review'}];f.players[0].parses={Historical:{dps:{version:5,timeframe:'Historical',compare:'Parses',value:82}},Today:{dps:{version:5,timeframe:'Today',compare:'Parses',value:79}}};f.players[0].dpsPercentile=99;
- Object.assign(View.state,{selected:'one',boss:'Boss',spec:'Marksmanship',difficulty:'3',parseTimeframe:'Historical'});
+test('Performance and deaths stay separate and Parse always uses the normal report table comparison',()=>{
+ const f=fight(10000);f.deathsComplete=true;f.deaths=[{actorID:1,timeMs:10000,status:'review'}];f.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:82}},Historical:{dps:{version:5,timeframe:'Historical',compare:'Parses',value:79}}};f.players[0].dpsPercentile=99;
+ Object.assign(View.state,{selected:'one',boss:'Boss',spec:'Marksmanship',difficulty:'3',parseTimeframe:'Today'});
  assert.ok(!View.chart([f],'dps').includes('class="early"'));assert.match(View.deathChart([f]),/death-review/);assert.match(View.chart([f],'dps',true),/82%/);
- View.state.parseTimeframe='Today';assert.match(View.chart([f],'dps',true),/82%/);
+ View.state.parseTimeframe='Historical';assert.match(View.chart([f],'dps',true),/82%/);
  const partial=View.deathChart([{...f,deathsComplete:false}]);assert.match(partial,/death-incomplete/);assert.ok(!partial.includes('<rect'));
 });
 test('Guild filters cascade from raid to boss and a single specialization stays plain text',()=>{
@@ -45,22 +45,22 @@ test('Guild filters cascade from raid to boss and a single specialization stays 
  assert.deepEqual([...context.bosses],['Boss']);assert.ok(!html.includes('id="guildSpec"'));assert.match(html,/Стрельба/);assert.ok(html.indexOf('id="guildRaid"')<html.indexOf('id="guildBoss"'));
  Object.assign(View.state,{raid:'',boss:'',spec:''});context=View.filterContext([first,second]);html=View.filterControls(context);assert.ok(html.includes('id="guildSpec"'));assert.ok(html.indexOf('id="guildSpec"')<html.indexOf('id="guildResult"'));
 });
-test('Combined chart positions by historical Parse, overlays ilvl and annotates DPS without ranking wipes',()=>{
- const kill=fight(10000);kill.players[0].itemLevel=62;kill.players[0].parses={Historical:{dps:{version:5,timeframe:'Historical',compare:'Parses',value:80}}};const wipe={...fight(20000),kill:false,players:[{...kill.players[0],parses:undefined,dps:700}]};View.state.selected='one';
- const html=View.resultsChart([kill,wipe]);assert.match(html,/guild-parse-line/);assert.match(html,/guild-level-line/);assert.match(html,/DPS 1.?000/);assert.match(html,/DPS 700/);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,1);assert.equal((html.match(/class="guild-level-dot"/g)??[]).length,2);assert.match(html,/guild-kill-band/);
+test('Combined chart positions by table Parse, overlays ilvl and annotates DPS without ranking wipes',()=>{
+ const kill=fight(10000);kill.players[0].itemLevel=62;kill.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:80}}};const wipe={...fight(20000),kill:false,players:[{...kill.players[0],parses:undefined,dps:700}]};View.state.selected='one';
+ const html=View.resultsChart([kill,wipe]);assert.ok(!html.includes('на дату боя'));assert.match(html,/guild-parse-line/);assert.match(html,/guild-level-line/);assert.match(html,/DPS 1.?000/);assert.match(html,/DPS 700/);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,1);assert.equal((html.match(/class="guild-level-dot"/g)??[]).length,2);assert.match(html,/guild-kill-band/);
 });
 
 test('Parse connects recorded kills across wipes without inventing wipe values',()=>{
- const a=fight(10000),b=fight(30000);a.players[0].parses={Historical:{dps:{version:5,timeframe:'Historical',compare:'Parses',value:40}}};b.players[0].parses={Historical:{dps:{version:5,timeframe:'Historical',compare:'Parses',value:80}}};const wipe={...fight(20000),kill:false};View.state.selected='one';
+ const a=fight(10000),b=fight(30000);a.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:40}}};b.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:80}}};const wipe={...fight(20000),kill:false};View.state.selected='one';
  const html=View.resultsChart([a,wipe,b]);assert.match(html,/class="guild-parse-line" d="M50 126  L670 62"/);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,2);
 });
 
 test('Overall history ignores raid, boss, specialization and result filters; early chart excludes group and wipe deaths',()=>{
- const a=fight(10000),b={...fight(150000),zoneID:3002,name:'Other boss',key:'abc:2',kill:false,deathsComplete:true};a.deathsComplete=true;a.players[0].itemLevel=62;a.players[0].parses={Historical:{dps:{version:5,timeframe:'Historical',compare:'Parses',value:86}}};b.deaths=[{actorID:1,timeMs:10000,status:'review'},{actorID:1,timeMs:80000,status:'group'},{actorID:1,timeMs:115000,status:'wipe'}];
+ const a=fight(10000),b={...fight(150000),zoneID:3002,name:'Other boss',key:'abc:2',kill:false,deathsComplete:true};a.deathsComplete=true;a.players[0].itemLevel=62;a.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:86}}};b.deaths=[{actorID:1,timeMs:10000,status:'review'},{actorID:1,timeMs:80000,status:'group'},{actorID:1,timeMs:115000,status:'wipe'}];
  Object.assign(View.state,{selected:'one',raid:'missing',boss:'missing',spec:'missing',result:'kill',reports:new Map([['abc',{fights:[a,b]}]])});
  const html=View.overview();assert.match(html,/Other boss/);assert.match(html,/86%/);assert.match(html,/class="death-review"/);assert.ok(!html.includes('<rect class="death-group"'));assert.ok(!html.includes('<rect class="death-wipe"'));assert.match(html,/все рейды и боссы/);
 });
 
 test('Item level uses a 50 to 80 axis while Parse remains zero to one hundred',()=>{
- const f=fight(10000);f.players[0].itemLevel=62;f.players[0].parses={Historical:{dps:{version:5,timeframe:'Historical',compare:'Parses',value:80}}};View.state.selected='one';const html=View.resultsChart([f]);assert.match(html,/class="guild-level-dot"[^>]*cy="126"/);assert.match(html,/guild-level-axis" x="42"[^>]*>50</);assert.match(html,/guild-level-axis[^>]*>65</);assert.match(html,/guild-level-axis[^>]*>80</);assert.match(html,/<text x="681"[^>]*>100%<\/text>/);
+ const f=fight(10000);f.players[0].itemLevel=62;f.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:80}}};View.state.selected='one';const html=View.resultsChart([f]);assert.match(html,/class="guild-level-dot"[^>]*cy="126"/);assert.match(html,/guild-level-axis" x="42"[^>]*>50</);assert.match(html,/guild-level-axis[^>]*>65</);assert.match(html,/guild-level-axis[^>]*>80</);assert.match(html,/<text x="681"[^>]*>100%<\/text>/);
 });

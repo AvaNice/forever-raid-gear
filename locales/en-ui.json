@@ -394,5 +394,5 @@
   "к физическому урону": "Physical Damage",
   "Если на персонаже: ": "Equip: ",
   "Использование: ": "Use: ",
-  "ожидаем исторический Parse от WCL: ": "waiting for historical Parse from WCL: "
+  "ожидаем Parse от WCL: ": "waiting for Parse from WCL: "
 }

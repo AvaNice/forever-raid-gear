@@ -60,3 +60,7 @@ test('Page checkpoints preserve legitimate identical hits and refuse non-advanci
 test('Shared damage and tank mechanics do not become carry failures',()=>{
  const f=fixture('Amethrax',{damage:[event('damage',2000,1,40,{amount:9999})]}),r={masterData:{abilities:[{gameID:40,name:'Amethyst Cleave'}]}};assert.equal(analyzeMechanics(r,f).episodes.length,0);
 });
+test('Raid summaries can reference unique raw hits across overlapping rules without losing identical legitimate hits',()=>{
+ const f=fixture(undefined,{debuffs:[event('applydebuff',1000),event('removedebuff',7000)],damage:[event('damage',4000,1,11,{amount:200}),event('damage',4000,1,11,{amount:200})]});
+ const r=analyzeMechanics(report,f);assert.equal(r.analysisVersion,3);assert.equal(r.damageEvents.length,2);assert.deepEqual(r.episodes[0].damageEventIDs,[0,1]);assert.equal(r.episodes[0].totalDamage,400);
+});

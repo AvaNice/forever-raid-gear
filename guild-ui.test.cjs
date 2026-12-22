@@ -1,6 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
+test('Raid overview routes retain report, filters and ranking order and restore individual fight mode',()=>{
+ View.applyRoute({parts:['guild','review','abc'],params:{raid:'3002',boss:'Boss',result:'wipe',reviewSort:'damage'}});let route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','review','abc']);assert.equal(route.params.reviewSort,'damage');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
+ View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battleOverview,false);assert.equal(View.state.battleFight,'abc:2');
+});
 test('Charts reject legacy rankings and old parse imports, and duplicate merge prefers the new table Parse',()=>{
  const a=fight(10000),b=fight(10500,'second');View.state.selected='one';
  a.players[0].parses={Today:{dps:{value:90,compare:'Rankings',timeframe:'Today',version:4,fetchedAt:'2026-12-20T01:00:00Z'}}};

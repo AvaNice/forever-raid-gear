@@ -10,6 +10,10 @@ on:
         description: Fight ID
         required: true
         type: string
+      filter:
+        description: Optional public event expression
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -23,6 +27,7 @@ jobs:
           node-version: '22'
       - run: node collector/inspect-mechanics.mjs
         env:
+          EVENT_FILTER: ${{ inputs.filter }}
           REPORT_CODE: ${{ inputs.report_code }}
           FIGHT_ID: ${{ inputs.fight_id }}
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}

@@ -62,5 +62,9 @@ test('Shared damage and tank mechanics do not become carry failures',()=>{
 });
 test('Raid summaries can reference unique raw hits across overlapping rules without losing identical legitimate hits',()=>{
  const f=fixture(undefined,{debuffs:[event('applydebuff',1000),event('removedebuff',7000)],damage:[event('damage',4000,1,11,{amount:200}),event('damage',4000,1,11,{amount:200})]});
- const r=analyzeMechanics(report,f);assert.equal(r.analysisVersion,3);assert.equal(r.damageEvents.length,2);assert.deepEqual(r.episodes[0].damageEventIDs,[0,1]);assert.equal(r.episodes[0].totalDamage,400);
+ const r=analyzeMechanics(report,f);assert.equal(r.analysisVersion,4);assert.equal(r.damageEvents.length,2);assert.deepEqual(r.episodes[0].damageEventIDs,[0,1]);assert.equal(r.episodes[0].totalDamage,400);
+});
+test('Spacing checks require a multi-player chain from one source, not a single initial target or two unrelated casters',()=>{
+ const r={masterData:{abilities:[{gameID:40,name:'Chain Lightning'}]}},f=fixture('Elder Tangleclaw',{damage:[event('damage',2000,1,40,{amount:100}),event('damage',2200,2,40,{amount:200}),event('damage',10000,1,40,{amount:100}),event('damage',15000,1,40,{amount:100}),event('damage',15000,2,40,{sourceID:100,amount:200})]});
+ const a=analyzeMechanics(r,f);assert.equal(a.episodes.filter(e=>e.spacing).length,1);assert.equal(a.episodes.find(e=>e.spacing).spacing.mode,'chain');assert.equal(a.episodes.find(e=>e.spacing).carrierActorID,null);
 });

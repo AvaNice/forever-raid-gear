@@ -10,7 +10,7 @@ const hazard=(name,extra={})=>({id:'damage:'+name,kind:'damage',name,damageNames
 const boss=(name,source,rules,note='')=>({name,source,checkedAt:rulesCheckedAt,rules,note});
 export const mechanicBosses=[
  boss('Bandalar, Summit Guardian','https://www.method.gg/wow-forever/raids/hyjal-summit/bandalar',[
-  dispel('Entangling Roots',3),carry("Heaven's Wrath",["Heaven's Wrath"],{window:'removal',windowMs:1200})]),
+  dispel('Entangling Roots',3),carry("Heaven's Wrath",["Heaven's Wrath"],{window:'removal',windowMs:1200,spacing:{mode:'splash',yards:10}})]),
  boss('Old Gloomlurker',icy('old-gloomlurker'),[], 'В гайде нет подтверждённого диспела или переносимого эффекта для этих проверок.'),
  boss('Gharalis the Abyssal',revenant,[carry('Reeking Miasma')]),
  boss('Kathris the Haunted',icy('kathris-the-haunted'),[carry('Soul Rip',['Soul Rip'],{window:'removal',windowMs:1000,excludeDispeller:true})], 'Урон по диспелящему Soul Rip предусмотрен механикой и исключён из побочного урона.'),
@@ -20,19 +20,19 @@ export const mechanicBosses=[
  boss('Anara Chillwind','https://www.method.gg/wow-forever/raids/hyjal-summit/anara-chillwind',[
   dispel('Lunar Mark',6,'move-first'),dispel('Umbral Mark',6,'move-first'),dispel('Lunar Fire',6,'move-first'),dispel('Umbral Fire',6,'move-first'),
   carry('Lunar Mark',['Lunar Venting','Collapsing Star'],{window:'removal',windowMs:1200}),carry('Umbral Mark',['Umbral Venting','Umbral Void'],{window:'removal',windowMs:1200}),
-  carry('Lunar Fire',['Lunar Fire'],{window:'removal',windowMs:1200}),carry('Umbral Fire',['Umbral Fire'],{window:'removal',windowMs:1200}),hazard('Starfall'),hazard('Collapsing Star'),hazard('Umbral Void')]),
+  carry('Lunar Fire',['Lunar Fire'],{window:'removal',windowMs:1200,spacing:{mode:'splash'}}),carry('Umbral Fire',['Umbral Fire'],{window:'removal',windowMs:1200,spacing:{mode:'splash'}}),hazard('Starfall'),hazard('Collapsing Star'),hazard('Umbral Void')]),
  boss('Elder Minderel',revenant,[dispel('Enfeeble',8,'immediate',{deadlineMs:10000}),dispel('Wither',6),dispel('Bloom',6),dispel('Lucent Beam'),dispel('Debilitate',6)]),
  boss('Tracker Stillwind',revenant,[hazard('Freezing Trap')], 'Попадания ловушки показываются без назначения её владельца: для этого нужны дополнительные доказательства.'),
  boss('Council of Thorns',revenant,[dispel('Enfeeble',8,'immediate',{deadlineMs:10000}),dispel('Bloom',6),hazard('Hurricane')]),
- boss('Nythus the Dreambound',revenant,[hazard('Emerald Lightning')], 'Освобождение из колючек не считается диспелом. Попадания цепной молнии не доказывают, кто стоял неправильно.'),
- boss('The Wild King',revenant,[dispel('Malignancy',6),hazard('Assimilation'),hazard('Chain Lightning')]),
+ boss('Nythus the Dreambound',revenant,[hazard('Emerald Lightning',{spacing:{mode:'chain'}})], 'Освобождение из колючек не считается диспелом. Попадания цепной молнии не доказывают, кто стоял неправильно.'),
+ boss('The Wild King',revenant,[dispel('Malignancy',6),hazard('Assimilation'),hazard('Chain Lightning',{spacing:{mode:'chain'}})]),
  boss('Chillhowl',icy('chillhowl'),[hazard('Snowlder Toss'),hazard('Stalagmite Upheaval'),hazard('Furious Smash'),hazard('Snowdrift')]),
- boss('Elder Tangleclaw',icy('elder-tangleclaw'),[hazard('Chain Lightning')], 'Crushing Waters снимается уничтожением пузыря; ожидание диспела по нему не оценивается.'),
+ boss('Elder Tangleclaw',icy('elder-tangleclaw'),[hazard('Chain Lightning',{spacing:{mode:'chain'}})], 'Crushing Waters снимается уничтожением пузыря; ожидание диспела по нему не оценивается.'),
  boss('Khalith the Dreadspinner',icy('khalith-the-dreadspinner'),[dispel('Ruinous Blight',6)]),
  boss('Amethrax',icy('amethrax'),[hazard('Unstable Amethyst')], 'Танковые удары и разделяемый урон не считаются невынесенным эффектом.'),
  boss('Well of Sorrow',icy('well-of-sorrow'),[carry('Power Overwhelming',['Power Overwhelming'],{auraType:'Buffs'})]),
  boss('Ravus and Darlissa',icy('ravus-and-darlissa'),[], 'Primal Attraction требует контроля и урона по очарованным, а не стандартного диспела. Автоматическое обвинение по этой механике отключено.'),
- boss("Del'lynar Songwood",icy('dellynar-songwood'),[carry('Runic Tempest'),hazard('Overflowing Mana')]),
+ boss("Del'lynar Songwood",icy('dellynar-songwood'),[carry('Runic Tempest',['Runic Tempest'],{spacing:{mode:'splash',yards:5}}),hazard('Overflowing Mana')]),
  boss('Sonya Darkhallow',icy('sonya-darkhallow'),[hazard('Shadow Barrage')], 'Урон от зоны не связывается с выбранной целью без подтверждения источника.'),
  boss('Umbrinoth',icy('umbrinoth'),[dispel('Mark of Doom',7,'move-first',{deadlineMs:10000}),carry('Mark of Doom',['Mark of Doom'],{window:'removal',windowMs:1200}),carry('Mark of Chaos',['Legion Flame']),hazard('Rain of Chaos')]),
  boss('Onyxia',icy('onyxia'),[hazard('Tail Sweep'),hazard('Fire Breath'),hazard('Eruption')])

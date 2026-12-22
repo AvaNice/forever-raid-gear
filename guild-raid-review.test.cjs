@@ -25,3 +25,7 @@ test('Boss breakdown uses stable player identities, keeps attempts separate, and
 test('Summary escapes public names and mechanics, links cases to fights, and sorts without mutating data',()=>{
  const f=fight();f.mechanicReview.episodes[0].mechanic='<Fire>';const html=View.render([f]);assert.match(html,/&lt;B&gt;/);assert.match(html,/&lt;Fire&gt;/);assert.ok(!html.includes('<Fire>'));assert.match(html,/#\/guild\/fights\/abc\/1/);assert.match(html,/Лог с таймкодом/);assert.match(html,/100/);const s=View.aggregate([f]),copy=s.players.map(p=>p.name);assert.equal(View.sorted(s.players,'damage')[0].name,'<B>');assert.deepEqual(s.players.map(p=>p.name),copy);
 });
+test('Spacing involvement stays separate from fault attribution and never adds its damage twice',()=>{
+ const f=fight();f.mechanicReview.analysisVersion=4;f.mechanicReview.episodes=[episode({kind:'spill',confidence:'time-linked',carrierActorID:1,candidates:[1],spacing:{mode:'splash',yards:10}})];
+ const s=View.aggregate([f]);assert.equal(s.damage,100);assert.equal(s.spacingDamage,100);assert.equal(s.spacingEpisodes.length,1);assert.equal(s.players.find(p=>p.key==='a').spacing,1);assert.equal(s.players.find(p=>p.key==='b').spacing,1);assert.ok(s.players.every(p=>p.sourceDamage===0&&p.affected===0));const html=View.render([f],'spacing');assert.match(html,/Дистанция: 1/);assert.match(html,/Радиус эффекта по гайду: 10/);assert.match(html,/не доказывают/);
+});

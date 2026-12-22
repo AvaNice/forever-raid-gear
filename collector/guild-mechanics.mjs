@@ -1,5 +1,5 @@
 import {mechanicsVersion,resolveMechanics} from './mechanics-rules.mjs';
-export const mechanicAnalysisVersion=3;
+export const mechanicAnalysisVersion=4;
 // WCL returns an empty range for startTime without endTime, even with fightIDs.
 export const mechanicEventQuery='query($code:String!,$fight:Int!,$kind:EventDataType!,$filter:String,$start:Float!,$end:Float!){reportData{report(code:$code){events(fightIDs:[$fight],dataType:$kind,filterExpression:$filter,startTime:$start,endTime:$end,limit:10000){data nextPageTimestamp}}}}';
 export function mechanicRequest(report,f,spec,stream){return {query:mechanicEventQuery,variables:{code:report.code,fight:f.id,kind:spec.kind,filter:mechanicFilter(spec.ids),start:stream.cursor??f.startTime,end:f.endTime}};}
@@ -71,12 +71,12 @@ export function analyzeMechanics(report,f,plan=resolveMechanics(report,f)){
     const direct=candidates.filter(w=>w.actorID===e.sourceID);if(direct.length)candidates=direct;
     if(candidates.some(w=>w.actorID===e.targetID)||rule.excludeDispeller&&candidates.some(w=>w.dispellerID===e.targetID))continue;
    }
-   const candidateIDs=[...new Set(candidates.map(w=>w.actorID))].sort((a,b)=>a-b),key=JSON.stringify([rule.id,candidateIDs,playerIDs.has(e.sourceID)?e.sourceID:null]);
+   const candidateIDs=[...new Set(candidates.map(w=>w.actorID))].sort((a,b)=>a-b),key=JSON.stringify([rule.id,candidateIDs,e.sourceID??null]);
    let packet=packets.at(-1);
    if(!packet||packet.key!==key||e.timestamp-packet.end>1500){packet={key,start:e.timestamp,end:e.timestamp,candidateIDs,events:[],direct:playerIDs.has(e.sourceID)&&candidateIDs.includes(e.sourceID)};packets.push(packet);}
    packet.events.push(e);packet.end=e.timestamp;
   }
-  for(const packet of packets){const victims=victimsFor(packet.events);episodes.push({...base(rule,packet.start),kind:rule.kind==='carry'?'spill':'damage',endMs:packet.end-f.startTime,abilityID:packet.events[0].abilityGameID,carrierActorID:packet.candidateIDs.length===1?packet.candidateIDs[0]:null,candidates:packet.candidateIDs,confidence:rule.kind==='damage'?'observed':packet.direct?'source':packet.candidateIDs.length===1?'time-linked':'unattributed',victims,totalDamage:victims.reduce((n,p)=>n+p.damage,0),damageEventIDs:packet.events.map(e=>damageIDs.get(e))});}
+  for(const packet of packets){const victims=victimsFor(packet.events);episodes.push({...base(rule,packet.start),kind:rule.kind==='carry'?'spill':'damage',endMs:packet.end-f.startTime,abilityID:packet.events[0].abilityGameID,carrierActorID:packet.candidateIDs.length===1?packet.candidateIDs[0]:null,candidates:packet.candidateIDs,confidence:rule.kind==='damage'?'observed':packet.direct?'source':packet.candidateIDs.length===1?'time-linked':'unattributed',victims,totalDamage:victims.reduce((n,p)=>n+p.damage,0),damageEventIDs:packet.events.map(e=>damageIDs.get(e)),...(rule.spacing&&(rule.kind==='carry'||victims.length>1)?{spacing:rule.spacing}:{})});}
  }
  return {version:mechanicsVersion,analysisVersion:mechanicAnalysisVersion,damageEvents:damage.map((e,id)=>({id,timeMs:e.timestamp-f.startTime,actorID:e.targetID,sourceID:e.sourceID,abilityID:e.abilityGameID,amount:e.amount})),status:plan.boss?'available':'unsupported',checkedAt:new Date().toISOString(),guide:plan.boss?.source??null,guideCheckedAt:plan.boss?.checkedAt??null,note:plan.boss?.note??'',rules:plan.rules.map(r=>({id:r.id,name:r.name,kind:r.kind,thresholdMs:r.reviewAfterMs,mode:r.mode,deadlineMs:r.deadlineMs,observed:r.auraIDs.length>0||r.damageIDs.length>0})),episodes:episodes.sort((a,b)=>a.timeMs-b.timeMs),dispels:dispelRecords};
 }

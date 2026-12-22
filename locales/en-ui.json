@@ -482,5 +482,15 @@
   "без настроенных проверок:": "without configured checks:",
   "событий:": "episodes:",
   "Урон считается по уникальным событиям лога, даже если событие попало под несколько правил. Урон при долгом дебаффе входит в общий урон механик; нельзя считать весь этот урон предотвратимым. Попадания показывают получившего урон, а источник выноса — только явно указанного в логе игрока. Причина ошибки и положение игрока требуют проверки. Колонки полученного и нанесённого группе урона нельзя складывать.": "Damage is counted from unique log events, even when several rules match one event. Damage during long-lasting debuffs is included in the mechanic total; not all of it is necessarily preventable. Hits identify recipients; carried-effect sources identify only players explicitly recorded as sources. Cause and positioning require review. Received and collateral damage columns must not be added together.",
-  "Долгий дебафф учитывается у цели эффекта: это не обвинение игрока или диспелящего. События после потери четверти рейда и в финале вайпа исключены из сравнения игроков.": "Long-lasting debuffs are listed under the affected player, without assigning blame to that player or the dispeller. Events after a quarter of the raid is lost or during wipe endings are excluded from player comparisons."
+  "Долгий дебафф учитывается у цели эффекта: это не обвинение игрока или диспелящего. События после потери четверти рейда и в финале вайпа исключены из сравнения игроков.": "Long-lasting debuffs are listed under the affected player, without assigning blame to that player or the dispeller. Events after a quarter of the raid is lost or during wipe endings are excluded from player comparisons.",
+  "Проверить дистанцию": "Check spacing",
+  "Дистанция:": "Spacing:",
+  "Радиус эффекта по гайду:": "Effect radius in guide:",
+  "ярд.": "yd.",
+  "эпизодов": "episodes",
+  "Проверка дистанции по попаданиям; конкретный нарушитель без координат не определяется.": "Spacing review based on hits; the player responsible cannot be established without coordinates.",
+  "Участники эпизода": "Episode participants",
+  "Босс / механика": "Boss / mechanic",
+  "Лог": "Log",
+  "Участники эпизода — носители и пострадавшие. Попадания не доказывают, кто именно нарушил дистанцию; для этого нужны координаты. Этот урон уже включён в общий итог.": "Participants include carriers and affected players. Hits do not establish who violated spacing; that requires coordinates. This damage is already included in the total."
 }

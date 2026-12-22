@@ -57,3 +57,10 @@ test('A selected item survives the demo placeholder until the live snapshot arri
  assert.equal(f.run('state.detail'),'item');assert.match(f.elements.get('inspector').innerHTML,/Soulforge Chestguards/);assert.match(f.location.hash,/item=226992/);
  f.run('choosePlayer(0)');f.documentEvents.click();f.flush();assert.ok(!f.location.hash.includes('item=226992'));
 });
+
+test('Guild target selections and sorting roundtrip through the fight route',()=>{
+ const f=fixture('#/guild/fights/abc/7?targets=12,34&targetSort=name&targetDirection=asc');
+ const state=f.context.GuildView.state;assert.deepEqual([...state.battleTargets],[12,34]);assert.equal(state.targetSort,'name');assert.equal(state.targetDirection,'asc');assert.equal(f.context.GuildView.captureRoute().params.targets,'12,34');
+ f.run("GuildView.applyRoute({parts:['guild','fights','abc','7'],params:{targets:'none'}})");assert.deepEqual([...state.battleTargets],[]);
+ f.run("GuildView.applyRoute({parts:['guild','fights','abc','7'],params:{}})");assert.equal(state.battleTargets,null);
+});

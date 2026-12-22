@@ -394,5 +394,14 @@
   "к физическому урону": "Physical Damage",
   "Если на персонаже: ": "Equip: ",
   "Использование: ": "Use: ",
-  "ожидаем Parse от WCL: ": "waiting for Parse from WCL: "
+  "ожидаем Parse от WCL: ": "waiting for Parse from WCL: ",
+  "Урон по целям": "Damage by target",
+  "Выбрать все цели": "Select all targets",
+  "Снять все цели": "Clear targets",
+  "Все тотемы": "All totems",
+  "Данные по целям загружаются.": "Target damage is loading.",
+  "Данные по выбранным целям загружаются.": "Damage to selected targets is loading.",
+  "Выбери цели для сравнения урона.": "Select targets to compare damage.",
+  "Доля урона": "Damage share",
+  "Урон": "Damage"
 }

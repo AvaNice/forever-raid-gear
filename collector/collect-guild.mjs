@@ -4,6 +4,7 @@ import {loadGuild,saveGuild,guildConfig} from './guild-store.mjs';
 import {normalizeFight} from './guild-analysis.mjs';
 import {consumableIndex,extractConsumables} from './consumables.mjs';
 import {needsParses,applyParses,parseQuery,parseVersion,dueParseFights} from './guild-parses.mjs';
+import {needsTargetDamage,applyTargetCatalog,applyTargetDamage,finishTargetDamage,targetCatalogQuery,targetDamageQuery} from './guild-targets.mjs';
 import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
 const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
@@ -42,6 +43,14 @@ try{
    try{const result=await api.query('query($code:String!,$fight:Int!,$source:Int!){reportData{report(code:$code){buffs:table(fightIDs:[$fight],dataType:Buffs,sourceID:$source) casts:table(fightIDs:[$fight],dataType:Casts,sourceID:$source)}}}',{code:r.code,fight:f.id,source:p.actorID},3);
    p.consumables=extractConsumables(result.reportData.report.buffs,result.reportData.report.casts,f,index);if(p.consumables.status!=='available')p.consumableRetryAt=Date.now()+6*3600000;}catch(error){if(error instanceof QuotaPause)throw error;p.consumableRetryAt=Date.now()+3600000;}await checkpoint();
   }
+ }
+ for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime))for(const f of [...(r.fights??[])].sort((a,b)=>b.date-a.date)){
+  if(!needsTargetDamage(f))continue;
+  try{
+   if(!f.targetDamage){const result=await api.query(targetCatalogQuery,{code:r.code,fight:f.id},3);applyTargetCatalog(f,result.reportData.report.targets);await checkpoint();}
+   for(const target of f.targetDamage.targets){if(Array.isArray(target.players))continue;const result=await api.query(targetDamageQuery,{code:r.code,fight:f.id,target:target.id},3);applyTargetDamage(f,target.id,result.reportData.report.damage);await checkpoint();}
+   finishTargetDamage(f);await checkpoint();
+  }catch(error){if(error instanceof QuotaPause)throw error;f.targetDamageRetryAt=Date.now()+3600000;f.targetDamageError=error.message;await checkpoint();}
  }
 }catch(error){if(error instanceof QuotaPause)paused=error.message;else{paused=error.message;console.warn('Guild collection deferred: '+error.message);}}
 guild.queue={backfill:!!progress.backfill,pendingReports:guild.reports.filter(r=>!r.fightCatalog).length,pendingFights:guild.reports.reduce((n,r)=>n+(r.fightCatalog?.length??0)-(r.fights?.length??0),0),pendingConsumables:guild.reports.reduce((n,r)=>n+(r.fights??[]).reduce((a,f)=>a+f.players.filter(p=>p.consumables?.status!=='available').length,0),0),paused};

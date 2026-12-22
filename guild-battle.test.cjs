@@ -22,3 +22,12 @@ test('Flask coverage counts all eight two-hour buffs observed anywhere in the fi
  const f={...fight,players},s=Battle.summary(f);assert.equal(s.flasks,9);assert.equal(s.chemistry,11);assert.equal(s.flaskUnknown,1);assert.deepEqual([...s.flaskMissing],['Elixir','Cast only']);
  const html=Battle.render(f,{});assert.match(html,/Фласка · 2 ч/);assert.match(html,/>9\/12</);assert.match(html,/Нет данных: 1/);assert.ok(!html.includes('<span>Химия'));assert.match(html,/2ч фласка/);assert.match(html,/Не замечена/);assert.equal(Battle.sortedPlayers(f,'flask','asc')[0].name,'Elixir');assert.equal(Battle.sortedPlayers(f,'flask','desc')[0].name,'Flask 0');assert.equal(Battle.sortedPlayers(f,'flask','asc').at(-1).name,'Unknown');
 });
+
+test('Selected target totals sum each target once and preserve player links, while incomplete data stays unknown',()=>{
+ const f={...fight,durationMs:100000,targetDamage:{status:'available',targets:[{id:10,name:'Fire Totem',players:[{actorID:1,total:100},{actorID:2,total:50}]},{id:11,name:'Frost Totem',players:[{actorID:2,total:200}]}]}};
+ const rows=Battle.targetRows(f,[10,11,10]);assert.equal(rows[0].actorID,2);assert.equal(rows[0].damage,250);assert.equal(rows[0].targetDps,2.5);assert.equal(rows[0].index,1);
+ assert.equal(Battle.targetRows(f,[10])[0].damage,100);assert.equal(Battle.targetRows(f,[])[0].damage,0);
+ const html=Battle.targetPanel(f,[10]);assert.match(html,/Все тотемы/);assert.match(html,/data-damage-target="10" checked/);assert.ok(!html.includes('data-damage-target="11" checked'));
+ assert.match(Battle.targetPanel(f,[]),/Выбери цели/);
+ f.targetDamage.targets[1].players=undefined;assert.equal(Battle.targetRows(f,[11])[0].damage,null);assert.match(Battle.targetPanel(f,[11]),/загружаются/);
+});

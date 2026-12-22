@@ -5,6 +5,8 @@ import {normalizeFight} from './guild-analysis.mjs';
 import {consumableIndex,extractConsumables} from './consumables.mjs';
 import {needsParses,applyParses,parseQuery,parseVersion,dueParseFights} from './guild-parses.mjs';
 import {needsTargetDamage,applyTargetCatalog,applyTargetDamage,finishTargetDamage,targetCatalogQuery,targetDamageQuery} from './guild-targets.mjs';
+import {needsMechanics,mechanicStreams,mechanicFilter,mechanicEventQuery,saveMechanicPage,analyzeMechanics} from './guild-mechanics.mjs';
+import {mechanicsVersion,resolveMechanics} from './mechanics-rules.mjs';
 import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
 const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
@@ -36,6 +38,19 @@ try{
   try{const result=await api.query(parseQuery,{code:r.code,fight:f.id},12,10);const matched=applyParses(f,result.reportData.report);console.log(`Guild Parse ${r.code}:${f.id}: ${matched} values stored (Parses, Today).`);}
   catch(error){if(error instanceof QuotaPause){if(error.message.includes('database')){paused=error.message;break parsePass;}throw error;}f.parsesRetryAt=Date.now()+3600000;f.parsesRetryVersion=parseVersion;f.parsesError=error.message;console.warn('Guild Parse deferred: '+error.message);}
   await checkpoint();
+ }
+ for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime))for(const f of [...(r.fights??[])].sort((a,b)=>b.date-a.date)){
+  if(!needsMechanics(f))continue;
+  try{
+   const plan=resolveMechanics(r,f);
+   if(f.mechanicsEvidence?.version!==mechanicsVersion)f.mechanicsEvidence={version:mechanicsVersion,streams:{}};
+   for(const spec of mechanicStreams(plan)){
+    const stream=f.mechanicsEvidence.streams[spec.key]??={data:[]};
+    if(!plan.rules.length||spec.ids?.length===0){stream.complete=true;continue;}
+    while(!stream.complete){const start=stream.cursor??f.startTime,result=await api.query(mechanicEventQuery,{code:r.code,fight:f.id,kind:spec.kind,filter:mechanicFilter(spec.ids),start},3);saveMechanicPage(f,spec.key,result.reportData.report.events,start);await checkpoint();}
+   }
+   f.mechanicReview=analyzeMechanics(r,f,plan);delete f.mechanicsRetryAt;delete f.mechanicsError;await checkpoint();
+  }catch(error){if(error instanceof QuotaPause)throw error;f.mechanicsRetryAt=Date.now()+3600000;f.mechanicsError=error.message;console.warn('Guild mechanics deferred: '+error.message);await checkpoint();}
  }
  const db=await readJSON('.cache/wowsims-db.json',null),index=consumableIndex(db?.data?.consumables??[]);
  for(const r of guild.reports)for(const f of r.fights??[]) {

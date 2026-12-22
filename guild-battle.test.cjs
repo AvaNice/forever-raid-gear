@@ -31,3 +31,8 @@ test('Selected target totals sum each target once and preserve player links, whi
  assert.match(Battle.targetPanel(f,[]),/Выбери цели/);
  f.targetDamage.targets[1].players=undefined;assert.equal(Battle.targetRows(f,[11])[0].damage,null);assert.match(Battle.targetPanel(f,[11]),/загружаются/);
 });
+test('Mechanics show evidence, escaped participants, victims and a bounded timestamp link, including player filtering',()=>{
+ const f={...fight,startTime:1000,endTime:181000,mechanicReview:{status:'available',guide:'https://example.com/guide',rules:[{name:'Roots',thresholdMs:3000}],dispels:[],episodes:[{timeMs:5000,endMs:11000,kind:'dispel',mechanic:'<Roots>',carrierActorID:1,dispellerID:2,delayMs:6000,thresholdMs:3000,endReason:'dispel',totalDamage:123,victims:[{actorID:1,damage:123,hits:2}]}]}};
+ const html=Battle.mechanics(f);assert.match(html,/&lt;Roots&gt;/);assert.match(html,/&lt;Player&gt;/);assert.match(html,/Диспелил: Healer/);assert.match(html,/123/);assert.match(html,/#fight=2&amp;type=dispels&amp;start=3000&amp;end=15000/);assert.match(Battle.mechanics(f,3),/не найдено/);assert.ok(!Battle.mechanics(f,3).includes('&lt;Roots&gt;'));
+ assert.equal(Battle.mechanicLink({...f,reportCode:'bad<script>'},f.mechanicReview.episodes[0]),'#');assert.match(Battle.mechanics({...f,mechanicReview:undefined}),/загружаются/);
+});

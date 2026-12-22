@@ -58,3 +58,10 @@ a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inheri
 .language-control{margin-left:auto;align-self:center;flex-shrink:0}.language-control select{min-width:100px;padding:7px;background:#14150f;color:#f1d78f;border:1px solid #9d874c}.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 
 .battle-targets{margin:18px 0;padding:14px;border:1px solid #51472e;background:#1a1d16}.battle-target-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.battle-target-options{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.battle-target-options label{display:flex;align-items:center;gap:7px;border:1px solid #51472e;padding:8px;cursor:pointer}.battle-target-options input{accent-color:#d9bd73}
+.mechanic-review{margin:18px 0;padding:14px;border:1px solid var(--border,#5d5231);background:rgba(0,0,0,.12);min-width:0}
+.mechanic-review h3{margin:0 0 10px}.mechanic-episode{margin:8px 0;border:1px solid #625233;background:#242319}
+.mechanic-episode>summary{display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px;cursor:pointer;align-items:baseline}
+.mechanic-episode>summary time{font-variant-numeric:tabular-nums;color:#e5c363;min-width:50px}
+.mechanic-episode>summary span{font-size:12px;color:#c5b88e}.mechanic-evidence{padding:0 12px 10px;overflow-x:auto}
+.mechanic-evidence p{margin:9px 0}.mechanic-context{opacity:.75}.mechanic-rules,.mechanic-dispels{margin-top:12px}
+.mechanic-rules>summary,.mechanic-dispels>summary{cursor:pointer;color:#d9bd75}.mechanic-rules p{font-size:12px}

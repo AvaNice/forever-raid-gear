@@ -1,0 +1,5 @@
+import {createAPI} from './api.mjs';import {readJSON} from './dataset.mjs';
+const code=process.env.REPORT_CODE,fight=Number(process.env.FIGHT_ID);if(!/^[a-zA-Z0-9]{1,32}$/.test(code??'')||!Number.isSafeInteger(fight)||fight<1)throw Error('Invalid fight');
+const api=await createAPI({...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com'});
+const r=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){debuffs:events(fightIDs:[$fight],dataType:Debuffs,limit:10000){data nextPageTimestamp} dispels:events(fightIDs:[$fight],dataType:Dispels,limit:10000){data nextPageTimestamp} damage:events(fightIDs:[$fight],dataType:DamageTaken,limit:10000){data nextPageTimestamp}}}}',{code,fight},6);
+for(const [kind,page]of Object.entries(r.reportData.report)){const types={};for(const e of page.data??[])types[e.type]=(types[e.type]??0)+1;console.log('MECHANICS',kind,JSON.stringify({count:page.data?.length,nextPageTimestamp:page.nextPageTimestamp,types,samples:page.data?.slice(0,8),abilities:[...new Set((page.data??[]).map(e=>e.abilityGameID))]}));}

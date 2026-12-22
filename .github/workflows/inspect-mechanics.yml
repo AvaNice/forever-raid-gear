@@ -1,0 +1,29 @@
+name: Inspect public fight mechanic events
+on:
+  workflow_dispatch:
+    inputs:
+      report_code:
+        description: Public Warcraft Logs report code
+        required: true
+        type: string
+      fight_id:
+        description: Fight ID
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node collector/inspect-mechanics.mjs
+        env:
+          REPORT_CODE: ${{ inputs.report_code }}
+          FIGHT_ID: ${{ inputs.fight_id }}
+          WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
+          WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}

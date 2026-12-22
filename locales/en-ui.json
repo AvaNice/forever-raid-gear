@@ -449,5 +449,9 @@
   "Crushing Waters снимается уничтожением пузыря; ожидание диспела по нему не оценивается.": "Crushing Waters is removed by destroying the bubble; dispel delays are not evaluated.",
   "Танковые удары и разделяемый урон не считаются невынесенным эффектом.": "Tank hits and shared damage are not treated as failed carried effects.",
   "Primal Attraction требует контроля и урона по очарованным, а не стандартного диспела. Автоматическое обвинение по этой механике отключено.": "Primal Attraction requires controlling and damaging charmed players rather than a standard dispel; responsibility is not assigned automatically.",
-  "Урон от зоны не связывается с выбранной целью без подтверждения источника.": "Ground damage is not attributed to the selected target without source evidence."
+  "Урон от зоны не связывается с выбранной целью без подтверждения источника.": "Ground damage is not attributed to the selected target without source evidence.",
+  "Время": "Time",
+  "Эффект": "Effect",
+  "Длительность": "Duration",
+  "сек.": "sec."
 }

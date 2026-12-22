@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyzeMechanics,saveMechanicPage,mechanicFilter,needsMechanics} from './guild-mechanics.mjs';
+import {analyzeMechanics,saveMechanicPage,mechanicFilter,needsMechanics,mechanicRequest} from './guild-mechanics.mjs';
 import {mechanicBosses,resolveMechanics,mechanicsVersion} from './mechanics-rules.mjs';
 const report={masterData:{abilities:[{gameID:11,name:'Entangling Roots'},{gameID:12,name:"Heaven's Wrath"},{gameID:13,name:"Heaven’s Wrath"},{gameID:14,name:'Entangling Roots Extra'}]}};
 const event=(type,t,targetID=1,id=11,extra={})=>({type,timestamp:1000+t,sourceID:99,targetID,abilityGameID:id,...extra});
+test('First and subsequent API pages always specify both report-relative bounds; blank v1 results are invalidated',()=>{
+ const f={id:1,startTime:526494,endTime:676253,mechanicReview:{version:1}},spec={kind:'Dispels',ids:null};
+ const first=mechanicRequest({code:'DMLjhQmcxt3dFN7G'},f,spec,{}),next=mechanicRequest({code:'DMLjhQmcxt3dFN7G'},f,spec,{cursor:637927});
+ assert.match(first.query,/startTime:\$start,endTime:\$end/);assert.equal(first.variables.start,526494);assert.equal(first.variables.end,676253);assert.equal(next.variables.start,637927);assert.equal(next.variables.end,676253);assert.equal(needsMechanics(f),true);
+});
 function fixture(name='Bandalar, Summit Guardian',streams={}){return {name,kill:true,startTime:1000,endTime:61000,durationMs:60000,players:[1,2,3,4].map(actorID=>({actorID})),deaths:[],resurrections:[],mechanicsEvidence:{version:mechanicsVersion,streams:Object.fromEntries(['debuffs','buffs','dispels','damage'].map(key=>[key,{complete:true,data:streams[key]??[]}]))}};}
 test('Guide catalog covers all current 23 bosses and resolves exact names, not substrings',()=>{
  assert.equal(mechanicBosses.length,23);assert.equal(new Set(mechanicBosses.map(b=>b.name)).size,23);

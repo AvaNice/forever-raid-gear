@@ -5,7 +5,7 @@ import {normalizeFight} from './guild-analysis.mjs';
 import {consumableIndex,extractConsumables} from './consumables.mjs';
 import {needsParses,applyParses,parseQuery,parseVersion,dueParseFights} from './guild-parses.mjs';
 import {needsTargetDamage,applyTargetCatalog,applyTargetDamage,finishTargetDamage,targetCatalogQuery,targetDamageQuery} from './guild-targets.mjs';
-import {needsMechanics,mechanicStreams,mechanicFilter,mechanicEventQuery,saveMechanicPage,analyzeMechanics} from './guild-mechanics.mjs';
+import {needsMechanics,mechanicStreams,mechanicRequest,saveMechanicPage,analyzeMechanics} from './guild-mechanics.mjs';
 import {mechanicsVersion,resolveMechanics} from './mechanics-rules.mjs';
 import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
@@ -47,7 +47,7 @@ try{
    for(const spec of mechanicStreams(plan)){
     const stream=f.mechanicsEvidence.streams[spec.key]??={data:[]};
     if(!plan.rules.length||spec.ids?.length===0){stream.complete=true;continue;}
-    while(!stream.complete){const start=stream.cursor??f.startTime,result=await api.query(mechanicEventQuery,{code:r.code,fight:f.id,kind:spec.kind,filter:mechanicFilter(spec.ids),start},3);saveMechanicPage(f,spec.key,result.reportData.report.events,start);await checkpoint();}
+    while(!stream.complete){const request=mechanicRequest(r,f,spec,stream),result=await api.query(request.query,request.variables,3);saveMechanicPage(f,spec.key,result.reportData.report.events,request.variables.start);await checkpoint();}
    }
    f.mechanicReview=analyzeMechanics(r,f,plan);delete f.mechanicsRetryAt;delete f.mechanicsError;await checkpoint();
   }catch(error){if(error instanceof QuotaPause)throw error;f.mechanicsRetryAt=Date.now()+3600000;f.mechanicsError=error.message;console.warn('Guild mechanics deferred: '+error.message);await checkpoint();}

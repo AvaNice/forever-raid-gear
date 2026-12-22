@@ -1,6 +1,6 @@
 // Thresholds are review cutoffs, not a claim that the guide specifies this exact reaction time.
 // Match spell IDs through the report's English master data; never guess by substring or raid-wide damage.
-export const mechanicsVersion=1;
+export const mechanicsVersion=2;
 export const rulesCheckedAt='2026-12-22';
 const icy=slug=>`https://www.icy-veins.com/wow-forever/${slug}-boss-guide`;
 const revenant='https://www.revenantwow.com/raid-strats.html';

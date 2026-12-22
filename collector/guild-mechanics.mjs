@@ -1,5 +1,7 @@
 import {mechanicsVersion,resolveMechanics} from './mechanics-rules.mjs';
-export const mechanicEventQuery='query($code:String!,$fight:Int!,$kind:EventDataType!,$filter:String,$start:Float){reportData{report(code:$code){events(fightIDs:[$fight],dataType:$kind,filterExpression:$filter,startTime:$start,limit:10000){data nextPageTimestamp}}}}';
+// WCL returns an empty range for startTime without endTime, even with fightIDs.
+export const mechanicEventQuery='query($code:String!,$fight:Int!,$kind:EventDataType!,$filter:String,$start:Float!,$end:Float!){reportData{report(code:$code){events(fightIDs:[$fight],dataType:$kind,filterExpression:$filter,startTime:$start,endTime:$end,limit:10000){data nextPageTimestamp}}}}';
+export function mechanicRequest(report,f,spec,stream){return {query:mechanicEventQuery,variables:{code:report.code,fight:f.id,kind:spec.kind,filter:mechanicFilter(spec.ids),start:stream.cursor??f.startTime,end:f.endTime}};}
 export const needsMechanics=(f,now=Date.now())=>f.mechanicReview?.version!==mechanicsVersion&&(f.mechanicsRetryAt??0)<=now;
 export function mechanicStreams(plan){return [{key:'debuffs',kind:'Debuffs',ids:plan.auraIDs},{key:'buffs',kind:'Buffs',ids:plan.buffIDs},{key:'dispels',kind:'Dispels',ids:plan.auraIDs.length||plan.buffIDs.length?null:[]},{key:'damage',kind:'DamageTaken',ids:plan.damageIDs}];}
 export const mechanicFilter=ids=>ids===null?null:ids.map(id=>'ability.id = '+id).join(' OR ');

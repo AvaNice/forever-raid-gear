@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const source=fs.readFileSync(__dirname+'/battle-timeline.js','utf8');
 const ctx=vm.createContext({});vm.runInContext(source,ctx);const T=ctx.BattleTimeline;
 const f={reportCode:'abc',id:1,startTime:1000,endTime:61000,durationMs:60000,name:'Boss',players:[{actorID:1,key:'one',name:'<Player>',className:'Mage'},{actorID:2,name:'Other',className:'Priest'}]};
-const report={masterData:{actors:[{id:3,name:'Boss',type:'NPC'},{id:1,name:'<Player>',type:'Player'},{id:2,name:'Other',type:'Player'}],abilities:[{gameID:10,name:'<Spell>'},{gameID:20,name:'Buff'}]}};
+const report={masterData:{actors:[{id:3,name:'Boss',type:'NPC',subType:'Boss'},{id:99,name:'Boss',type:'NPC',subType:'Unknown'},{id:1,name:'<Player>',type:'Player'},{id:2,name:'Other',type:'Player'}],abilities:[{gameID:10,name:'<Spell>'},{gameID:20,name:'Buff'}]}};
 const packet=events=>({version:1,reportCode:'abc',fightID:1,endTime:61000,events,status:'available',actors:report.masterData.actors,abilities:report.masterData.abilities});
 test('Cast bars require matching start and completion; interrupted and unpaired casts remain distinct',()=>{
  const p=packet([[1000,'begincast',3,1,10],[3000,'cast',3,1,10],[4000,'cast',1,3,11],[5000,'begincast',3,1,12],[6000,'interrupt',1,3,99,null,12],[7000,'begincast',1,3,13]]),before=JSON.stringify(p),m=T.model(p,f);
@@ -27,7 +27,7 @@ test('Per-fight routes retain actor selections, hidden abilities and exact zoom 
 });
 test('Loaded packets render real ability tracks; player selection and zoom update controls locally',async()=>{
  const data=packet([[1000,'begincast',3,1,10],[3000,'cast',3,1,10],[4000,'cast',1,3,20]]),context=vm.createContext({fetch:async()=>({ok:true,json:async()=>data})});vm.runInContext(source,context);const details={innerHTML:''},root={isConnected:true,innerHTML:'',querySelector:s=>s==='[data-tl-detail]'?details:null,querySelectorAll:()=>[]},fight={...f,timeline:{file:'timelines/abc-1.json',updatedAt:'test'}};
- context.BattleTimeline.mount(root,fight,report);await new Promise(resolve=>setImmediate(resolve));assert.match(root.innerHTML,/tl-chart/);assert.match(root.innerHTML,/&lt;Spell&gt;/);root.onchange({target:{dataset:{tlPlayer:'1'},checked:true}});assert.equal(context.BattleTimeline.capture('abc:1').tlPlayers,'1');root.onclick({target:{closest:()=>({dataset:{tlAction:'plus'}})}});assert.equal(context.BattleTimeline.capture('abc:1').tlFrom,15000);root.onclick({target:{closest:()=>({dataset:{tlAction:'full'}})}});assert.equal(context.BattleTimeline.capture('abc:1').tlFrom,0);
+ context.BattleTimeline.mount(root,fight,report);await new Promise(resolve=>setImmediate(resolve));assert.match(root.innerHTML,/tl-chart/);assert.match(root.innerHTML,/&lt;Spell&gt;/);assert.equal(context.BattleTimeline.capture('abc:1').tlBosses,'3');root.onchange({target:{dataset:{tlPlayer:'1'},checked:true}});assert.equal(context.BattleTimeline.capture('abc:1').tlPlayers,'1');root.onclick({target:{closest:()=>({dataset:{tlAction:'plus'}})}});assert.equal(context.BattleTimeline.capture('abc:1').tlFrom,15000);root.onclick({target:{closest:()=>({dataset:{tlAction:'full'}})}});assert.equal(context.BattleTimeline.capture('abc:1').tlFrom,0);
 });
 
 

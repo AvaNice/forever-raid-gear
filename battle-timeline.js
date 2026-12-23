@@ -40,7 +40,7 @@ globalThis.BattleTimeline=(()=>{
  function restore(fightKey,params){states.set(fightKey,{route:params});}
  function getState(f,report,options={}){
   const k=key(f);let s=states.get(k);if(s?.initialized)return s;
-  const p=s?.route??{},actors=report.masterData?.actors??[],bosses=actors.filter(a=>a.type==='NPC'&&(a.name===f.name));
+  const p=s?.route??{},actors=report.masterData?.actors??[],namedBosses=actors.filter(a=>a.type==='NPC'&&a.name===f.name),bosses=namedBosses.some(a=>a.subType==='Boss')?namedBosses.filter(a=>a.subType==='Boss'):namedBosses;
   const playerIDs=new Set(f.players.map(p=>p.actorID));
   s={initialized:true,players:p.tlPlayers===undefined?f.players.filter(p=>options.initialPlayerKey&&p.key===options.initialPlayerKey).map(p=>p.actorID):ids(p.tlPlayers).filter(id=>playerIDs.has(id)),bosses:p.tlBosses===undefined?bosses.map(a=>a.id):ids(p.tlBosses),hidden:new Set(String(p.tlHidden??'').split(',').filter(v=>/^-?\d+:-?\d+$/.test(v))),collapsed:new Set(ids(p.tlCollapsed)),kinds:new Set(p.tlKinds===undefined?Object.keys(categories).filter(k=>k!=='resource'):String(p.tlKinds).split(',').filter(k=>k in categories)),ticks:p.tlTicks==='1',bossEffects:p.tlBossEffects==='1',range:windowRange(f.durationMs,p.tlFrom,p.tlTo),history:[],selected:p.tlEvent??null,pickers:new Set(),playerSearch:'',abilitySearch:''};states.set(k,s);return s;
  }

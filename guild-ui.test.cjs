@@ -5,6 +5,9 @@ test('Raid overview routes retain report, filters and ranking order and restore 
  View.applyRoute({parts:['guild','review','abc'],params:{raid:'3002',boss:'Boss',result:'wipe',reviewSort:'damage'}});let route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','review','abc']);assert.equal(route.params.reviewSort,'damage');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
  View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battleOverview,false);assert.equal(View.state.battleFight,'abc:2');
 });
+test('Mechanic selection survives overview and fight routes',()=>{
+ const mechanic=JSON.stringify(['Sonya Darkhallow','targets:Fan of Knives']);View.applyRoute({parts:['guild','review','abc'],params:{mechanic}});assert.equal(View.captureRoute().params.mechanic,mechanic);View.applyRoute({parts:['guild','fights','abc','13'],params:{mechanic}});assert.equal(View.captureRoute().params.mechanic,mechanic);
+});
 test('Charts reject legacy rankings and old parse imports, and duplicate merge prefers the new table Parse',()=>{
  const a=fight(10000),b=fight(10500,'second');View.state.selected='one';
  a.players[0].parses={Today:{dps:{value:90,compare:'Rankings',timeframe:'Today',version:4,fetchedAt:'2026-12-20T01:00:00Z'}}};

@@ -546,5 +546,15 @@
   "Получено урона": "Damage received",
   "Урон группе": "Collateral damage",
   "Вынос": "Carried effects",
-  "Дистанция": "Spacing"
+  "Дистанция": "Spacing",
+  "Механика для разбора": "Mechanic to review",
+  "Все механики": "All mechanics",
+  "Показана только выбранная механика": "Showing only the selected mechanic",
+  "Бои с попаданиями или подтверждённым источником урона / проверенные бои": "Fights with hits or an identified damage source / reviewed fights",
+  "Доля проверенных боёв с такими эпизодами": "Share of reviewed fights with these incidents",
+  "Полученный урон от попаданий отслеживаемых механик": "Damage received from tracked mechanics",
+  "Побочный урон, где игрок явно указан источником в логе": "Collateral damage explicitly sourced to the player in the log",
+  "Долгие эффекты на игроке, без назначения ответственного за диспел": "Long-lasting effects on this player, without assigning dispel responsibility",
+  "Число боёв с механикой, где игрок участвовал в проверке дистанции": "Number of fights with this mechanic involving the player in a spacing review",
+  "Неоднозначные эпизоды выноса: игрок является возможным носителем": "Ambiguous carried effects: this player is a possible carrier"
 }

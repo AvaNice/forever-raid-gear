@@ -7,6 +7,7 @@ import {needsParses,applyParses,parseQuery,parseVersion,dueParseFights} from './
 import {needsTargetDamage,applyTargetCatalog,applyTargetDamage,finishTargetDamage,targetCatalogQuery,targetDamageQuery} from './guild-targets.mjs';
 import {needsMechanics,mechanicStreams,mechanicRequest,saveMechanicPage,analyzeMechanics} from './guild-mechanics.mjs';
 import {mechanicsVersion,mechanicsDataVersion,resolveMechanics} from './mechanics-rules.mjs';
+import {needsTimeline,timelineFile,newTimeline,timelineRequest,appendTimelinePage,timelineManifest,timelineVersion} from './guild-timeline.mjs';
 import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
 const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
@@ -51,6 +52,15 @@ try{
    }
    f.mechanicReview=analyzeMechanics(r,f,plan);delete f.mechanicsRetryAt;delete f.mechanicsError;await checkpoint();
   }catch(error){if(error instanceof QuotaPause)throw error;f.mechanicsRetryAt=Date.now()+3600000;f.mechanicsError=error.message;console.warn('Guild mechanics deferred: '+error.message);await checkpoint();}
+ }
+ // A bounded timeline pass keeps new event data moving without monopolizing
+ // the existing chemistry/target queue. Pages resume from durable cursors.
+ let timelinePages=0;
+ timelinePass:for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime))for(const f of [...(r.fights??[])].sort((a,b)=>b.date-a.date)){
+  if(!needsTimeline(f))continue;if(timelinePages>=6)break timelinePass;
+  try{const file='data/guild/'+timelineFile(r,f);let packet=await readJSON(file,null);if(packet?.version!==timelineVersion||packet.endTime!==f.endTime)packet=newTimeline(r,f);
+   while(packet.status!=='available'&&timelinePages<6){const request=timelineRequest(r,f,packet),result=await api.query(request.query,request.variables,3);appendTimelinePage(packet,f,result.reportData.report.events);await writeJSON(file,packet);f.timeline=timelineManifest(r,f,packet);timelinePages++;await checkpoint();}
+  }catch(error){if(error instanceof QuotaPause)throw error;f.timeline={...f.timeline,retryAt:Date.now()+3600000,error:error.message};console.warn('Guild timeline deferred: '+error.message);await checkpoint();}
  }
  const db=await readJSON('.cache/wowsims-db.json',null),index=consumableIndex(db?.data?.consumables??[]);
  for(const r of guild.reports)for(const f of r.fights??[]) {

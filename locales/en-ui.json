@@ -633,5 +633,6 @@
   "Сброс EU: среда, 04:00 UTC (05:00 CET).": "EU reset: Wednesday, 04:00 UTC (05:00 CET).",
   "За выбранное КД отчётов пока нет.": "No reports for this lockout yet.",
   "История за выбранное КД": "History for the selected lockout",
-  "По выбранному периоду · проверено боёв:": "Selected period · fights checked:"
+  "По выбранному периоду · проверено боёв:": "Selected period · fights checked:",
+  "Все": "All"
 }

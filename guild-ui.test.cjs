@@ -95,3 +95,8 @@ test('Lockout URLs round-trip for players and fights while legacy links to a spe
  for(const parts of [['guild','players','player'],['guild','review','abc'],['guild','fights','abc','2']]){View.applyRoute({parts,params:{lockout:'2026-12-16'}});assert.equal(View.captureRoute().params.lockout,'2026-12-16');}
  View.applyRoute({parts:['guild','players','player'],params:{}});assert.equal(View.state.lockout,'current');View.applyRoute({parts:['guild','players','player'],params:{fight:'abc:2'}});assert.equal(View.state.lockout,'all');View.applyRoute({parts:['guild','review','abc'],params:{}});assert.equal(View.state.lockout,'all');
 });
+
+
+test('Lockout selector offers All and explicit dates without duplicate caption or relative labels',()=>{
+ View.state.lockout='current';const html=View.lockoutControls('guildLockout');assert.match(html,/>Все</);assert.doesNotMatch(html,/Текущее КД|Прошлое КД|Общее|<small>|optgroup/);assert.match(html,/value="20[0-9-]+" selected/);View.state.lockout='2026-01-07';assert.match(View.lockoutControls('guildLockout'),/value="2026-01-07" selected/);
+});

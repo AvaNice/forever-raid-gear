@@ -720,5 +720,6 @@
   "Открыть в логе ↗": "Open in log ↗",
   "Способности не найдены.": "No abilities found.",
   "События загружены частично. Итоговые значения ещё дополняются.": "Events are partially loaded. Totals are still being collected.",
-  "Критическое лечение": "Critical healing"
+  "Критическое лечение": "Critical healing",
+  "Лечение": "Healing"
 }

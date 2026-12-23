@@ -47,3 +47,14 @@ test('Raid planner initially selects every boss, supports clearing, and changes 
 test('Popular item names are Wowhead links outside the roster selection button',()=>{
  const f=fixture();vm.runInContext(fs.readFileSync(__dirname+'/item-links.js','utf8'),f.context);vm.runInContext("liveDataset.snapshots[0].players=[{...fixturePlayer,equipment:{chest:[{id:226992,itemID:226992,slot:'chest',name:'Soulforge Chestguards'}]}}];state.slot='chest';generate();renderMain();",f.context);const html=f.elements.get('items').innerHTML;assert.match(html,/<div class=\"item-row/);assert.match(html,/<a href=\"https:\/\/www.wowhead.com\/forever\/item=226992\"[^>]*class=\"item-name[^>]*>Soulforge Chestguards<\/a>/);assert.ok(!html.includes('<button class=\"item-row'));
 });
+
+
+test('Returning from guild history replaces the demo roster, fetches the real cohort and renders item icons',async()=>{
+ const f=fixture();f.context.testIcon='https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_01.jpg';
+ vm.runInContext("liveDataset.items={123:{quality:'epic',iconURL:testIcon}};state.slot='neck';setTab('guild');state.player=10;setTab('gear');",f.context);
+ assert.equal(f.waiting.length,1);assert.equal(vm.runInContext('roster.length',f.context),0);assert.ok(!f.elements.get('inspector').innerHTML.includes('Aurelion'));
+ const pending=vm.runInContext('ensureSnapshot()',f.context);assert.equal(f.waiting.length,1);
+ f.waiting[0].resolve({ok:true,json:async()=>JSON.parse(vm.runInContext("JSON.stringify({classIndex:0,specIndex:0,encounterID:3337,metric:'dps',players:[{...fixturePlayer,rank:1,equipment:{...fixturePlayer.equipment,neck:[{id:123,itemID:123,slot:'neck',name:'Real necklace'}]}}]})",f.context))});await pending;
+ assert.equal(vm.runInContext('roster[0].equipment.neck[0].itemID',f.context),123);assert.ok(f.elements.get('items').innerHTML.includes(f.context.testIcon));assert.ok(f.elements.get('inspector').innerHTML.includes(f.context.testIcon));assert.ok(f.elements.get('inspector').innerHTML.includes('&lt;test&gt;'));
+ for(let i=0;i<3;i++)vm.runInContext("setTab('guild');setTab('gear');",f.context);await vm.runInContext('ensureSnapshot()',f.context);assert.equal(f.waiting.length,1);assert.ok(f.elements.get('items').innerHTML.includes(f.context.testIcon));
+});

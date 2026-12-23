@@ -109,7 +109,7 @@ function popularity(){
   });
   return [...counts.values()].sort((a,b)=>b.players.length-a.players.length);
 }
-function setTab(tab){if(['gear','players','consumables'].includes(tab))state.topTab=tab;state.tab=tab;renderMain();}
+function setTab(tab){const top=['gear','players','consumables'].includes(tab);if(top)state.topTab=tab;state.tab=tab;if(top){generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();if(liveDataset)ensureSnapshot();}else renderMain();}
 function choosePlayer(index){if(typeof AppRoutes!=='undefined')AppRoutes.clearPendingItem();state.talentTree=null;state.player=index;state.detail='player';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});}
 function contextChanged(){state.talentTree=null;bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();if(liveDataset)ensureSnapshot();}
 async function fetchSnapshot(snapshot){
@@ -280,6 +280,7 @@ async function loadLiveData(){
     for(const raid of raids){const zone=data.catalog.find(z=>z.id===raid.zone);if(zone?.encounters?.length)raid.bosses=zone.encounters.map(e=>e.name);}
     const first=data.snapshots.find(s=>s.count>0||s.players?.length)??data.snapshots[0];state.raid=raids.findIndex(r=>r.zone===first.zoneID);state.classIndex=first.classIndex;state.specIndex=first.specIndex;
     state.boss=raids[state.raid].bosses.indexOf(first.encounterName);
+    generate(); // Discard demo equipment even when live data arrives while guild history is open.
     $('classSelect').value=String(state.classIndex);renderSpecs();$('specSelect').value=String(state.specIndex);$('raidSelect').value=String(state.raid);
     document.querySelector('.demo-caption').textContent='Обновлено: '+new Date(data.generatedAt).toLocaleString(globalThis.I18n?.locale??'ru-RU');
     document.querySelector('#playersView .section-heading p').textContent='Один лучший результат на персонажа · Warcraft Logs';

@@ -28,3 +28,8 @@ test('Loaded packets render real ability tracks; player selection and zoom updat
  const data=packet([[1000,'begincast',3,1,10],[3000,'cast',3,1,10],[4000,'cast',1,3,20]]),context=vm.createContext({fetch:async()=>({ok:true,json:async()=>data})});vm.runInContext(source,context);const details={innerHTML:''},root={isConnected:true,innerHTML:'',querySelector:s=>s==='[data-tl-detail]'?details:null,querySelectorAll:()=>[]},fight={...f,timeline:{file:'timelines/abc-1.json',updatedAt:'test'}};
  context.BattleTimeline.mount(root,fight,report);await new Promise(resolve=>setImmediate(resolve));assert.match(root.innerHTML,/tl-chart/);assert.match(root.innerHTML,/&lt;Spell&gt;/);root.onchange({target:{dataset:{tlPlayer:'1'},checked:true}});assert.equal(context.BattleTimeline.capture('abc:1').tlPlayers,'1');root.onclick({target:{closest:()=>({dataset:{tlAction:'plus'}})}});assert.equal(context.BattleTimeline.capture('abc:1').tlFrom,15000);root.onclick({target:{closest:()=>({dataset:{tlAction:'full'}})}});assert.equal(context.BattleTimeline.capture('abc:1').tlFrom,0);
 });
+
+
+test('Pointer drag applies one shared time window instead of selecting an event',()=>{
+ const plot={getBoundingClientRect:()=>({left:100,width:1000})},root={isConnected:true,innerHTML:'',querySelector:()=>null,querySelectorAll:()=>[],setPointerCapture(){},hasPointerCapture:()=>false};const fight={...f,id:9};T.mount(root,fight,report);root.onpointerdown({button:0,pointerId:1,clientX:200,target:{closest:selector=>selector==='.tl-plot'?plot:null}});root.onpointerup({pointerId:1,clientX:600});const route=T.capture('abc:9');assert.equal(route.tlFrom,6000);assert.equal(route.tlTo,30000);assert.equal(route.tlEvent,undefined);
+});

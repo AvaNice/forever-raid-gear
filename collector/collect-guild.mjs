@@ -55,11 +55,12 @@ try{
  }
  // A bounded timeline pass keeps new event data moving without monopolizing
  // the existing chemistry/target queue. Pages resume from durable cursors.
+ const remainingTimelineWork=guildWork(guild,state),timelinePageBudget=remainingTimelineWork.consumables||remainingTimelineWork.targets?12:200;
  let timelinePages=0;
  timelinePass:for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime))for(const f of [...(r.fights??[])].sort((a,b)=>b.date-a.date)){
-  if(!needsTimeline(f))continue;if(timelinePages>=6)break timelinePass;
+  if(!needsTimeline(f))continue;if(timelinePages>=timelinePageBudget)break timelinePass;
   try{const file='data/guild/'+timelineFile(r,f);let packet=await readJSON(file,null);if(packet?.version!==timelineVersion||packet.endTime!==f.endTime)packet=newTimeline(r,f);
-   while(packet.status!=='available'&&timelinePages<6){const request=timelineRequest(r,f,packet),result=await api.query(request.query,request.variables,3);appendTimelinePage(packet,f,result.reportData.report.events);await writeJSON(file,packet);f.timeline=timelineManifest(r,f,packet);timelinePages++;await checkpoint();}
+   while(packet.status!=='available'&&timelinePages<timelinePageBudget){const request=timelineRequest(r,f,packet),result=await api.query(request.query,request.variables,3);appendTimelinePage(packet,f,result.reportData.report.events);await writeJSON(file,packet);f.timeline=timelineManifest(r,f,packet);timelinePages++;await checkpoint();}
   }catch(error){if(error instanceof QuotaPause)throw error;f.timeline={...f.timeline,retryAt:Date.now()+3600000,error:error.message};console.warn('Guild timeline deferred: '+error.message);await checkpoint();}
  }
  const db=await readJSON('.cache/wowsims-db.json',null),index=consumableIndex(db?.data?.consumables??[]);

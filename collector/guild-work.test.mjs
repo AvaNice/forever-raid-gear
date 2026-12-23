@@ -18,3 +18,8 @@ test('Delayed retries release the queue, while five-minute polling restores guil
  assert.equal(guildWork({reports:[{...guild.reports[0],fights:[waiting]}]},state,now).ready,false);
  assert.equal(guildWork(guild,state,now+299999).discovery,false);assert.equal(guildWork(guild,state,now+300000).discovery,true);
 });
+
+
+test('Timeline pages remain guild work until complete, and delayed retries yield quota to other work',()=>{
+ const partial={...fight,timeline:{version:1,endTime:fight.endTime,status:'partial'}},g={reports:[{...guild.reports[0],fights:[partial]}]};assert.equal(guildWork(g,state,now).timelines,1);partial.timeline.retryAt=now+3600000;assert.equal(guildWork(g,state,now).ready,false);
+});

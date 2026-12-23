@@ -81,3 +81,5 @@ a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inheri
 
 /* Use the page itself as the workspace, without a decorative outer window. */
 body{padding:0;background:#1b1b16;background-image:none}.window{border:0;border-radius:0;box-shadow:none;padding:0 16px 16px;min-height:100vh}.window:before,.window:after{display:none}@media(max-width:600px){.window{padding:0 10px 12px}}
+
+.battle-panel>div>.battle-detail,.battle-panel>div>.mechanic-review,.battle-panel>div>.battle-targets{border:0;background:transparent;box-shadow:none;padding:0}.battle-panel .mechanic-review>.section-heading h3,.battle-panel .mechanic-review>h3,.battle-panel .battle-targets>h3{display:none}.battle-panel .mechanic-review>.section-heading{justify-content:flex-end;margin:0 0 10px}

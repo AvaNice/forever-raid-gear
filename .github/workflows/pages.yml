@@ -15,7 +15,8 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  # Keep a single writer; the previous lock was held by an orphaned continuation.
+  group: forever-pages-v2
   cancel-in-progress: false
 jobs:
   build:

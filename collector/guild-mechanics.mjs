@@ -1,9 +1,12 @@
-import {mechanicsVersion,resolveMechanics} from './mechanics-rules.mjs';
-export const mechanicAnalysisVersion=4;
+import {dispelReview} from './dispel-review.mjs';
+import {targetLimitChecks} from './target-limit.mjs';
+import {mechanicsVersion,mechanicsDataVersion,resolveMechanics} from './mechanics-rules.mjs';
+export const mechanicAnalysisVersion=5;
 // WCL returns an empty range for startTime without endTime, even with fightIDs.
 export const mechanicEventQuery='query($code:String!,$fight:Int!,$kind:EventDataType!,$filter:String,$start:Float!,$end:Float!){reportData{report(code:$code){events(fightIDs:[$fight],dataType:$kind,filterExpression:$filter,startTime:$start,endTime:$end,limit:10000){data nextPageTimestamp}}}}';
 export function mechanicRequest(report,f,spec,stream){return {query:mechanicEventQuery,variables:{code:report.code,fight:f.id,kind:spec.kind,filter:mechanicFilter(spec.ids),start:stream.cursor??f.startTime,end:f.endTime}};}
-export const needsMechanics=(f,now=Date.now())=>f.mechanicReview?.version!==mechanicsVersion&&(f.mechanicsRetryAt??0)<=now;
+export const mechanicsCurrent=f=>f.mechanicReview?.version===mechanicsVersion&&(f.mechanicReview?.dataVersion??f.mechanicReview?.version)===mechanicsDataVersion(f);
+export const needsMechanics=(f,now=Date.now())=>!mechanicsCurrent(f)&&(f.mechanicsRetryAt??0)<=now;
 export function mechanicStreams(plan){return [{key:'debuffs',kind:'Debuffs',ids:plan.auraIDs},{key:'buffs',kind:'Buffs',ids:plan.buffIDs},{key:'dispels',kind:'Dispels',ids:plan.auraIDs.length||plan.buffIDs.length?null:[]},{key:'damage',kind:'DamageTaken',ids:plan.damageIDs}];}
 export const mechanicFilter=ids=>ids===null?null:ids.map(id=>'ability.id = '+id).join(' OR ');
 export function saveMechanicPage(f,key,page,start){
@@ -11,7 +14,7 @@ export function saveMechanicPage(f,key,page,start){
  const next=page.nextPageTimestamp;
  if(next!=null&&(!Number.isFinite(next)||next<=(start??f.startTime)))throw Error('Mechanic event cursor did not advance');
  const stream=f.mechanicsEvidence.streams[key]??={data:[]};
- stream.data.push(...page.data.filter(e=>e.timestamp>=f.startTime&&e.timestamp<=f.endTime).map(e=>Object.fromEntries(['timestamp','type','sourceID','targetID','abilityGameID','extraAbilityGameID','isBuff','amount','overkill','stack','sourceInstance','targetInstance'].filter(k=>e[k]!==undefined).map(k=>[k,e[k]]))));
+ stream.data.push(...page.data.filter(e=>e.timestamp>=f.startTime&&e.timestamp<=f.endTime).map(e=>Object.fromEntries(['timestamp','type','sourceID','targetID','abilityGameID','extraAbilityGameID','isBuff','amount','overkill','stack','tick','hitType','sourceInstance','targetInstance'].filter(k=>e[k]!==undefined).map(k=>[k,e[k]]))));
  stream.cursor=next??null;stream.complete=next==null;
 }
 function contextAt(f,t){
@@ -45,17 +48,19 @@ const victimsFor=events=>[...events.reduce((map,e)=>{const p=map.get(e.targetID)
 export function analyzeMechanics(report,f,plan=resolveMechanics(report,f)){
  const streams=f.mechanicsEvidence?.streams??{};
  if(mechanicStreams(plan).some(s=>!streams[s.key]?.complete))return null;
- const playerIDs=new Set(f.players.map(p=>p.actorID)),auras=[...(streams.debuffs?.data??[]),...(streams.buffs?.data??[])].sort((a,b)=>a.timestamp-b.timestamp),dispels=streams.dispels?.data??[],damage=(streams.damage?.data??[]).filter(e=>e.type==='damage'&&playerIDs.has(e.targetID)&&Number.isFinite(e.amount)&&e.amount>0).sort((a,b)=>a.timestamp-b.timestamp),episodes=[],dispelRecords=[];
+ const playerIDs=new Set(f.players.map(p=>p.actorID)),auras=[...(streams.debuffs?.data??[]),...(streams.buffs?.data??[])].sort((a,b)=>a.timestamp-b.timestamp),dispels=streams.dispels?.data??[],damage=(streams.damage?.data??[]).filter(e=>e.type==='damage'&&playerIDs.has(e.targetID)&&Number.isFinite(e.amount)&&e.amount>0).sort((a,b)=>a.timestamp-b.timestamp),episodes=[],dispelRecords=[],targetChecks=[];
  const damageIDs=new Map(damage.map((e,id)=>[e,id]));
  const base=(rule,t)=>({ruleID:rule.id,mechanic:rule.name,source:plan.boss.source,timeMs:Math.max(0,t-f.startTime),context:contextAt(f,t-f.startTime)});
  for(const rule of plan.rules){
+  if(rule.kind==='target-limit'){const checks=targetLimitChecks(f,rule,{auras,damage,rawDamage:streams.damage?.data??[],damageIDs,playerIDs,base});targetChecks.push(...checks);episodes.push(...checks.filter(e=>e.extraTargets>0));continue;}
   const windows=windowsFor(f,rule,auras,dispels,playerIDs);
   if(rule.kind==='dispel')for(const w of windows){
    const duration=w.end-w.start,record={...base(rule,w.start),kind:'dispel',carrierActorID:w.actorID,abilityID:w.abilityID,delayMs:duration,endMs:w.end-f.startTime,endReason:w.endReason,dispellerID:w.dispellerID,dispelAbilityID:w.dispelAbilityID,thresholdMs:rule.reviewAfterMs,deadlineMs:rule.deadlineMs,mode:rule.mode,victims:victimsFor(damage.filter(e=>e.targetID===w.actorID&&rule.damageIDs.includes(e.abilityGameID)&&e.timestamp>=w.start&&e.timestamp<=w.end)),confidence:'observed'};
+   Object.assign(record,dispelReview(f,rule,w,auras,dispels));
    record.totalDamage=record.victims.reduce((n,p)=>n+p.damage,0);dispelRecords.push(record);
    record.damageEventIDs=damage.filter(e=>e.targetID===w.actorID&&rule.damageIDs.includes(e.abilityGameID)&&e.timestamp>=w.start&&e.timestamp<=w.end).map(e=>damageIDs.get(e));
    // An aura still present at the end of the log has an unknown actual duration.
-   if(duration>rule.reviewAfterMs&&w.endReason!=='fight-end')episodes.push({...record,context:contextAt(f,w.end-f.startTime)});
+   if((duration>rule.reviewAfterMs||record.dispelOutcome==='missed-confirmed')&&w.endReason!=='fight-end')episodes.push({...record,context:contextAt(f,w.end-f.startTime)});
   }
   if(rule.kind==='dispel')continue;
   const packets=[];
@@ -78,5 +83,5 @@ export function analyzeMechanics(report,f,plan=resolveMechanics(report,f)){
   }
   for(const packet of packets){const victims=victimsFor(packet.events);episodes.push({...base(rule,packet.start),kind:rule.kind==='carry'?'spill':'damage',endMs:packet.end-f.startTime,abilityID:packet.events[0].abilityGameID,carrierActorID:packet.candidateIDs.length===1?packet.candidateIDs[0]:null,candidates:packet.candidateIDs,confidence:rule.kind==='damage'?'observed':packet.direct?'source':packet.candidateIDs.length===1?'time-linked':'unattributed',victims,totalDamage:victims.reduce((n,p)=>n+p.damage,0),damageEventIDs:packet.events.map(e=>damageIDs.get(e)),...(rule.spacing&&(rule.kind==='carry'||victims.length>1)?{spacing:rule.spacing}:{})});}
  }
- return {version:mechanicsVersion,analysisVersion:mechanicAnalysisVersion,damageEvents:damage.map((e,id)=>({id,timeMs:e.timestamp-f.startTime,actorID:e.targetID,sourceID:e.sourceID,abilityID:e.abilityGameID,amount:e.amount})),status:plan.boss?'available':'unsupported',checkedAt:new Date().toISOString(),guide:plan.boss?.source??null,guideCheckedAt:plan.boss?.checkedAt??null,note:plan.boss?.note??'',rules:plan.rules.map(r=>({id:r.id,name:r.name,kind:r.kind,thresholdMs:r.reviewAfterMs,mode:r.mode,deadlineMs:r.deadlineMs,observed:r.auraIDs.length>0||r.damageIDs.length>0})),episodes:episodes.sort((a,b)=>a.timeMs-b.timeMs),dispels:dispelRecords};
+ return {version:mechanicsVersion,dataVersion:mechanicsDataVersion(f),targetChecks,analysisVersion:mechanicAnalysisVersion,damageEvents:damage.map((e,id)=>({id,timeMs:e.timestamp-f.startTime,actorID:e.targetID,sourceID:e.sourceID,abilityID:e.abilityGameID,amount:e.amount})),status:plan.boss?'available':'unsupported',checkedAt:new Date().toISOString(),guide:plan.boss?.source??null,guideCheckedAt:plan.boss?.checkedAt??null,note:plan.boss?.note??'',rules:plan.rules.map(r=>({id:r.id,name:r.name,kind:r.kind,thresholdMs:r.reviewAfterMs,mode:r.mode,deadlineMs:r.deadlineMs,observed:r.auraIDs.length>0||r.damageIDs.length>0})),episodes:episodes.sort((a,b)=>a.timeMs-b.timeMs),dispels:dispelRecords};
 }

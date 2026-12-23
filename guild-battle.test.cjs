@@ -36,3 +36,8 @@ test('Mechanics show evidence, escaped participants, victims and a bounded times
  const html=Battle.mechanics(f);assert.match(html,/&lt;Roots&gt;/);assert.match(html,/&lt;Player&gt;/);assert.match(html,/Диспелил: Healer/);assert.match(html,/123/);assert.match(html,/#fight=2&amp;type=dispels&amp;start=3000&amp;end=15000/);assert.match(Battle.mechanics(f,3),/не найдено/);assert.ok(!Battle.mechanics(f,3).includes('&lt;Roots&gt;'));
  assert.equal(Battle.mechanicLink({...f,reportCode:'bad<script>'},f.mechanicReview.episodes[0]),'#');assert.match(Battle.mechanics({...f,mechanicReview:undefined}),/загружаются/);
 });
+test('Mandatory dispels show class-compatible candidates and outcomes without claiming every death was caused by failure',()=>{
+ const e={kind:'dispel',timeMs:1000,endMs:13000,dispelOutcome:'missed-confirmed',dispelType:'curse',failureAbilityID:1289434,eligibleDispellers:[{actorID:1,className:'Mage',spells:['Remove Lesser Curse'],status:'alive-during-window',aliveMs:12000},{actorID:2,className:'Druid',spells:['Remove Curse'],status:'dead-entire-window',aliveMs:0}]};
+ const html=Battle.dispelEvidence(fight,e);assert.match(html,/&lt;Player&gt;/);assert.match(html,/Remove Lesser Curse/);assert.match(html,/Был мёртв всё окно/);assert.match(html,/Контроль разума/);assert.match(html,/не назначает ответственного/);assert.match(Battle.mechanicLink({...fight,startTime:1000,endTime:181000},e),/type=debuffs/);
+ const check={kind:'target-limit',actualTargets:2,allowedTargets:1,extraTargets:1,directDamage:400,bleedDamage:600};assert.match(Battle.targetLimitEvidence(check),/лишних целей: 1/);assert.match(Battle.targetLimitEvidence(check),/кровотечение: 600/);
+});

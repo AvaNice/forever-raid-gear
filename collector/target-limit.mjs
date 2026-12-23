@@ -1,0 +1,10 @@
+export function targetLimitChecks(f,rule,{auras,damage,rawDamage=damage,damageIDs,playerIDs,base}){
+ const valid=e=>e.sourceID!=null&&!playerIDs.has(e.sourceID)&&playerIDs.has(e.targetID);
+ const anchors=[...auras.filter(e=>valid(e)&&rule.auraIDs.includes(e.abilityGameID)&&['applydebuff','refreshdebuff'].includes(e.type)),...rawDamage.filter(e=>e.type==='damage'&&valid(e)&&rule.damageIDs.includes(e.abilityGameID)&&e.tick!==true) ].sort((a,b)=>a.timestamp-b.timestamp);
+ const groups=[];for(const e of anchors){let g=groups.find(g=>g.sourceID===e.sourceID&&e.timestamp>=g.start&&e.timestamp-g.start<=rule.applicationWindowMs);if(!g){g={sourceID:e.sourceID,start:e.timestamp,targets:new Set()};groups.push(g);}if(e.type!=='damage'||e.hitType!==0)g.targets.add(e.targetID);}
+ return groups.map(g=>{
+  const hits=damage.filter(e=>valid(e)&&e.sourceID===g.sourceID&&rule.damageIDs.includes(e.abilityGameID)&&g.targets.has(e.targetID)&&e.timestamp>=g.start-100&&e.timestamp<=g.start+rule.bleedDurationMs+250&&(e.tick===true||e.timestamp<=g.start+rule.applicationWindowMs)&&!groups.some(next=>next!==g&&next.sourceID===g.sourceID&&next.start>g.start&&next.targets.has(e.targetID)&&e.timestamp>=next.start-100));
+  const victims=[...g.targets].map(actorID=>{const events=hits.filter(e=>e.targetID===actorID),sum=list=>list.reduce((n,e)=>n+e.amount,0);return {actorID,damage:sum(events),directDamage:sum(events.filter(e=>e.tick!==true)),bleedDamage:sum(events.filter(e=>e.tick===true)),hits:events.length};}).sort((a,b)=>b.damage-a.damage);
+  return {...base(rule,g.start),kind:'target-limit',allowedTargets:rule.allowedTargets,actualTargets:g.targets.size,extraTargets:Math.max(0,g.targets.size-rule.allowedTargets),endMs:Math.max(g.start,...hits.map(e=>e.timestamp))-f.startTime,abilityID:rule.damageIDs[0],victims,totalDamage:victims.reduce((n,p)=>n+p.damage,0),directDamage:victims.reduce((n,p)=>n+p.directDamage,0),bleedDamage:victims.reduce((n,p)=>n+p.bleedDamage,0),damageEventIDs:hits.map(e=>damageIDs.get(e)),confidence:'observed',...(g.targets.size>rule.allowedTargets?{spacing:{mode:'target-limit'}}:{})};
+ });
+}

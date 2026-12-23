@@ -6,7 +6,7 @@ import {consumableIndex,extractConsumables} from './consumables.mjs';
 import {needsParses,applyParses,parseQuery,parseVersion,dueParseFights} from './guild-parses.mjs';
 import {needsTargetDamage,applyTargetCatalog,applyTargetDamage,finishTargetDamage,targetCatalogQuery,targetDamageQuery} from './guild-targets.mjs';
 import {needsMechanics,mechanicStreams,mechanicRequest,saveMechanicPage,analyzeMechanics} from './guild-mechanics.mjs';
-import {mechanicsVersion,resolveMechanics} from './mechanics-rules.mjs';
+import {mechanicsVersion,mechanicsDataVersion,resolveMechanics} from './mechanics-rules.mjs';
 import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
 const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
@@ -43,7 +43,7 @@ try{
   if(!needsMechanics(f))continue;
   try{
    const plan=resolveMechanics(r,f);
-   if(f.mechanicsEvidence?.version!==mechanicsVersion)f.mechanicsEvidence={version:mechanicsVersion,streams:{}};
+   if(f.mechanicsEvidence?.version!==mechanicsDataVersion(f))f.mechanicsEvidence={version:mechanicsDataVersion(f),streams:{}};
    for(const spec of mechanicStreams(plan)){
     const stream=f.mechanicsEvidence.streams[spec.key]??={data:[]};
     if(!plan.rules.length||spec.ids?.length===0){stream.complete=true;continue;}

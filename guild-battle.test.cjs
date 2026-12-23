@@ -52,3 +52,10 @@ test('Raid results weight rates by participation time, use kill Parses by role a
  const targetFallback=Battle.raidModel([{...a,players:[{...a.players[0],dps:null}],targetDamage:{status:'available',targets:[{players:[{actorID:1,total:1234}]}]}}]);assert.equal(targetFallback.damage,1234);assert.equal(targetFallback.rows[0].dps,1234/60);
  const html=Battle.raidSummary([a,b],{sort:'parse'});assert.match(html,/Результаты рейда/);assert.match(html,/Средний Parse %/);assert.match(html,/&lt;Player&gt;/);assert.match(html,/data-raid-performance-sort/);assert.ok(html.includes('#/guild/fights/abc/1'));
 });
+
+
+test('Raid chemistry preserves pull effects and sums casts across fights without hiding unknown coverage',()=>{
+ const effects=[{spellID:17626,name:'Flask',observedBuff:true,activeAtStart:true,casts:0},{spellID:123,name:'Potion',casts:2}];
+ const a={...fight,id:1,players:[{...fight.players[0],key:'one',consumables:{status:'available',effects}}]},b={...a,id:2,players:[{...a.players[0],consumables:{status:'available',effects:[{spellID:123,name:'Potion',casts:3}]}}]},c={...a,id:3,players:[{...a.players[0],consumables:null}]};
+ const p=Battle.raidModel([a,b,c]).rows[0];assert.equal(p.chemistryCount,2);assert.equal(p.flaskCount,1);assert.equal(p.consumables.effects.find(e=>e.spellID===123).casts,5);assert.equal(p.consumables.effects.find(e=>e.spellID===17626).activeAtStart,true);const html=Battle.raidSummary([a,b,c]);assert.match(html,/2ч фласка/);assert.match(html,/На старте/);assert.match(html,/В бою/);assert.match(html,/×5/);
+});

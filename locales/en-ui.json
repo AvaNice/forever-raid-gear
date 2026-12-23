@@ -622,5 +622,6 @@
   "Результаты по отдельным боям": "Results by fight",
   "Босс / бой": "Boss / fight",
   "Открыть бой →": "Open fight →",
-  "DPS и HPS — с учётом времени участия в боях. Parse — средний по убийствам: HPS для лекарей, DPS для остальных.": "DPS and HPS are weighted by time in combat. Parse is averaged across kills: HPS for healers, DPS for everyone else."
+  "DPS и HPS — с учётом времени участия в боях. Parse — средний по убийствам: HPS для лекарей, DPS для остальных.": "DPS and HPS are weighted by time in combat. Parse is averaged across kills: HPS for healers, DPS for everyone else.",
+  "Результаты боя": "Fight results"
 }

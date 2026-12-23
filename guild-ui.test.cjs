@@ -79,3 +79,9 @@ test('Item level uses a 40 to 80 axis while Parse remains zero to one hundred',(
 test('Raid performance sorting survives copied overview URLs',()=>{
  View.applyRoute({parts:['guild','review','abc'],params:{performanceSort:'parse',performanceDirection:'asc'}});const r=View.captureRoute();assert.equal(r.params.performanceSort,'parse');assert.equal(r.params.performanceDirection,'asc');
 });
+
+
+test('Individual fight links preserve independently collapsed sections, including all closed',()=>{
+ for(const panels of ['results,targets','']){View.applyRoute({parts:['guild','fights','abc','2'],params:{panels}});assert.equal(View.captureRoute().params.panels,panels);}
+ View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battlePanels.length,3);
+});

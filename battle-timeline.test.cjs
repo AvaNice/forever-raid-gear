@@ -21,6 +21,7 @@ test('Zoom, reverse brushes and bounds stay on the shared combat clock',()=>{
 });
 test('Per-fight routes retain actor selections, hidden abilities and exact zoom without cross-fight leakage',()=>{
  T.restore('abc:1',{tlPlayers:'2',tlBosses:'3',tlHidden:'3:10',tlFrom:'1000',tlTo:'4000'});
+ assert.equal(T.capture('abc:1').tlPlayers,'2');assert.equal(T.capture('abc:1').tlFrom,'1000');
  // Mount initializes restored controls even before event files have been collected.
  const root={isConnected:true,innerHTML:'',querySelector:()=>null,querySelectorAll:()=>[]};T.mount(root,f,report);const route=T.capture('abc:1');assert.equal(route.tlPlayers,'2');assert.equal(route.tlHidden,'3:10');assert.equal(route.tlFrom,1000);assert.match(root.innerHTML,/очереди сбора/);assert.match(root.innerHTML,/Весь бой/);assert.match(root.innerHTML,/&lt;Player&gt;/);assert.equal(T.capture('abc:other').tlPlayers,undefined);
 });
@@ -32,4 +33,9 @@ test('Loaded packets render real ability tracks; player selection and zoom updat
 
 test('Pointer drag applies one shared time window instead of selecting an event',()=>{
  const plot={getBoundingClientRect:()=>({left:100,width:1000})},root={isConnected:true,innerHTML:'',querySelector:()=>null,querySelectorAll:()=>[],setPointerCapture(){},hasPointerCapture:()=>false};const fight={...f,id:9};T.mount(root,fight,report);root.onpointerdown({button:0,pointerId:1,clientX:200,target:{closest:selector=>selector==='.tl-plot'?plot:null}});root.onpointerup({pointerId:1,clientX:600});const route=T.capture('abc:9');assert.equal(route.tlFrom,6000);assert.equal(route.tlTo,30000);assert.equal(route.tlEvent,undefined);
+});
+
+
+test('Enemy tracks default to enemy actions rather than debuffs applied by raid members',()=>{
+ const m=T.model(packet([[100,'applydebuff',1,3,20],[500,'removedebuff',1,3,20],[1000,'cast',3,1,10]]),f),s={bosses:[3],players:[],kinds:new Set(['cast','effect']),ticks:false};assert.equal(T.tracks(m.entries,s).length,1);s.bossEffects=true;assert.equal(T.tracks(m.entries,s).length,2);
 });

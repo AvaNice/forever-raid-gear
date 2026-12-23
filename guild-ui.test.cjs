@@ -84,7 +84,7 @@ test('Raid performance sorting survives copied overview URLs',()=>{
 
 test('Individual fight links preserve independently collapsed sections, including all closed',()=>{
  for(const panels of ['results,targets','']){View.applyRoute({parts:['guild','fights','abc','2'],params:{panels}});assert.equal(View.captureRoute().params.panels,panels);}
- View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battlePanels.length,4);assert.ok(View.state.battlePanels.includes('timeline'));
+ View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battlePanels.length,5);assert.ok(View.state.battlePanels.includes('timeline'));
 });
 
 

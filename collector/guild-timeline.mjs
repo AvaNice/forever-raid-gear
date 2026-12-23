@@ -7,7 +7,7 @@ export const timelineQuery='query($code:String!,$fight:Int!,$start:Float!,$end:F
 export const timelineRequest=(r,f,p)=>({query:timelineQuery,variables:{code:r.code,fight:f.id,start:p.nextPageTimestamp??f.startTime,end:f.endTime,filter:eventTypes.map(type=>`type = "${type}"`).join(' OR ')}});
 export function newTimeline(r,f){return {version:timelineVersion,reportCode:r.code,fightID:f.id,startTime:f.startTime,endTime:f.endTime,durationMs:f.durationMs,status:'partial',nextPageTimestamp:f.startTime,actors:r.masterData?.actors??[],abilities:r.masterData?.abilities??[],initialAuras:[],events:[]};}
 // Tuple fields: relative time, type, source, target, ability, amount, extra ability,
-// stacks, periodic tick, hit type, source instance, target instance. Keep identical
+// stacks, periodic tick, hit type, source instance, target instance, miss type. Keep identical
 // hits: several real hits can have exactly the same timestamp and amount.
 export function appendTimelinePage(p,f,page,now=new Date().toISOString()){
  if(!Array.isArray(page?.data))throw Error('Missing timeline events');
@@ -17,7 +17,7 @@ export function appendTimelinePage(p,f,page,now=new Date().toISOString()){
   if(e.type==='combatantinfo'){for(const a of e.auras??[]){const id=a.ability??a.abilityGameID??a.guid;if(Number.isFinite(id))p.initialAuras.push({actorID:e.sourceID??e.targetID,abilityID:id,sourceID:a.source,stacks:a.stacks});}continue;}
   if(!eventTypes.includes(e.type))continue;
   const amount=Number.isFinite(e.amount)?e.amount:Number.isFinite(e.resourceChange)?e.resourceChange:null;
-  const row=[e.timestamp-f.startTime,e.type,e.sourceID??null,e.targetID??null,e.abilityGameID??e.ability?.guid??0,amount,e.extraAbilityGameID??null,e.stack??null,e.tick===true?1:null,e.hitType??null,e.sourceInstance??null,e.targetInstance??null];while(row.at(-1)===null)row.pop();p.events.push(row);
+  const row=[e.timestamp-f.startTime,e.type,e.sourceID??null,e.targetID??null,e.abilityGameID??e.ability?.guid??0,amount,e.extraAbilityGameID??null,e.stack??null,e.tick===true?1:null,e.hitType??null,e.sourceInstance??null,e.targetInstance??null,e.missType??null];while(row.at(-1)===null)row.pop();p.events.push(row);
  }
  p.nextPageTimestamp=next??null;p.status=next==null?'available':'partial';p.updatedAt=now;
  return p;

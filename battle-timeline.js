@@ -8,7 +8,7 @@ globalThis.BattleTimeline=(()=>{
  const key=f=>f.reportCode+':'+f.id;
  const categories={cast:'Применения',consumable:'Расходники',effect:'Баффы и дебаффы',damage:'Урон',heal:'Лечение',utility:'Диспелы и прочее',resource:'Ресурсы'};
  const eventNames={begincast:'Начало каста',cast:'Применение',damage:'Урон',heal:'Лечение',applybuff:'Получен бафф',applydebuff:'Получен дебафф',removebuff:'Бафф снят',removedebuff:'Дебафф снят',dispel:'Диспел',interrupt:'Прерывание',death:'Смерть',resurrect:'Воскрешение',summon:'Призыв',resourcechange:'Изменение ресурса',miss:'Промах',steal:'Похищение эффекта',aurabroken:'Эффект прерван'};
- const decode=row=>({time:row[0],type:row[1],sourceID:row[2],targetID:row[3],abilityID:Number.isFinite(row[4])?row[4]:0,amount:Number.isFinite(row[5])?row[5]:null,extraAbilityID:Number.isFinite(row[6])?row[6]:null,stack:row[7],tick:row[8]===1,hitType:row[9],sourceInstance:row[10],targetInstance:row[11]});
+ const decode=row=>({time:row[0],type:row[1],sourceID:row[2],targetID:row[3],abilityID:Number.isFinite(row[4])?row[4]:0,amount:Number.isFinite(row[5])?row[5]:null,extraAbilityID:Number.isFinite(row[6])?row[6]:null,stack:row[7],tick:row[8]===1,hitType:row[9],sourceInstance:row[10],targetInstance:row[11],missType:row[12]});
  function model(packet,f){
   const raw=packet.events.map((row,index)=>({...decode(row),index})),entries=[],pending=new Map(),auras=new Map(),consumables=new Map();
   for(const p of f.players??[])for(const e of p.consumables?.effects??[])consumables.set(e.spellID,e);
@@ -85,5 +85,5 @@ globalThis.BattleTimeline=(()=>{
   }
   render();load(f).then(p=>{packet=p;render();}).catch(()=>{error=true;render();});
  }
- return {model,tracks,windowRange,zoom,brush,restore,capture,eventURL,mount};
+ return {model,tracks,windowRange,zoom,brush,restore,capture,eventURL,mount,load,decode};
 })();

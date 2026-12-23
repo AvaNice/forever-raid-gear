@@ -74,3 +74,8 @@ test('Overall history ignores raid, boss, specialization and result filters; ear
 test('Item level uses a 40 to 80 axis while Parse remains zero to one hundred',()=>{
  const f=fight(10000);f.players[0].itemLevel=62;f.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:80}}};View.state.selected='one';const html=View.resultsChart([f]);assert.match(html,/class="guild-level-dot"[^>]*cy="102"/);assert.match(html,/guild-level-axis" x="42"[^>]*>40</);assert.match(html,/guild-level-axis[^>]*>60</);assert.match(html,/guild-level-axis[^>]*>80</);assert.match(html,/<text x="681"[^>]*>100%<\/text>/);
 });
+
+
+test('Raid performance sorting survives copied overview URLs',()=>{
+ View.applyRoute({parts:['guild','review','abc'],params:{performanceSort:'parse',performanceDirection:'asc'}});const r=View.captureRoute();assert.equal(r.params.performanceSort,'parse');assert.equal(r.params.performanceDirection,'asc');
+});

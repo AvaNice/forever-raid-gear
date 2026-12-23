@@ -41,3 +41,13 @@ test('Mandatory dispels show class-compatible candidates and outcomes without cl
  const html=Battle.dispelEvidence(fight,e);assert.match(html,/&lt;Player&gt;/);assert.match(html,/Remove Lesser Curse/);assert.match(html,/Был мёртв всё окно/);assert.match(html,/Контроль разума/);assert.match(html,/не назначает ответственного/);assert.match(Battle.mechanicLink({...fight,startTime:1000,endTime:181000},e),/type=debuffs/);
  const check={kind:'target-limit',actualTargets:2,allowedTargets:1,extraTargets:1,directDamage:400,bleedDamage:600};assert.match(Battle.targetLimitEvidence(check),/лишних целей: 1/);assert.match(Battle.targetLimitEvidence(check),/кровотечение: 600/);
 });
+
+
+test('Raid results weight rates by participation time, use kill Parses by role and preserve missing data',()=>{
+ const record=value=>({version:6,timeframe:'Today',compare:'Parses',value});
+ const a={...fight,id:1,durationMs:60000,kill:true,players:[{...fight.players[0],key:'one',dps:100,hps:0,parses:{Today:{dps:record(80)}}},{...fight.players[1],key:'two',hps:400,parses:{Today:{dps:record(99),hps:record(60)}}}]};
+ const b={...fight,id:2,durationMs:180000,kill:false,players:[{...a.players[0],actorID:20,dps:200,parses:{Today:{dps:record(100)}}}],deaths:[{actorID:20,status:'review'}]};
+ const m=Battle.raidModel([a,b,a]);assert.equal(m.fights.length,2);assert.equal(m.kills,1);const one=m.rows.find(p=>p.key==='one'),two=m.rows.find(p=>p.key==='two');assert.equal(one.damage,42000);assert.equal(one.dps,175);assert.equal(one.parse,80);assert.equal(one.deaths,2);assert.equal(one.early,2);assert.equal(two.parse,60);assert.equal(two.hps,400);assert.equal(two.attempts,1);
+ const missing=Battle.raidModel([{...a,deathsComplete:false,players:[{...a.players[0],dps:null,hps:null,parses:null}]}]).rows[0];assert.equal(missing.damage,null);assert.equal(missing.dps,null);assert.equal(missing.parse,null);assert.equal(missing.deaths,null);
+ const html=Battle.raidSummary([a,b],{sort:'parse'});assert.match(html,/Результаты рейда/);assert.match(html,/Средний Parse %/);assert.match(html,/&lt;Player&gt;/);assert.match(html,/data-raid-performance-sort/);assert.ok(html.includes('#/guild/fights/abc/1'));
+});

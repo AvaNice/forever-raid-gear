@@ -100,3 +100,11 @@ test('Lockout URLs round-trip for players and fights while legacy links to a spe
 test('Lockout selector offers All and explicit dates without duplicate caption or relative labels',()=>{
  View.state.lockout='current';const html=View.lockoutControls('guildLockout');assert.match(html,/>Все</);assert.doesNotMatch(html,/Текущее КД|Прошлое КД|Общее|<small>|optgroup/);assert.match(html,/value="20[0-9-]+" selected/);View.state.lockout='2026-01-07';assert.match(View.lockoutControls('guildLockout'),/value="2026-01-07" selected/);
 });
+
+
+test('Class search accepts Russian and English independently of display language',()=>{
+ for(const [en,ru]of [['Warlock','чернокнижник'],['Priest','жрец'],['Mage','маг'],['Rogue','разбойник'],['Warrior','воин'],['Hunter','охотник'],['Shaman','шаман'],['Druid','друид'],['Paladin','паладин']]){const p={name:'Test Player',className:en};assert.equal(View.matchesPlayer(p,ru),true);assert.equal(View.matchesPlayer(p,en.toUpperCase()),true);assert.equal(View.matchesPlayer(p,'Player'),true);}assert.equal(View.matchesPlayer({name:'Other',className:'Mage'},'жрец'),false);
+});
+test('Opening the guild section afresh chooses the current lockout',()=>{
+ const index=View.state.index;try{View.state.index=null;View.state.lockout='2026-12-09';View.openCurrent();assert.equal(View.state.lockout,'current');assert.equal(View.state.fight,null);}finally{View.state.index=index;}
+});

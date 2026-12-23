@@ -17,7 +17,7 @@ globalThis.ItemTooltips=(()=>{
     const level=fallback.level||meta?.itemLevel;
     if(level)lines.push(`<div class="tt-gold">Уровень предмета ${esc(level)}${fallback.level?' · в логе':''}</div>`);
     if(!meta){
-      lines.push(`<p class="tt-note">${fallback.demo?'Демонстрационный предмет. Реальные характеристики недоступны.':'Характеристики ещё не загружены из базы.'}</p>`);
+      lines.push(`<p class="tt-note">Характеристики ещё не загружены из базы.</p>`);
       if(/^\d+$/.test(String(id)))lines.push(`<div class="tt-note">ID ${esc(id)}</div>`);
       return lines.join('');
     }
@@ -59,7 +59,7 @@ globalThis.ItemTooltips=(()=>{
   function show(element,event){
     clearTimeout(timer);if(anchor&&anchor!==element)anchor.removeAttribute('aria-describedby');
     anchor=element;pointer=event&&event.type.startsWith('pointer')?{x:event.clientX,y:event.clientY}:null;
-    box.innerHTML=html(element.dataset.tooltipItem,{name:element.dataset.tooltipName,level:Number(element.dataset.tooltipLevel)||null,slot:element.dataset.tooltipSlot,rank:Number(element.dataset.tooltipRank)||0,demo:element.dataset.tooltipDemo==='true'});
+    box.innerHTML=html(element.dataset.tooltipItem,{name:element.dataset.tooltipName,level:Number(element.dataset.tooltipLevel)||null,slot:element.dataset.tooltipSlot,rank:Number(element.dataset.tooltipRank)||0});
     box.hidden=false;element.setAttribute('aria-describedby','item-tooltip');position();
   }
   function target(event){if(event.target.closest?.('.item-row .item-arrow'))return null;return event.target.closest?.('button[data-tooltip-item]')??event.target.closest?.('[data-tooltip-item]')??event.target.closest?.('button')?.querySelector('[data-tooltip-item]');}

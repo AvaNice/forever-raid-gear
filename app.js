@@ -37,66 +37,34 @@ const slots = [
   ['offhand','Левая рука','M12 3l8 3v7c0 5-8 9-8 9s-8-4-8-9V6z M12 6v12 M7 10h10'],
   ['relic','Реликвия','M6 4h12v16H6z M9 8h6 M9 12h6 M9 16h4']
 ];
-const bases = {
-  shirt:['Льняная рубашка','Рубашка странника','Шёлковая рубашка','Рубашка дозорного'],
-  tabard:['Гербовая накидка гильдии','Накидка искателя','Накидка хранителя','Накидка стража'],
-  relic:['Манускрипт хранителя','Тотем рассвета','Идол древнего леса','Реликвия стража'],
-  head:['Корона стража','Шлем рассвета','Капюшон древних','Венец сумерек'],
-  neck:['Ожерелье вечного хранителя','Подвеска звёздного света','Цепь забытой клятвы','Талисман рассвета'],
-  shoulders:['Наплечники защитника','Оплечье ночного дозора','Наплечники изгнанника','Мантия звёзд'],
-  back:['Плащ затихающей бури','Накидка полуночи','Плащ хранителя башни','Покров странника'],
-  chest:['Нагрудник нерушимой клятвы','Одеяние сумерек','Броня ночного стража','Кираса рассвета'],
-  wrists:['Наручи древнего ордена','Браслеты лунного света','Наручи хранителя','Поручи изгнанника'],
-  hands:['Рукавицы последнего стража','Перчатки звёздочёта','Перчатки рассвета','Рукавицы клятвы'],
-  waist:['Пояс несгибаемой воли','Кушак ночного ветра','Ремень искателя','Пояс башенного стража'],
-  legs:['Поножи вечного дозора','Штаны звёздного пути','Поножи рассвета','Одеяние хранителя'],
-  feet:['Сапоги безмолвного шага','Башмаки странника','Сапоги ночного стража','Ступени рассвета'],
-  rings:['Кольцо вечной клятвы','Печать забытого короля','Перстень ночного неба','Кольцо звёздного света'],
-  trinkets:['Песочные часы вечности','Компас звёздочёта','Осколок ночи','Символ нерушимой воли'],
-  weapon:['Клинок хранителя','Молот рассвета','Посох звёздочёта','Острие сумерек'],
-  offhand:['Щит нерушимой клятвы','Фолиант звёздочёта','Клинок ночного ветра','Сфера рассвета']
-};
-const names=['Aurelion','Dawnkeeper','Solvair','Ashwarden','Luminar','Thalorin','Vespera','Goldcrest','Eldaris','Moonveil','Kaelwyn','Ironvow','Seraphis','Raventhorn','Velorian'];
-const guilds=['Last Ember','Dawn Patrol','Nightfall','Silver Covenant','Evermore'];
-const realms=['Everlook','Silvermoon','Ravencrest'];
 const state={classIndex:0,specIndex:0,raid:0,boss:0,slot:'neck',tab:'gear',sampleSize:20,playerPanel:'gear',talentTree:null,detail:'player',player:0,item:null};
 try{const saved=Number(localStorage.getItem('forever-gear-sample-size'));if(Number.isInteger(saved)&&saved>=1)state.sampleSize=Math.min(20,saved);}catch{}
 let roster=[];
-let liveDataset=null;
+let liveDataset=null,liveStatus='loading',liveRequest=null;
 const snapshotRequests=new Map();
 const raidPlanState={bosses:new Map(),hours:4,attempts:1,threshold:30,excluded:new Set(),activeRequests:0,plan:null};
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function gearSampleSize(){return roster.filter(p=>p.equipment[state.slot]?.length).length;}
 function rankingMetric(){return (state.classIndex===0&&state.specIndex===1||state.classIndex===4&&state.specIndex<2||state.classIndex===5&&state.specIndex===2||state.classIndex===8&&state.specIndex===3)?'hps':'dps';}
 function metricLabel(){return rankingMetric().toUpperCase();}
-function scoreText(player){const score=Number(player.score??player[rankingMetric()]??(!liveDataset?player.dps:NaN));return Number.isFinite(score)?score.toLocaleString(globalThis.I18n?.locale??'ru-RU'):'—';}
+function scoreText(player){const score=Number(player.score??player[rankingMetric()]);return Number.isFinite(score)?score.toLocaleString(globalThis.I18n?.locale??'ru-RU'):'—';}
 function realSnapshot(){return liveDataset?.snapshots.find(s=>s.classIndex===state.classIndex&&s.specIndex===state.specIndex&&s.zoneID===raids[state.raid].zone&&s.encounterName===bosses[state.boss]&&(s.metric??'dps')===rankingMetric());}
 const $=id=>document.getElementById(id);
 function slotLabel(slot){return slot==='relic'&&![0,5,8].includes(state.classIndex)?'Дальний бой':slots.find(s=>s[0]===slot)[1];}
 function svg(slot){const path=slots.find(s=>s[0]===slot)[2];return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;}
 function itemMetadata(item){return liveDataset?.items?.[String(item.itemID??item.id)];}
 function qualityClass(item){const q=itemMetadata(item)?.quality;return ['poor','common','uncommon','rare','epic','legendary','artifact'].includes(q)?'q-'+q:'';}
-function tooltipAttrs(item){return `data-tooltip-item="${escapeHTML(item.itemID??item.id)}" data-tooltip-name="${item.name}" data-tooltip-level="${Number(item.itemLevel)||''}" data-tooltip-slot="${slotLabel(item.slot)}" data-tooltip-demo="${!liveDataset}"`;}
+function tooltipAttrs(item){return `data-tooltip-item="${escapeHTML(item.itemID??item.id)}" data-tooltip-name="${item.name}" data-tooltip-level="${Number(item.itemLevel)||''}" data-tooltip-slot="${slotLabel(item.slot)}"`;}
 function icon(item){const meta=itemMetadata(item);const url=meta?.iconURL??item.iconURL;const safeURL=typeof url==='string'&&/^https:\/\/(thewowdb\.com|render\.worldofwarcraft\.com|wow\.zamimg\.com)\//.test(url)?url:null;return `<span class="item-icon variant-${item.variant} ${qualityClass(item)}" ${tooltipAttrs(item)}>${svg(item.slot)}${safeURL?'<img src="'+escapeHTML(safeURL)+'" alt="" decoding="async" referrerpolicy="no-referrer">':''}</span>`;}
-function itemFor(slot,variant){return {id:`${state.classIndex}-${state.specIndex}-${slot}-${variant}`,slot,variant,name:bases[slot][variant],source:['Рейдовая добыча · пример','Изготовление · пример','Подземелье · пример','Репутация · пример'][variant]};}
 function generate(){
   if(liveDataset){
     const snapshot=realSnapshot();
     roster=(snapshot?.players??[]).filter(p=>p.rank<=state.sampleSize).map(player=>({...player,className:snapshot.className,rawName:player.name,name:escapeHTML(player.name),guild:escapeHTML(player.guild),realm:escapeHTML(player.realm),equipment:Object.fromEntries(slots.map(([slot])=>[slot,(player.equipment[slot]??[]).map(item=>({...item,name:escapeHTML(item.name),source:escapeHTML(item.source)}))]))}));
     if(typeof AppRoutes!=='undefined')AppRoutes.resolvePlayer();return;
   }
-  const seed=state.classIndex*7+state.specIndex*3+state.boss*5+state.raid*11;
-  roster=names.map((name,i)=>{
-    const equipment={};
-    slots.forEach(([slot],s)=>{
-      const n=(i*7+seed+s*3)%15;
-      const variant=n<9?0:n<12?1:n<14?2:3;
-      equipment[slot]=[itemFor(slot,variant)];
-      if(slot==='rings'||slot==='trinkets') equipment[slot].push(itemFor(slot,(variant+1+(i%2))%4));
-    });
-    return {rank:i+1,name:names[(i+seed)%15],guild:guilds[(i+seed)%5],realm:realms[(i+seed)%3],dps:Math.round(1840+seed*17+state.boss*36-i*37),equipment};
-  }).filter(p=>p.rank<=state.sampleSize);
+  roster=[];
 }
+
 function popularity(){
   const counts=new Map();
   roster.forEach((player,index)=>{
@@ -109,7 +77,7 @@ function popularity(){
   });
   return [...counts.values()].sort((a,b)=>b.players.length-a.players.length);
 }
-function setTab(tab){const top=['gear','players','consumables'].includes(tab);if(top)state.topTab=tab;state.tab=tab;if(top){generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();if(liveDataset)ensureSnapshot();}else renderMain();}
+function setTab(tab){const top=['gear','players','consumables'].includes(tab);if(top)state.topTab=tab;const previous=state.tab;state.tab=tab;if(tab==='guild'&&previous!=='guild'&&typeof GuildView!=='undefined')GuildView.openCurrent?.();if(top){generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();if(liveDataset)ensureSnapshot();}else renderMain();}
 function choosePlayer(index){if(typeof AppRoutes!=='undefined')AppRoutes.clearPendingItem();state.talentTree=null;state.player=index;state.detail='player';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});}
 function contextChanged(){state.talentTree=null;bosses=raids[state.raid].bosses;state.boss=Math.min(state.boss,bosses.length-1);state.player=0;state.item=null;state.detail='player';generate();render();if(liveDataset)ensureSnapshot();}
 async function fetchSnapshot(snapshot){
@@ -176,6 +144,8 @@ function render(){
   $('bosses').querySelectorAll('button').forEach(button=>button.onclick=()=>{state.boss=Number(button.dataset.boss);contextChanged();});
   renderMain();renderDetail();
 }
+function liveMessage(){return liveStatus==='error'?'<div class="empty-state" role="status"><h2>Не удалось загрузить данные</h2><p>Проверь соединение и попробуй ещё раз.</p><button type="button" data-live-retry>Повторить загрузку</button></div>':'<div class="empty-state" role="status" aria-live="polite"><h2>Загрузка данных…</h2><p>Загружаем реальные данные Warcraft Logs.</p></div>';}
+function bindLiveRetry(root){root.querySelectorAll('[data-live-retry]').forEach(button=>button.onclick=()=>loadLiveData());}
 function renderMain(){
  if(typeof AppRouter!=='undefined')AppRouter.refresh();
   $('sampleSize').value=String(state.sampleSize);$('sampleSizeValue').textContent='Топ '+state.sampleSize;
@@ -197,6 +167,7 @@ function renderMain(){
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
   if(guildMode){$('bossName').textContent='Гильдия I SHO';$('crumb').textContent='I SHO';$('heroHint').textContent='История игроков и разбор рейдов';if(typeof GuildView!=='undefined')GuildView.mount($('guildView'));return;}
+  if(!liveDataset){for(const id of ['items','players','consumables','raidPlanView']){$(id).innerHTML=liveMessage();bindLiveRetry($(id));}return;}
   if(planning){renderRaidPlan();return;}
   $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
   $('slots').querySelectorAll('button').forEach(button=>button.onclick=()=>{state.slot=button.dataset.slot;state.item=null;state.detail='player';renderMain();renderDetail();});
@@ -205,7 +176,7 @@ function renderMain(){
   const list=popularity();
   $('items').innerHTML=list.map(({item,players},i)=>`<div class="item-row ${String(state.item)===String(item.id)?'selected':''}" data-item="${i}" ${tooltipAttrs(item)}>${typeof ItemLinks!=='undefined'?ItemLinks.render(item,icon(item)):icon(item)}<span class="item-body">${typeof ItemLinks!=='undefined'?ItemLinks.render(item,item.name,`class="item-name ${qualityClass(item)}"`):`<span class="item-name ${qualityClass(item)}">${item.name}</span>`}<span class="item-meta">${item.itemLevel?'Уровень предмета '+item.itemLevel:slotLabel(item.slot)}</span><span class="bar"><span style="width:${players.length/Math.max(1,gearSampleSize())*100}%"></span></span></span><span class="item-count">${Math.round(players.length/Math.max(1,gearSampleSize())*100)}%<small>${players.length} из ${gearSampleSize()} с экипировкой</small></span><button class="item-arrow" type="button" aria-label="Показать игроков с ${item.name}">›</button></div>`).join('');
   $('items').querySelectorAll('[data-item]').forEach(button=>button.onclick=event=>{if(event.target.closest?.('a'))return;state.item=list[Number(button.dataset.item)].item.id;state.detail='item';renderMain();renderDetail();if(innerWidth<1180)$('inspector').scrollIntoView({behavior:'smooth',block:'start'});});
-  $('players').innerHTML=roster.map((p,i)=>`<button class="roster-row ${state.detail==='player'&&state.player===i?'selected':''}" data-player="${i}"><span class="rank">${String(p.rank).padStart(2,'0')}</span><span class="avatar" style="color:${classes[state.classIndex][1]}">${p.name[0]}</span><span class="player-info"><strong>${p.name}</strong><small>‹${p.guild}› · ${p.realm}</small></span><span class="score">${scoreText(p)}<small>${metricLabel()}${liveDataset?'':' · демо'}</small></span><span class="item-arrow">›</span></button>`).join('');
+  $('players').innerHTML=roster.map((p,i)=>`<button class="roster-row ${state.detail==='player'&&state.player===i?'selected':''}" data-player="${i}"><span class="rank">${String(p.rank).padStart(2,'0')}</span><span class="avatar" style="color:${classes[state.classIndex][1]}">${p.name[0]}</span><span class="player-info"><strong>${p.name}</strong><small>‹${p.guild}› · ${p.realm}</small></span><span class="score">${scoreText(p)}<small>${metricLabel()}</small></span><span class="item-arrow">›</span></button>`).join('');
   $('players').querySelectorAll('button').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.player)));
   if(liveDataset){
     if(!roster.length){const message='<div class="empty-state">'+(realSnapshot()?.players?.length?'Для выбранного топ-'+state.sampleSize+' игроки ещё не загружены.':'Для этой комбинации данные ещё не собраны.')+'</div>';$('items').innerHTML=message;$('players').innerHTML=message;}
@@ -217,11 +188,12 @@ function renderMain(){
 function renderDetail(){
  if(typeof AppRouter!=='undefined')AppRouter.refresh();
   if(typeof ItemTooltips!=='undefined')ItemTooltips.hide();
-  if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>Нет загруженных комплектов</h2><p>'+(snapshot?.players?.length?'В выбранном топ-'+state.sampleSize+' пока нет загруженных игроков.':snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 20 игроков с вещами, талантами и расходниками.')+'</p></div>';return;}
+  if(!liveDataset){$('inspector').innerHTML=liveMessage();bindLiveRetry($('inspector'));return;}
+  if(!roster.length){const snapshot=realSnapshot();$('inspector').innerHTML='<div class="empty-state"><h2>'+(snapshot?.dataFile&&!snapshot.players&&!snapshot.fetchError?'Загрузка данных…':'Нет загруженных комплектов')+'</h2><p>'+(snapshot?.players?.length?'В выбранном топ-'+state.sampleSize+' пока нет загруженных игроков.':snapshot?.fetchError?'Не удалось загрузить выборку. Выбери босса повторно, чтобы попробовать ещё раз.':snapshot?.dataFile&&snapshot.count?'Загружается выбранная выборка…':snapshot?.status==='empty'?'В доступном рейтинге этой специализации пока нет результатов.':'Эта выборка в очереди. Собираем до 20 игроков с вещами, талантами и расходниками.')+'</p></div>';return;}
   if(state.detail==='item'){
     const selected=popularity().find(x=>String(x.item.id)===String(state.item));
     if(!selected){state.detail='player';renderDetail();return;}
-    $('inspector').innerHTML=`<div class="inspector-head"><div class="eyebrow">КТО НОСИТ ЭТОТ ПРЕДМЕТ</div><div style="margin-top:20px">${icon(selected.item)}</div><h2 style="font-size:23px;color:var(--purple)">${selected.item.name}</h2><p class="description">${slotLabel(state.slot)} · ${selected.item.source}</p><span class="stat-chip">${selected.players.length} из ${gearSampleSize()} с экипировкой · ${Math.round(selected.players.length/Math.max(1,gearSampleSize())*100)}%</span></div><div class="inspector-label">ВЫБЕРИ ИГРОКА, ЧТОБЫ УВИДЕТЬ КОМПЛЕКТ</div>${selected.players.map(i=>{const p=roster[i];return `<button class="player-button" data-player="${i}"><span class="rank">#${p.rank}</span><span><strong>${p.name}</strong><small>‹${p.guild}›</small></span><span class="score">${scoreText(p)}</span><span>›</span></button>`;}).join('')}<p class="description">${liveDataset?'Экипировка из указанного боя Warcraft Logs.':'Игроки и экипировка вымышлены.'}</p>`;
+    $('inspector').innerHTML=`<div class="inspector-head"><div class="eyebrow">КТО НОСИТ ЭТОТ ПРЕДМЕТ</div><div style="margin-top:20px">${icon(selected.item)}</div><h2 style="font-size:23px;color:var(--purple)">${selected.item.name}</h2><p class="description">${slotLabel(state.slot)} · ${selected.item.source}</p><span class="stat-chip">${selected.players.length} из ${gearSampleSize()} с экипировкой · ${Math.round(selected.players.length/Math.max(1,gearSampleSize())*100)}%</span></div><div class="inspector-label">ВЫБЕРИ ИГРОКА, ЧТОБЫ УВИДЕТЬ КОМПЛЕКТ</div>${selected.players.map(i=>{const p=roster[i];return `<button class="player-button" data-player="${i}"><span class="rank">#${p.rank}</span><span><strong>${p.name}</strong><small>‹${p.guild}›</small></span><span class="score">${scoreText(p)}</span><span>›</span></button>`;}).join('')}<p class="description">Экипировка из указанного боя Warcraft Logs.</p>`;
     $('inspector').querySelectorAll('[data-player]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.player)));
     return;
   }
@@ -266,13 +238,14 @@ $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('play
 renderSpecs();generate();render();
 
 async function loadLiveData(){
-  if(location.protocol==='file:')return; // Browser local-file preview remains explicitly demo.
-  try{
+  if(liveRequest)return liveRequest;
+  if(location.protocol==='file:'){liveStatus='error';render();return;}
+  liveStatus='loading';render();
+  liveRequest=(async()=>{try{
     const response=await fetch('./data/live.json',{cache:'no-cache'});
-    if(response.status===404)return;
     if(!response.ok)throw Error('HTTP '+response.status);
     const data=await response.json();
-    if(data.schemaVersion!==1||data.source!=='warcraftlogs'||!Array.isArray(data.snapshots)||!data.snapshots.length)throw Error('Unsupported live dataset');
+    if(data.schemaVersion!==1||data.source!=='warcraftlogs'||!Array.isArray(data.snapshots)||!data.snapshots.length||!Array.isArray(data.catalog))throw Error('Unsupported live dataset');
     for(const snapshot of data.snapshots){for(const player of snapshot.players??[]){if(!/^https:\/\/forever\.warcraftlogs\.com\/reports\/[a-zA-Z0-9]+#fight=[0-9]+$/.test(player.reportURL))throw Error('Invalid source link');}}
     liveDataset=data;
     if(typeof ItemTooltips!=='undefined')ItemTooltips.configure(data.items);
@@ -280,11 +253,12 @@ async function loadLiveData(){
     for(const raid of raids){const zone=data.catalog.find(z=>z.id===raid.zone);if(zone?.encounters?.length)raid.bosses=zone.encounters.map(e=>e.name);}
     const first=data.snapshots.find(s=>s.count>0||s.players?.length)??data.snapshots[0];state.raid=raids.findIndex(r=>r.zone===first.zoneID);state.classIndex=first.classIndex;state.specIndex=first.specIndex;
     state.boss=raids[state.raid].bosses.indexOf(first.encounterName);
-    generate(); // Discard demo equipment even when live data arrives while guild history is open.
+    liveStatus='ready';generate();
     $('classSelect').value=String(state.classIndex);renderSpecs();$('specSelect').value=String(state.specIndex);$('raidSelect').value=String(state.raid);
     document.querySelector('.demo-caption').textContent='Обновлено: '+new Date(data.generatedAt).toLocaleString(globalThis.I18n?.locale??'ru-RU');
     document.querySelector('#playersView .section-heading p').textContent='Один лучший результат на персонажа · Warcraft Logs';
     if(typeof AppRoutes==='undefined'||!AppRoutes.reapply())contextChanged();
-  }catch(error){document.querySelector('.demo-caption').textContent='Реальные данные не загружены · показана демонстрация';console.warn('Live dataset unavailable; demo remains labeled.');}
+  }catch(error){liveDataset=null;liveStatus='error';roster=[];document.querySelector('.demo-caption').textContent='Не удалось загрузить данные';render();}})();
+  try{await liveRequest;}finally{liveRequest=null;}
 }
 loadLiveData();

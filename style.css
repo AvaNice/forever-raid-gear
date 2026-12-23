@@ -85,3 +85,5 @@ body{padding:0;background:#1b1b16;background-image:none}.window{border:0;border-
 .battle-panel>div>.battle-detail,.battle-panel>div>.mechanic-review,.battle-panel>div>.battle-targets{border:0;background:transparent;box-shadow:none;padding:0}.battle-panel .mechanic-review>.section-heading h3,.battle-panel .mechanic-review>h3,.battle-panel .battle-targets>h3{display:none}.battle-panel .mechanic-review>.section-heading{justify-content:flex-end;margin:0 0 10px}
 
 .guild-profile-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}.guild-profile-heading>h2{margin-top:10px}.guild-lockout-control{display:grid;gap:5px;margin:0;min-width:250px;max-width:340px;color:#c4b183;font-size:11px}.guild-lockout-control select{font-size:13px;height:34px}.guild-lockout-control small{font-size:11px;color:#b8a67e}.battle-period{display:flex;justify-content:flex-end;margin:0 0 15px}@media(max-width:600px){.guild-profile-heading{gap:8px}.guild-lockout-control{width:100%;min-width:0;max-width:none}.battle-period{display:block}}
+
+.guild-detail-graphs{grid-template-columns:minmax(0,1fr)}

@@ -4,8 +4,8 @@ function fixture(hash=''){
  const events={},documentEvents={},elements=new Map(),history=[],microtasks=[],timers=[];
  const element=()=>({innerHTML:'',textContent:'',hidden:false,style:{},value:'',nextElementSibling:{textContent:''},querySelector(){return null;},classList:{toggle(){}},setAttribute(){},querySelectorAll(){return[]},scrollIntoView(){},append(){}});
  const location={hash,protocol:'file:'};
- const context=vm.createContext({URLSearchParams,console,setInterval:()=>1,fetch:()=>new Promise(()=>{}),location,innerWidth:1400,queueMicrotask:fn=>microtasks.push(fn),setTimeout:fn=>timers.push(fn),addEventListener:(key,fn)=>events[key]=fn,history:Object.fromEntries(['pushState','replaceState'].map(method=>[method,(_,__,hash)=>{location.hash=hash;history.push({method,hash});}])),document:{addEventListener:(key,fn)=>documentEvents[key]=fn,querySelector:element,querySelectorAll:()=>[],createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}}});
- vm.runInContext(source('router.js'),context);vm.runInContext(source('raid-plan.js'),context);vm.runInContext(source('guild-lockouts.js'),context);vm.runInContext(source('guild-ui.js'),context);vm.runInContext(source('app.js'),context);vm.runInContext(source('app-routes.js'),context);
+ const context=vm.createContext({URLSearchParams,makeTestPlayers:require('./test-fixtures.cjs').makePlayers,console,setInterval:()=>1,fetch:()=>new Promise(()=>{}),location,innerWidth:1400,queueMicrotask:fn=>microtasks.push(fn),setTimeout:fn=>timers.push(fn),addEventListener:(key,fn)=>events[key]=fn,history:Object.fromEntries(['pushState','replaceState'].map(method=>[method,(_,__,hash)=>{location.hash=hash;history.push({method,hash});}])),document:{addEventListener:(key,fn)=>documentEvents[key]=fn,querySelector:element,querySelectorAll:()=>[],createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}}});
+ vm.runInContext(source('router.js'),context);vm.runInContext(source('raid-plan.js'),context);vm.runInContext(source('guild-lockouts.js'),context);vm.runInContext(source('guild-ui.js'),context);vm.runInContext(source('app.js'),context);vm.runInContext('const fixturePlayers=makeTestPlayers(slots.map(s=>s[0]));',context);vm.runInContext(source('app-routes.js'),context);
  const flushMicrotasks=()=>{while(microtasks.length)microtasks.shift()();};const flush=()=>{flushMicrotasks();while(timers.length){timers.shift()();flushMicrotasks();}};flush();
  return {context,location,history,events,documentEvents,flush,flushMicrotasks,elements,run:code=>vm.runInContext(code,context)};
 }
@@ -16,7 +16,7 @@ test('Routes safely roundtrip Unicode, reserved characters and empty planner sel
 test('Top deep links restore class, specialization, boss, sample, slot and talents after real data loads',()=>{
  const f=fixture('#/top/players?class=hunter&spec=marksmanship&raid=3001&boss=Onyxia&top=17&slot=weapon&player=2&panel=talents&tree=1');
  assert.equal(f.run('state.classIndex'),2);assert.equal(f.run('state.specIndex'),1);assert.equal(f.run('raids[state.raid].zone'),3001);assert.equal(f.run('state.sampleSize'),17);assert.equal(f.run('state.playerPanel'),'talents');
- f.run("liveDataset={catalog:[],snapshots:[{zoneID:3001,encounterName:'Onyxia',classIndex:2,specIndex:1,players:[{...roster[0],rank:1},{...roster[1],rank:2}]}]};AppRoutes.reapply()");f.flush();assert.equal(f.run('state.player'),1);assert.equal(f.run('state.talentTree'),1);assert.match(f.location.hash,/class=hunter/);
+ f.run("liveDataset={catalog:[],snapshots:[{zoneID:3001,encounterName:'Onyxia',classIndex:2,specIndex:1,players:[{...fixturePlayers[0],rank:1},{...fixturePlayers[1],rank:2}]}]};AppRoutes.reapply()");f.flush();assert.equal(f.run('state.player'),1);assert.equal(f.run('state.talentTree'),1);assert.match(f.location.hash,/class=hunter/);
 });
 test('Navigation pushes history and Back restores the previous screen without another push',()=>{
  const f=fixture();f.run("setTab('players')");f.documentEvents.click();f.flush();const previous=f.location.hash;assert.match(previous,/#\/top\/players/);assert.equal(f.history.at(-1).method,'pushState');
@@ -41,7 +41,7 @@ test('Planner links restore durations, selection, individual attempts and exclud
 
 test('A populated guild profile renders and retains a deep-linked fight',()=>{
  const f=fixture('#/guild/players/name?realm=pvp&fight=abc:7');const host=f.elements.get('guildView');host.querySelector=selector=>selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
- f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.equal(f.run('GuildView.state.fight'),'abc:7');
+ f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.equal((host.innerHTML.match(/<h3>Parse % и ilvl/g)??[]).length,1);
 });
 
 test('A click render waits until bubbling ends before committing its history entry',()=>{
@@ -50,10 +50,10 @@ test('A click render waits until bubbling ends before committing its history ent
  f.documentEvents.click();f.flush();assert.equal(f.history.at(-1).method,'pushState');assert.match(f.location.hash,/#\/top\/players/);
 });
 
-test('A selected item survives the demo placeholder until the live snapshot arrives',()=>{
+test('A selected item survives the loading placeholder until the live snapshot arrives',()=>{
  const f=fixture('#/top/items?class=paladin&spec=protection&raid=3002&slot=chest&item=226992');
  assert.match(f.location.hash,/item=226992/);
- f.run("liveDataset={catalog:[],snapshots:[{zoneID:3002,encounterName:bosses[0],classIndex:0,specIndex:0,players:[{...roster[0],equipment:{chest:[{id:226992,itemID:226992,slot:'chest',name:'Soulforge Chestguards'}]}}]}]};AppRoutes.reapply()");f.flush();
+ f.run("liveDataset={catalog:[],snapshots:[{zoneID:3002,encounterName:bosses[0],classIndex:0,specIndex:0,players:[{...fixturePlayers[0],equipment:{chest:[{id:226992,itemID:226992,slot:'chest',name:'Soulforge Chestguards'}]}}]}]};AppRoutes.reapply()");f.flush();
  assert.equal(f.run('state.detail'),'item');assert.match(f.elements.get('inspector').innerHTML,/Soulforge Chestguards/);assert.match(f.location.hash,/item=226992/);
  f.run('choosePlayer(0)');f.documentEvents.click();f.flush();assert.ok(!f.location.hash.includes('item=226992'));
 });

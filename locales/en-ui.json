@@ -634,5 +634,10 @@
   "За выбранное КД отчётов пока нет.": "No reports for this lockout yet.",
   "История за выбранное КД": "History for the selected lockout",
   "По выбранному периоду · проверено боёв:": "Selected period · fights checked:",
-  "Все": "All"
+  "Все": "All",
+  "Имя или класс": "Name or class",
+  "Загрузка данных…": "Loading data…",
+  "Загружаем реальные данные Warcraft Logs.": "Loading real Warcraft Logs data.",
+  "Не удалось загрузить данные": "Failed to load data",
+  "Проверь соединение и попробуй ещё раз.": "Check your connection and try again."
 }

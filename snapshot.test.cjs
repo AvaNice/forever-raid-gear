@@ -1,10 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 function fixture(){
  const elements=new Map();const element=()=>({innerHTML:'',textContent:'',hidden:false,style:{},value:'',nextElementSibling:{textContent:''},classList:{toggle(){}},setAttribute(){},querySelectorAll(){return[]},scrollIntoView(){},append(){}});
- const waiting=[];
+ const waiting=[];const makePlayers=require('./test-fixtures.cjs').makePlayers;
  const context=vm.createContext({document:{querySelector:element,querySelectorAll:()=>[],createElement:element,getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id);}},innerWidth:1400,location:{protocol:'file:'},fetch:url=>new Promise(resolve=>waiting.push({url,resolve})),console});
  vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),context);
- vm.runInContext(`const fixturePlayer={...roster[0],name:'<test>',reportURL:'https://forever.warcraftlogs.com/reports/abc#fight=1'};liveDataset={generatedAt:'2026-12-18T00:00:00Z',snapshots:[0,1].map(specIndex=>({classIndex:0,specIndex,zoneID:3002,encounterID:3337,encounterName:bosses[0],className:'Paladin',metric:specIndex===1?'hps':'dps',count:1,dataFile:'snapshots/3002-3337-0-'+specIndex+'.json'}))};`,context);
+ context.fixtureTemplate=makePlayers(vm.runInContext('slots.map(s=>s[0])',context),1)[0];
+ vm.runInContext(`const fixturePlayer={...fixtureTemplate,name:'<test>',reportURL:'https://forever.warcraftlogs.com/reports/abc#fight=1'};liveDataset={generatedAt:'2026-12-18T00:00:00Z',snapshots:[0,1].map(specIndex=>({classIndex:0,specIndex,zoneID:3002,encounterID:3337,encounterName:bosses[0],className:'Paladin',metric:specIndex===1?'hps':'dps',count:1,dataFile:'snapshots/3002-3337-0-'+specIndex+'.json'}))};`,context);
  function answer(index,specIndex){waiting[index].resolve({ok:true,json:async()=>JSON.parse(vm.runInContext(`JSON.stringify({classIndex:0,specIndex:${specIndex},encounterID:3337,metric:${specIndex}===1?'hps':'dps',players:[{...fixturePlayer,score:1234,hps:1234}]})`,context))});}
  return {context,waiting,elements,answer};
 }
@@ -49,7 +50,7 @@ test('Popular item names are Wowhead links outside the roster selection button',
 });
 
 
-test('Returning from guild history replaces the demo roster, fetches the real cohort and renders item icons',async()=>{
+test('Returning from guild history fetches the real cohort and renders item icons',async()=>{
  const f=fixture();f.context.testIcon='https://wow.zamimg.com/images/wow/icons/large/inv_jewelry_necklace_01.jpg';
  vm.runInContext("liveDataset.items={123:{quality:'epic',iconURL:testIcon}};state.slot='neck';setTab('guild');state.player=10;setTab('gear');",f.context);
  assert.equal(f.waiting.length,1);assert.equal(vm.runInContext('roster.length',f.context),0);assert.ok(!f.elements.get('inspector').innerHTML.includes('Aurelion'));
@@ -57,4 +58,11 @@ test('Returning from guild history replaces the demo roster, fetches the real co
  f.waiting[0].resolve({ok:true,json:async()=>JSON.parse(vm.runInContext("JSON.stringify({classIndex:0,specIndex:0,encounterID:3337,metric:'dps',players:[{...fixturePlayer,rank:1,equipment:{...fixturePlayer.equipment,neck:[{id:123,itemID:123,slot:'neck',name:'Real necklace'}]}}]})",f.context))});await pending;
  assert.equal(vm.runInContext('roster[0].equipment.neck[0].itemID',f.context),123);assert.ok(f.elements.get('items').innerHTML.includes(f.context.testIcon));assert.ok(f.elements.get('inspector').innerHTML.includes(f.context.testIcon));assert.ok(f.elements.get('inspector').innerHTML.includes('&lt;test&gt;'));
  for(let i=0;i<3;i++)vm.runInContext("setTab('guild');setTab('gear');",f.context);await vm.runInContext('ensureSnapshot()',f.context);assert.equal(f.waiting.length,1);assert.ok(f.elements.get('items').innerHTML.includes(f.context.testIcon));
+});
+
+
+test('Initial loading and failed metadata requests never fabricate players, and retry loads real data',async()=>{
+ const f=fixture();vm.runInContext("location.protocol='https:';liveDataset=null;generate();",f.context);const pending=vm.runInContext('loadLiveData()',f.context);assert.equal(vm.runInContext('roster.length',f.context),0);assert.match(f.elements.get('items').innerHTML,/Загрузка данных/);assert.doesNotMatch(f.elements.get('inspector').innerHTML,/Aurelion|Dawnkeeper/);
+ f.waiting[0].resolve({ok:false,status:503});await pending;assert.match(f.elements.get('items').innerHTML,/Повторить загрузку/);assert.equal(vm.runInContext('roster.length',f.context),0);
+ const retry=vm.runInContext('loadLiveData()',f.context);assert.equal(f.waiting.length,2);f.waiting[1].resolve({ok:true,json:async()=>JSON.parse(vm.runInContext("JSON.stringify({schemaVersion:1,source:'warcraftlogs',generatedAt:'2026-12-23T00:00:00Z',catalog:[],snapshots:[{classIndex:0,specIndex:0,zoneID:3002,encounterID:3337,encounterName:bosses[0],count:1,players:[fixturePlayer]}]})",f.context))});await retry;assert.equal(vm.runInContext('roster.length',f.context),1);assert.ok(f.elements.get('inspector').innerHTML.includes('&lt;test&gt;'));
 });

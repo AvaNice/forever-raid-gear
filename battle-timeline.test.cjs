@@ -39,3 +39,10 @@ test('Pointer drag applies one shared time window instead of selecting an event'
 test('Enemy tracks default to enemy actions rather than debuffs applied by raid members',()=>{
  const m=T.model(packet([[100,'applydebuff',1,3,20],[500,'removedebuff',1,3,20],[1000,'cast',3,1,10]]),f),s={bosses:[3],players:[],kinds:new Set(['cast','effect']),ticks:false};assert.equal(T.tracks(m.entries,s).length,1);s.bossEffects=true;assert.equal(T.tracks(m.entries,s).length,2);
 });
+
+test('Hide all includes filtered abilities; individual tracks can be restored before showing all',async()=>{
+ const data=packet([[100,'cast',3,1,10],[200,'cast',1,3,20],[300,'resourcechange',1,1,30,5]]),context=vm.createContext({fetch:async()=>({ok:true,json:async()=>data})});vm.runInContext(source,context);const timeline=context.BattleTimeline,root={isConnected:true,innerHTML:'',querySelector:()=>null,querySelectorAll:()=>[]};timeline.restore('abc:1',{tlPlayers:'1',tlKinds:'cast'});timeline.mount(root,{...f,timeline:{file:'timelines/abc-1.json'}},report);await new Promise(resolve=>setImmediate(resolve));
+ root.onclick({target:{closest:()=>({dataset:{tlAction:'hide-all'}})}});assert.deepEqual(timeline.capture('abc:1').tlHidden.split(',').sort(),['1:20','1:30','3:10']);assert.doesNotMatch(root.innerHTML,/data-tl-hide=/);
+ root.onchange({target:{dataset:{tlAbility:'1:20'},checked:true}});assert.match(root.innerHTML,/data-tl-hide="1:20"/);assert.doesNotMatch(root.innerHTML,/data-tl-hide="3:10"/);
+ root.onclick({target:{closest:()=>({dataset:{tlAction:'show-all'}})}});assert.equal(timeline.capture('abc:1').tlHidden,undefined);assert.equal(timeline.capture('abc:1').tlKinds,'cast');
+});

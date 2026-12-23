@@ -94,3 +94,4 @@ body{padding:0;background:#1b1b16;background-image:none}.window{border:0;border-
 .tl-debuff rect{fill:#80609a;stroke:#bf9cd6}.tl-open rect{stroke-dasharray:3 2}
 
 .tl-actor-group{min-width:650px}.tl-boss-group{scrollbar-width:none}.tl-boss-group::-webkit-scrollbar{display:none}@media(max-width:700px){.tl-actor-group{min-width:580px}}
+.tl-ability-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.tl-row-label [data-tl-hide]{font-size:17px;line-height:1;min-width:20px}

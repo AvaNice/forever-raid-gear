@@ -542,5 +542,9 @@
   "Цели считаются отдельно на каждом применении. Тики кровотечения не увеличивают число применений. Урон показан по всем задетым целям, включая основную.": "Targets are counted separately for each application. Bleed ticks do not count as additional applications. Damage includes every affected target, including the primary target.",
   "Обязательные диспелы для разбора": "Mandatory dispels to review",
   "Веер ножей проверяется по каждому применению; допустима одна задетая цель. Тики кровотечения не считаются новыми применениями.": "Fan of Knives is checked per application, with one affected target allowed. Bleed ticks are not separate applications.",
-  "Tortured Mind снимается как проклятие: при истечении наступает контроль разума. Урон по диспелящему Soul Rip исключён из побочного урона.": "Tortured Mind requires curse removal; expiry causes mind control. Soul Rip damage to its dispeller is excluded from collateral damage."
+  "Tortured Mind снимается как проклятие: при истечении наступает контроль разума. Урон по диспелящему Soul Rip исключён из побочного урона.": "Tortured Mind requires curse removal; expiry causes mind control. Soul Rip damage to its dispeller is excluded from collateral damage.",
+  "Получено урона": "Damage received",
+  "Урон группе": "Collateral damage",
+  "Вынос": "Carried effects",
+  "Дистанция": "Spacing"
 }

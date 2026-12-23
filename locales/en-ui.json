@@ -612,5 +612,7 @@
   "Получено урона механик": "Mechanic damage received",
   "Остальные механики": "More mechanics",
   "Эпизодов по загруженным правилам не найдено.": "No episodes found under the loaded rules.",
-  "Участие в эпизоде не назначает виновного. Пропущенный эффект указан у его цели, а не у предполагаемого диспелящего.": "Involvement does not assign blame. Missed removal is listed under the affected player, not an assumed dispeller."
+  "Участие в эпизоде не назначает виновного. Пропущенный эффект указан у его цели, а не у предполагаемого диспелящего.": "Involvement does not assign blame. Missed removal is listed under the affected player, not an assumed dispeller.",
+  "Бои с механиками для разбора": "Fights with mechanics to review",
+  "Участие в эпизоде не назначает виновного.": "Being involved in an incident does not assign blame."
 }

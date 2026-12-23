@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyzeMechanics,saveMechanicPage,mechanicFilter,needsMechanics,mechanicRequest} from './guild-mechanics.mjs';
+import {analyzeMechanics,saveMechanicPage,mechanicFilter,needsMechanics,mechanicRequest,mechanicAnalysisVersion} from './guild-mechanics.mjs';
 import {mechanicBosses,resolveMechanics,mechanicsVersion} from './mechanics-rules.mjs';
 const report={masterData:{abilities:[{gameID:11,name:'Entangling Roots'},{gameID:12,name:"Heaven's Wrath"},{gameID:13,name:"Heaven’s Wrath"},{gameID:14,name:'Entangling Roots Extra'}]}};
 const event=(type,t,targetID=1,id=11,extra={})=>({type,timestamp:1000+t,sourceID:99,targetID,abilityGameID:id,...extra});
@@ -62,7 +62,12 @@ test('Shared damage and tank mechanics do not become carry failures',()=>{
 });
 test('Raid summaries can reference unique raw hits across overlapping rules without losing identical legitimate hits',()=>{
  const f=fixture(undefined,{debuffs:[event('applydebuff',1000),event('removedebuff',7000)],damage:[event('damage',4000,1,11,{amount:200}),event('damage',4000,1,11,{amount:200})]});
- const r=analyzeMechanics(report,f);assert.equal(r.analysisVersion,5);assert.equal(r.damageEvents.length,2);assert.deepEqual(r.episodes[0].damageEventIDs,[0,1]);assert.equal(r.episodes[0].totalDamage,400);
+ const r=analyzeMechanics(report,f);assert.equal(r.analysisVersion,mechanicAnalysisVersion);assert.equal(r.damageEvents.length,2);assert.deepEqual(r.episodes[0].damageEventIDs,[0,1]);assert.equal(r.episodes[0].totalDamage,400);
+});
+
+test('Umbrinoth raid-wide Rain of Chaos is excluded from review while dispel and carry rules remain',()=>{
+ const r={masterData:{abilities:[{gameID:50,name:'Rain of Chaos'},{gameID:51,name:'Mark of Doom'}]}},f=fixture('Umbrinoth',{damage:[event('damage',2000,1,50,{amount:500}),event('damage',2000,2,50,{amount:500})],debuffs:[event('applydebuff',1000,1,51),event('removedebuff',10000,1,51)]});
+ const review=analyzeMechanics(r,f);assert.equal(review.rules.some(rule=>rule.name==='Rain of Chaos'),false);assert.equal(review.episodes.some(e=>e.mechanic==='Rain of Chaos'),false);assert.ok(review.episodes.some(e=>e.kind==='dispel'&&e.mechanic==='Mark of Doom'));assert.ok(review.rules.some(rule=>rule.name==='Mark of Chaos'));assert.equal(review.damageEvents.length,2);
 });
 test('Spacing checks require a multi-player chain from one source, not a single initial target or two unrelated casters',()=>{
  const r={masterData:{abilities:[{gameID:40,name:'Chain Lightning'}]}},f=fixture('Elder Tangleclaw',{damage:[event('damage',2000,1,40,{amount:100}),event('damage',2200,2,40,{amount:200}),event('damage',10000,1,40,{amount:100}),event('damage',15000,1,40,{amount:100}),event('damage',15000,2,40,{sourceID:100,amount:200})]});

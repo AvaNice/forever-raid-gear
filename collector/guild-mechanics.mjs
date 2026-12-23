@@ -1,7 +1,7 @@
 import {dispelReview} from './dispel-review.mjs';
 import {targetLimitChecks} from './target-limit.mjs';
 import {mechanicsVersion,mechanicsDataVersion,resolveMechanics} from './mechanics-rules.mjs';
-export const mechanicAnalysisVersion=5;
+export const mechanicAnalysisVersion=6;
 // WCL returns an empty range for startTime without endTime, even with fightIDs.
 export const mechanicEventQuery='query($code:String!,$fight:Int!,$kind:EventDataType!,$filter:String,$start:Float!,$end:Float!){reportData{report(code:$code){events(fightIDs:[$fight],dataType:$kind,filterExpression:$filter,startTime:$start,endTime:$end,limit:10000){data nextPageTimestamp}}}}';
 export function mechanicRequest(report,f,spec,stream){return {query:mechanicEventQuery,variables:{code:report.code,fight:f.id,kind:spec.kind,filter:mechanicFilter(spec.ids),start:stream.cursor??f.startTime,end:f.endTime}};}

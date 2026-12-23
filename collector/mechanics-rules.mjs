@@ -34,7 +34,7 @@ export const mechanicBosses=[
  boss('Ravus and Darlissa',icy('ravus-and-darlissa'),[], 'Primal Attraction требует контроля и урона по очарованным, а не стандартного диспела. Автоматическое обвинение по этой механике отключено.'),
  boss("Del'lynar Songwood",icy('dellynar-songwood'),[carry('Runic Tempest',['Runic Tempest'],{spacing:{mode:'splash',yards:5}}),hazard('Overflowing Mana')]),
  boss('Sonya Darkhallow','https://www.method.gg/wow-forever/raids/the-barrow-deeps/sonya-darkhallow',[{id:'targets:Fan of Knives',kind:'target-limit',name:'Fan of Knives',auraNames:['Fan of Knives'],damageNames:['Fan of Knives'],allowedTargets:1,applicationWindowMs:500,bleedDurationMs:15000},hazard('Shadow Barrage')], 'Веер ножей проверяется по каждому применению; допустима одна задетая цель. Тики кровотечения не считаются новыми применениями.',3),
- boss('Umbrinoth',icy('umbrinoth'),[dispel('Mark of Doom',7,'move-first',{deadlineMs:10000}),carry('Mark of Doom',['Mark of Doom'],{window:'removal',windowMs:1200}),carry('Mark of Chaos',['Legion Flame']),hazard('Rain of Chaos')]),
+ boss('Umbrinoth',icy('umbrinoth'),[dispel('Mark of Doom',7,'move-first',{deadlineMs:10000}),carry('Mark of Doom',['Mark of Doom'],{window:'removal',windowMs:1200}),carry('Mark of Chaos',['Legion Flame'])]),
  boss('Onyxia',icy('onyxia'),[hazard('Tail Sweep'),hazard('Fire Breath'),hazard('Eruption')])
 ];
 export const bossMechanics=name=>mechanicBosses.find(b=>b.name===name)??null;

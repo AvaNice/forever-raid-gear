@@ -2,10 +2,10 @@
 globalThis.GuildRaidReview=(()=>{
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const num=n=>n.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:1});
- function choices(fights){const map=new Map();for(const f of fights)for(const r of f.mechanicReview?.rules??[]){const key=JSON.stringify([f.name,r.id]);if(!map.has(key))map.set(key,{key,name:f.name+' · '+r.name});}return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));}
+ function choices(fights){const map=new Map();for(const f of fights)for(const r of f.mechanicReview?.rules??[]){const key=JSON.stringify([f.name,r.name]);if(!map.has(key))map.set(key,{key,name:f.name+' · '+r.name});}return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));}
  function selectMechanic(fights,key){
   if(!key)return fights;let pair;try{pair=JSON.parse(key);}catch{return fights;}if(!Array.isArray(pair)||pair.length!==2||pair.some(s=>typeof s!=='string'))return fights;
-  const [boss,id]=pair;return fights.filter(f=>f.name===boss&&f.mechanicReview?.rules.some(r=>r.id===id)).map(f=>({...f,mechanicReview:{...f.mechanicReview,rules:f.mechanicReview.rules.filter(r=>r.id===id),episodes:f.mechanicReview.episodes.filter(e=>e.ruleID===id),dispels:(f.mechanicReview.dispels??[]).filter(e=>e.ruleID===id),targetChecks:(f.mechanicReview.targetChecks??[]).filter(e=>e.ruleID===id)}}));
+  const [boss,name]=pair;return fights.filter(f=>f.name===boss&&f.mechanicReview?.rules.some(r=>r.id===name||r.name===name)).map(f=>{const rules=f.mechanicReview.rules.filter(r=>r.id===name||r.name===name),ids=new Set(rules.map(r=>r.id));return {...f,mechanicReview:{...f.mechanicReview,rules,episodes:f.mechanicReview.episodes.filter(e=>ids.has(e.ruleID)),dispels:(f.mechanicReview.dispels??[]).filter(e=>ids.has(e.ruleID)),targetChecks:(f.mechanicReview.targetChecks??[]).filter(e=>ids.has(e.ruleID))}};});
  }
  const metrics=()=>({attempts:new Set(),affected:new Set(),hits:new Set(),delays:new Set(),uncertain:new Set(),spacing:new Set(),received:new Map(),caused:new Map(),cases:[]});
  const finish=r=>({...r,attempts:r.attempts.size,affected:r.affected.size,hits:r.hits.size,delays:r.delays.size,uncertain:r.uncertain.size,spacing:r.spacing.size,damage:[...r.received.values()].reduce((a,b)=>a+b,0),sourceDamage:[...r.caused.values()].reduce((a,b)=>a+b,0),frequency:r.attempts.size?r.affected.size/r.attempts.size*100:0});

@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;
+const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;
+test.beforeEach(()=>{View.state.lockout='all';});
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
 test('Raid overview routes retain report, filters and ranking order and restore individual fight mode',()=>{
  View.applyRoute({parts:['guild','review','abc'],params:{raid:'3002',boss:'Boss',result:'wipe',reviewSort:'damage'}});let route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','review','abc']);assert.equal(route.params.reviewSort,'damage');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
@@ -84,4 +85,13 @@ test('Raid performance sorting survives copied overview URLs',()=>{
 test('Individual fight links preserve independently collapsed sections, including all closed',()=>{
  for(const panels of ['results,targets','']){View.applyRoute({parts:['guild','fights','abc','2'],params:{panels}});assert.equal(View.captureRoute().params.panels,panels);}
  View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battlePanels.length,3);
+});
+
+
+test('Player history and graphs obey the selected lockout and all-time mode restores the full history',()=>{
+ const oldReports=View.state.reports;try{View.state.selected='one';View.state.reports=new Map([['a',{fights:[fight(Date.parse('2026-12-15T20:00:00Z'),'a'),fight(Date.parse('2026-12-22T20:00:00Z'),'b')]}]]);View.state.lockout='2026-12-16';assert.equal(View.periodHistory().length,1);assert.match(View.overview(),/История за выбранное КД/);View.state.lockout='2026-12-09';assert.equal(View.periodHistory()[0].reportCode,'a');View.state.lockout='all';assert.equal(View.periodHistory().length,2);}finally{View.state.reports=oldReports;}
+});
+test('Lockout URLs round-trip for players and fights while legacy links to a specific fight remain accessible',()=>{
+ for(const parts of [['guild','players','player'],['guild','review','abc'],['guild','fights','abc','2']]){View.applyRoute({parts,params:{lockout:'2026-12-16'}});assert.equal(View.captureRoute().params.lockout,'2026-12-16');}
+ View.applyRoute({parts:['guild','players','player'],params:{}});assert.equal(View.state.lockout,'current');View.applyRoute({parts:['guild','players','player'],params:{fight:'abc:2'}});assert.equal(View.state.lockout,'all');View.applyRoute({parts:['guild','review','abc'],params:{}});assert.equal(View.state.lockout,'all');
 });

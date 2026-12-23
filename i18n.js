@@ -22,11 +22,11 @@ globalThis.I18n=(()=>{
    result=gameName(result);
   }return result;
  }
- function observe(){observer?.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder','alt']});}
+ function observe(){observer?.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder','alt','label']});}
  function nodeText(node){const parent=node.parentElement;if(!parent||parent.closest('script,style,[data-i18n-skip],#languageSelect'))return;
   const saved=records.get(node),source=saved&&node.nodeValue===saved.output?saved.source:node.nodeValue,output=text(source);records.set(node,{source,output});if(node.nodeValue!==output)node.nodeValue=output;
  }
- function element(el){if(el.matches?.('script,style,[data-i18n-skip]'))return;let saved=attributes.get(el);if(!saved){saved={};attributes.set(el,saved);}for(const name of ['title','aria-label','placeholder','alt']){if(!el.hasAttribute(name))continue;const current=el.getAttribute(name),old=saved[name],source=old&&current===old.output?old.source:current,output=text(source);saved[name]={source,output};if(current!==output)el.setAttribute(name,output);}
+ function element(el){if(el.matches?.('script,style,[data-i18n-skip]'))return;let saved=attributes.get(el);if(!saved){saved={};attributes.set(el,saved);}for(const name of ['title','aria-label','placeholder','alt','label']){if(!el.hasAttribute(name))continue;const current=el.getAttribute(name),old=saved[name],source=old&&current===old.output?old.source:current,output=text(source);saved[name]={source,output};if(current!==output)el.setAttribute(name,output);}
   if(el.tagName==='A'){const href=el.getAttribute('href');if(href?.startsWith('https://www.wowhead.com/forever/'))el.setAttribute('href',href.replace(/\/forever\/(?:ru\/)?/,'/forever/'+(language==='ru'?'ru/':'')));}
  }
  function walk(root){if(root.nodeType===3){nodeText(root);return;}if(root.nodeType!==1||root.closest?.('script,style,[data-i18n-skip]'))return;element(root);const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);while(walker.nextNode()){const node=walker.currentNode;if(node.nodeType===3)nodeText(node);else element(node);}}

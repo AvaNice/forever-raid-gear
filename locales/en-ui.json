@@ -623,5 +623,15 @@
   "Босс / бой": "Boss / fight",
   "Открыть бой →": "Open fight →",
   "DPS и HPS — с учётом времени участия в боях. Parse — средний по убийствам: HPS для лекарей, DPS для остальных.": "DPS and HPS are weighted by time in combat. Parse is averaged across kills: HPS for healers, DPS for everyone else.",
-  "Результаты боя": "Fight results"
+  "Результаты боя": "Fight results",
+  "Рейдовое КД": "Raid lockout",
+  "Текущее КД": "Current lockout",
+  "Прошлое КД": "Previous lockout",
+  "Общее": "All time",
+  "Конкретное КД": "Specific lockout",
+  "Все загруженные бои": "All loaded fights",
+  "Сброс EU: среда, 04:00 UTC (05:00 CET).": "EU reset: Wednesday, 04:00 UTC (05:00 CET).",
+  "За выбранное КД отчётов пока нет.": "No reports for this lockout yet.",
+  "История за выбранное КД": "History for the selected lockout",
+  "По выбранному периоду · проверено боёв:": "Selected period · fights checked:"
 }

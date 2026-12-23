@@ -8,6 +8,9 @@ test('Raid overview routes retain report, filters and ranking order and restore 
 test('Mechanic selection survives overview and fight routes',()=>{
  const mechanic=JSON.stringify(['Sonya Darkhallow','targets:Fan of Knives']);View.applyRoute({parts:['guild','review','abc'],params:{mechanic}});assert.equal(View.captureRoute().params.mechanic,mechanic);View.applyRoute({parts:['guild','fights','abc','13'],params:{mechanic}});assert.equal(View.captureRoute().params.mechanic,mechanic);
 });
+test('Mechanic detail routes retain display controls and expanded application',()=>{
+ const key=JSON.stringify(['Sonya Darkhallow','Fan of Knives']),caseKey=JSON.stringify(['abc',13,'targets:Fan of Knives',1000,null]);View.applyRoute({parts:['guild','review','abc'],params:{mechanic:key,normal:'1',context:'1',case:caseKey}});const r=View.captureRoute();assert.equal(r.params.mechanic,key);assert.equal(r.params.normal,'1');assert.equal(r.params.context,'1');assert.equal(r.params.case,caseKey);
+});
 test('Charts reject legacy rankings and old parse imports, and duplicate merge prefers the new table Parse',()=>{
  const a=fight(10000),b=fight(10500,'second');View.state.selected='one';
  a.players[0].parses={Today:{dps:{value:90,compare:'Rankings',timeframe:'Today',version:4,fetchedAt:'2026-12-20T01:00:00Z'}}};

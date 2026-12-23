@@ -78,3 +78,6 @@ a.paper-slot{text-decoration:none;cursor:pointer}.plan-unresolved a{color:inheri
 .raid-performance-table{min-width:1180px}.raid-performance-table td>small{display:block;color:#a89c7c;margin:3px 0}.raid-performance-table .battle-consumes{max-width:180px;min-width:96px}.raid-performance-table .battle-consume .item-icon{width:24px;height:24px}
 
 .battle-panel{margin:18px 0;border:1px solid #6f5f3b;background:#1a1d16;min-width:0}.battle-panel>summary{cursor:pointer;padding:13px 15px;color:#edcf83;font:19px Georgia;background:#27271c}.battle-panel>div{padding:10px;min-width:0}.battle-panel>div>.battle-detail,.battle-panel>div>.mechanic-review,.battle-panel>div>.battle-targets{margin:0}.battle-panel>summary:hover{background:#363122}
+
+/* Use the page itself as the workspace, without a decorative outer window. */
+body{padding:0;background:#1b1b16;background-image:none}.window{border:0;border-radius:0;box-shadow:none;padding:0 16px 16px;min-height:100vh}.window:before,.window:after{display:none}@media(max-width:600px){.window{padding:0 10px 12px}}

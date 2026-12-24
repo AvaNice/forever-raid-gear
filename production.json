@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "tag": "v0.1.0",
+  "commit": "13e9d92ef442ac3557d2fe0b99d03492f362e227",
+  "dataCommit": "61f758da0e7a8873716c86abb78fdbc7064f94ba",
+  "previousTag": null,
+  "run": "51640586705",
+  "activatedAt": "2026-12-24T18:10:21.967Z",
+  "releases": {
+    "v0.1.0": "13e9d92ef442ac3557d2fe0b99d03492f362e227"
+  }
+}

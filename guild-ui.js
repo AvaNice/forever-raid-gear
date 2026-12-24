@@ -189,5 +189,5 @@ globalThis.GuildView=(()=>{
   if(parts[1]==='fights'&&state.battleFight&&typeof PlayerActions!=='undefined')PlayerActions.restore(state.battleFight,p);
   if(state.index){render();loadReports();}
  }
- return {captureRoute,applyRoute,mount(element){host=element;if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,chart,resultsChart,deathChart,overview,review,qualityClass,filterControls,filterContext,periodHistory,lockoutControls,matchesPlayer,playerRoles,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
+ return {specName,captureRoute,applyRoute,mount(element){host=element;if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,chart,resultsChart,deathChart,overview,review,qualityClass,filterControls,filterContext,periodHistory,lockoutControls,matchesPlayer,playerRoles,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
 })();

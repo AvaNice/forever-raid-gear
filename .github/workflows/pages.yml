@@ -78,7 +78,6 @@ jobs:
           COLLECT_IMPORTS: 'true'
           IMPORT_QUEUE_URL: ${{ vars.IMPORT_QUEUE_URL }}
           IMPORT_QUEUE_TOKEN: ${{ secrets.IMPORT_QUEUE_TOKEN }}
-          IMPORT_QUEUE_BYPASS: ${{ secrets.IMPORT_QUEUE_BYPASS }}
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
         run: node collector/collect-guild.mjs

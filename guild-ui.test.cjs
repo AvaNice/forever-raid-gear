@@ -118,3 +118,12 @@ test('Roster role filtering combines search with the selected lockout and retain
 test('Player role filters survive shared routes and reject unsupported roles',()=>{
  for(const role of ['tank','healer','damage']){View.applyRoute({parts:['guild','players','player'],params:{role}});assert.equal(View.captureRoute().params.role,role);}View.applyRoute({parts:['guild','players','player'],params:{role:'invalid'}});assert.equal(View.captureRoute().params.role,undefined);
 });
+
+test('Parse history keeps tank and damage DPS Parses in separate curves and healer HPS in a third curve',()=>{
+ const roles=[['Protection',35,99],['Retribution',80,11],['Protection',45,99],['Holy',13,70]],fights=roles.map(([spec,dps,hps],i)=>{const f=fight((i+1)*10000);f.key='abc:'+i;Object.assign(f.players[0],{className:'Paladin',specName:spec,itemLevel:60+i,parses:{Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:dps},hps:{version:6,timeframe:'Today',compare:'Parses',value:hps}}}});return f;});View.state.selected='one';const html=View.resultsChart(fights),series=role=>html.match(new RegExp('<g class="guild-parse-series" data-parse-role="'+role+'"[^>]*>([\\s\\S]*?)</g>'))?.[1];
+ assert.equal((html.match(/data-parse-role=/g)??[]).length,3);assert.equal((series('tank').match(/class="guild-parse-dot"/g)??[]).length,2);assert.match(series('tank'),/>35%</);assert.match(series('tank'),/>45%</);assert.doesNotMatch(series('tank'),/>80%|>99%/);assert.match(series('damage'),/>80%</);assert.match(series('healer'),/>70%</);assert.doesNotMatch(series('healer'),/>13%/);assert.equal((html.match(/class="guild-level-dot"/g)??[]).length,4);for(const role of ['tank','healer','damage'])assert.match(html,new RegExp('data-parse-legend="'+role+'"'));
+});
+
+test('A role change with no Parse does not borrow another metric or invent an extra point',()=>{
+ const a=fight(10000),b=fight(20000);a.players[0]={...a.players[0],className:'Warrior',specName:'Protection',parses:{Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:60}}}};b.players[0]={...b.players[0],className:'Warrior',specName:'Fury',parses:undefined};View.state.selected='one';const html=View.resultsChart([a,b]);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,1);assert.match(html,/data-parse-role="damage"[^>]*><path class="guild-parse-line" d="\s*"/);assert.match(html,/data-parse-role="tank"/);
+});

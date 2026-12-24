@@ -8,7 +8,7 @@ export async function buildSite({source='.',output='public',tag='development',co
  async function copy(file){const from=join(source,file);if((await lstat(from)).isSymbolicLink())throw Error('Symlink in public files');await mkdir(resolve(output,file,'..'),{recursive:true});await copyFile(from,join(output,file));}
  for(const file of files)await copy(file);
  let html=await readFile(join(output,'index.html'),'utf8');html=html.replaceAll('@@BUILD@@',encodeURIComponent(tag+'-'+commit));await writeFile(join(output,'index.html'),html);
- if(includeData){async function data(folder){let names;try{names=await readdir(join(source,folder));}catch(e){if(e.code==='ENOENT')return;throw e;}for(const name of names){const file=folder+'/'+name,info=await lstat(join(source,file));if(info.isSymbolicLink())throw Error('Symlink in data');if(info.isDirectory())await data(file);else if(safeDataPath(file))await copy(file);}}await data('data');}
+ if(includeData){async function data(folder){let names;try{if((await lstat(join(source,folder))).isSymbolicLink())throw Error('Symlink in data');names=await readdir(join(source,folder));}catch(e){if(e.code==='ENOENT')return;throw e;}for(const name of names){const file=folder+'/'+name,info=await lstat(join(source,file));if(info.isSymbolicLink())throw Error('Symlink in data');if(info.isDirectory())await data(file);else if(safeDataPath(file))await copy(file);}}await data('data');}
  const version={tag,commit,dataCommit,builtAt:new Date().toISOString()};await writeFile(join(output,'version.json'),JSON.stringify(version,null,2)+'\n');return version;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

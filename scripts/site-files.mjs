@@ -7,7 +7,7 @@ export async function siteFiles(source){
   if(!/^[a-zA-Z0-9-]+\.(js|css)$/.test(file))throw Error('Only local root-level scripts and styles can be published');
   files.add(file);
  }
- async function walk(folder){for(const name of await readdir(join(source,folder))){const file=folder+'/'+name,info=await lstat(join(source,file));if(info.isSymbolicLink())throw Error('Symlink in public assets');if(info.isDirectory())await walk(file);else files.add(file);}}
+ async function walk(folder){if((await lstat(join(source,folder))).isSymbolicLink())throw Error('Symlink in public assets');for(const name of await readdir(join(source,folder))){const file=folder+'/'+name,info=await lstat(join(source,file));if(info.isSymbolicLink())throw Error('Symlink in public assets');if(info.isDirectory())await walk(file);else files.add(file);}}
  for(const folder of ['locales','LICENSES'])await walk(folder);
  return [...files].sort();
 }

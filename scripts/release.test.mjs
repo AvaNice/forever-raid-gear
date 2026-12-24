@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,writeFile,readFile,access,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,access,rm,symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {selectRelease,promotion,validTag} from './release.mjs';
 import {buildSite} from './build-site.mjs';
-import {safeDataPath} from './site-files.mjs';
+import {safeDataPath,siteFiles} from './site-files.mjs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 test('Scheduled data refresh pins the deployed tag even when main contains unreleased code',()=>{
@@ -34,5 +34,10 @@ test('Public packaging includes only referenced browser assets, notices and allo
   await buildSite({source,output,tag:'v1.2.3',commit:'a'.repeat(40),dataCommit:'b'.repeat(40)});assert.match(await readFile(join(output,'index.html'),'utf8'),/v1.2.3-/);assert.doesNotMatch(await readFile(join(output,'index.html'),'utf8'),/@@BUILD@@/);assert.equal(JSON.parse(await readFile(join(output,'version.json'),'utf8')).tag,'v1.2.3');await access(join(output,'data/imports/timelines/abc-1.json'));
   for(const path of ['.queue/state.json','service/worker.mjs','data/private.json'])await assert.rejects(access(join(output,path)));
   const frontend=join(folder,'frontend-release');await buildSite({source,output:frontend,includeData:false});await assert.rejects(access(join(frontend,'data/live.json')));assert.equal(safeDataPath('data/../.env'),false);
+ }finally{if(!folder.startsWith(join(tmpdir(),'forever-release-test-')))throw Error('Unsafe test cleanup');await rm(folder,{recursive:true,force:true});}
+});
+test('A top-level public asset directory cannot redirect packaging outside the selected source',async()=>{
+ const folder=await mkdtemp(join(tmpdir(),'forever-release-test-'));try{
+  const source=join(folder,'source'),other=join(folder,'other');await mkdir(source);await mkdir(other);await writeFile(join(source,'index.html'),'<script src="app.js"></script>');await writeFile(join(source,'app.js'),'');await mkdir(join(source,'locales'));await writeFile(join(other,'private.txt'),'test-only private file');await symlink(other,join(source,'LICENSES'),'junction');await assert.rejects(siteFiles(source),/Symlink/);
  }finally{if(!folder.startsWith(join(tmpdir(),'forever-release-test-')))throw Error('Unsafe test cleanup');await rm(folder,{recursive:true,force:true});}
 });

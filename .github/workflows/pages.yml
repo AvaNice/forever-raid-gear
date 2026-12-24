@@ -1,13 +1,18 @@
 name: Publish raid equipment explorer
 on:
   push:
-    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
+      release_tag:
+        description: Existing vX.Y.Z tag to deploy (empty = refresh the active release)
+        required: false
+        type: string
+        default: ''
       refresh:
         description: Require real Warcraft Logs collection (needs repository secrets)
         type: boolean
-        default: true
+        default: false
   schedule:
     - cron: '*/5 * * * *'
 permissions:
@@ -15,66 +20,64 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  # Keep a single writer; the previous lock was held by an orphaned continuation.
+  # Releases and data refreshes share one writer. Pending releases must not be dropped.
   group: forever-pages-v2
+  queue: max
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: site
     outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      commit: ${{ steps.release.outputs.commit }}
+      data_commit: ${{ steps.data.outputs.commit }}
+      release: ${{ steps.release.outputs.release }}
       continue_loading: ${{ steps.next.outputs.continue }}
       wake_at: ${{ steps.next.outputs.wake_at }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Resolve released source
+        id: release
+        working-directory: .
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+          REQUEST_REFRESH: ${{ inputs.refresh }}
+        run: node scripts/release.mjs resolve
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.commit }}
+          path: site
       - name: Validate application and collector
-        run: |
-          node --check item-links.js
-          node --check i18n.js
-          node --check analytics.js
-          node --check router.js
-          node --check app-routes.js
-          node --check app.js
-          node --check tooltips.js
-          node --check talents-ui.js
-          node --check consumables-ui.js
-          node --check raid-plan.js
-          node --check guild-lockouts.js
-          node --check battle-timeline.js
-          node --check combat-details.js
-          node --check player-actions.js
-          node --check report-view.js
-          node --check guild-ui.js
-          node --check guild-battle.js
-          node --check guild-raid-review.js
-          node --check guild-mechanic-view.js
-          node check.cjs
-          node --test collector/*.test.mjs service/*.test.mjs
-          node --test combat-details.test.cjs report-view.test.cjs tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs battle-timeline.test.cjs player-actions.test.cjs guild-lockouts.test.cjs guild-battle.test.cjs guild-raid-review.test.cjs guild-mechanic-view.test.cjs router.test.cjs item-links.test.cjs analytics.test.cjs i18n.test.cjs
+        run: node ../scripts/check.mjs .
       - name: Restore durable queue and snapshots
         run: node collector/state.mjs restore
       - uses: actions/cache@v4
         with:
-          path: .cache/
-          key: item-metadata-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          path: site/.cache/
+          key: item-metadata-v4-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            item-metadata-v3-
-            item-metadata-v2-
-            item-metadata-v1-
+            item-metadata-v4-
       - name: Materialize saved snapshots
+        if: ${{ steps.release.outputs.refresh == 'true' }}
         run: node collector/materialize.mjs
       - name: Collect I SHO public guild history
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
+        if: ${{ steps.release.outputs.refresh == 'true' }}
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
           FORCE_API_RECHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh == true }}
         run: node collector/collect-guild.mjs
       - name: Collect requested public reports
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
+        if: ${{ steps.release.outputs.refresh == 'true' }}
         env:
           COLLECT_IMPORTS: 'true'
           IMPORT_QUEUE_URL: ${{ vars.IMPORT_QUEUE_URL }}
@@ -86,11 +89,11 @@ jobs:
         id: guild_priority
         run: node collector/guild-work.mjs
       - name: Collect public Warcraft Logs data
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.refresh) && steps.guild_priority.outputs.priority != 'true' }}
+        if: ${{ (steps.release.outputs.refresh == 'true') && steps.guild_priority.outputs.priority != 'true' }}
         env:
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
           WCL_CLIENT_SECRET: ${{ secrets.WCL_CLIENT_SECRET }}
-          REQUIRE_LIVE: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
+          REQUIRE_LIVE: ${{ steps.release.outputs.refresh == 'true' }}
           FORCE_API_RECHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh == true }}
         run: |
           if [ -n "$WCL_CLIENT_ID" ] && [ -n "$WCL_CLIENT_SECRET" ]; then
@@ -102,14 +105,14 @@ jobs:
             echo 'Initial demo deployment: API credentials are not configured.'
           fi
       - name: Enrich real items with icons and stats
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.refresh }}
+        if: ${{ steps.release.outputs.refresh == 'true' }}
         run: |
           if [ -f data/live.json ]; then
             node collector/enrich.mjs
             node collector/enrich-talents.mjs
           fi
       - name: Collect observed consumables
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.refresh) && steps.guild_priority.outputs.priority != 'true' }}
+        if: ${{ (steps.release.outputs.refresh == 'true') && steps.guild_priority.outputs.priority != 'true' }}
         env:
           FORCE_API_RECHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh == true }}
           WCL_CLIENT_ID: ${{ secrets.WCL_CLIENT_ID }}
@@ -119,25 +122,39 @@ jobs:
             node collector/enrich-consumables.mjs
           fi
       - name: Add verified consumable planning metadata
+        if: ${{ steps.release.outputs.refresh == 'true' }}
         run: node collector/enrich-consumable-catalog.mjs
       - name: Split snapshots and persist queue
+        if: ${{ steps.release.outputs.refresh == 'true' }}
         run: |
           node collector/review-guild.mjs
           node collector/publish.mjs
           node collector/state.mjs save
+      - name: Identify published data snapshot
+        id: data
+        run: node ../scripts/current-data.mjs
       - name: Check immediate continuation
         id: next
         run: node collector/next-run.mjs
-      - name: Prepare public files
+      - name: Prepare public files from released source
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
+          DATA_COMMIT: ${{ steps.data.outputs.commit }}
+        run: node ../scripts/build-site.mjs --source . --output ../public
+      - name: Package immutable frontend release
+        if: ${{ steps.release.outputs.release == 'true' }}
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
         run: |
-          mkdir public
-          cp combat-details.js report-view.js index.html style.css i18n.js analytics.js router.js app-routes.js item-links.js app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-lockouts.js battle-timeline.js player-actions.js guild-ui.js guild-battle.js guild-raid-review.js guild-mechanic-view.js public/
-          cp -r LICENSES locales public/
-          sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
-          if [ -f data/live.json ]; then
-            mkdir public/data
-            cp -r data/. public/data/
-          fi
+          node ../scripts/build-site.mjs --source . --output ../frontend-release --no-data
+          tar -czf "../frontend-$RELEASE_TAG.tar.gz" -C ../frontend-release .
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.release.outputs.release == 'true' }}
+        with:
+          name: release-frontend
+          path: frontend-*.tar.gz
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -149,9 +166,42 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+        if: ${{ needs.build.outputs.release == 'true' }}
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        if: ${{ needs.build.outputs.release == 'true' }}
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.build.outputs.release == 'true' }}
+        with:
+          name: release-frontend
+          path: .release
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Publish GitHub release assets
+        if: ${{ needs.build.outputs.release == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo "$REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$REPOSITORY" --verify-tag --title "$RELEASE_TAG" --generate-notes
+          fi
+          if ! gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "frontend-$RELEASE_TAG.tar.gz"; then
+            gh release upload "$RELEASE_TAG" ".release/frontend-$RELEASE_TAG.tar.gz" --repo "$REPOSITORY"
+          fi
+      - name: Remember deployed release only after successful publication
+        if: ${{ needs.build.outputs.release == 'true' }}
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.build.outputs.commit }}
+          DATA_COMMIT: ${{ needs.build.outputs.data_commit }}
+        run: node scripts/release.mjs activate
   continue:
     needs: [build, deploy]
     if: ${{ needs.build.outputs.continue_loading == 'true' || needs.build.outputs.wake_at != '' && needs.build.outputs.wake_at != '0' }}
@@ -160,14 +210,15 @@ jobs:
       actions: write
       contents: read
     steps:
-      - name: Start the next quota-limited batch
-        if: ${{ needs.build.outputs.continue_loading == 'true' }}
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resume released collector or arrange next poll
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo '${{ github.repository }}' -f refresh=true
-      - name: Arrange wake-up after quota reset
-        if: ${{ needs.build.outputs.wake_at != '' && needs.build.outputs.wake_at != '0' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
+          CONTINUE_LOADING: ${{ needs.build.outputs.continue_loading }}
           WAKE_AT: ${{ needs.build.outputs.wake_at }}
-        run: gh workflow run collector-wake.yml --repo '${{ github.repository }}' -f wake_at="$WAKE_AT"
+        run: node scripts/queue-next.mjs

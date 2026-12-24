@@ -543,7 +543,7 @@
   "Обязательные диспелы для разбора": "Mandatory dispels to review",
   "Веер ножей проверяется по каждому применению; допустима одна задетая цель. Тики кровотечения не считаются новыми применениями.": "Fan of Knives is checked per application, with one affected target allowed. Bleed ticks are not separate applications.",
   "Tortured Mind снимается как проклятие: при истечении наступает контроль разума. Урон по диспелящему Soul Rip исключён из побочного урона.": "Tortured Mind requires curse removal; expiry causes mind control. Soul Rip damage to its dispeller is excluded from collateral damage.",
-  "Получено урона": "Damage received",
+  "Получено урона": "Damage taken",
   "Урон группе": "Collateral damage",
   "Вынос": "Carried effects",
   "Дистанция": "Spacing",
@@ -747,5 +747,17 @@
   "Не удалось связаться с очередью. Попробуй позже.": "Cannot reach the queue. Try again later.",
   "В отчёте нет боёв.": "The report has no fights.",
   "Нажми «Загрузить», чтобы добавить отчёт в очередь.": "Press Load to queue the report.",
-  "Экипировка, таланты и расходники": "Gear, talents and consumables"
+  "Экипировка, таланты и расходники": "Gear, talents and consumables",
+  "Полученный урон": "Damage taken",
+  "Получено лечения": "Healing received",
+  "Исходящее лечение": "Healing done",
+  "Диспелы и прерывания": "Dispels and interrupts",
+  "Похищения эффектов": "Stolen effects",
+  "События догружаются; показаны загруженные значения.": "Events are still loading; showing collected values.",
+  "События боя в очереди сбора.": "Combat events are queued.",
+  "События не зарегистрированы.": "No events recorded.",
+  "Источник:": "Source:",
+  "Цель:": "Target:",
+  "событий": "events",
+  "Лечение по событиям; поглощения не включены.": "Healing from events; absorbs are not included."
 }

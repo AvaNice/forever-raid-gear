@@ -44,6 +44,7 @@ jobs:
           node --check raid-plan.js
           node --check guild-lockouts.js
           node --check battle-timeline.js
+          node --check combat-details.js
           node --check player-actions.js
           node --check report-view.js
           node --check guild-ui.js
@@ -52,7 +53,7 @@ jobs:
           node --check guild-mechanic-view.js
           node check.cjs
           node --test collector/*.test.mjs service/*.test.mjs
-          node --test report-view.test.cjs tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs battle-timeline.test.cjs player-actions.test.cjs guild-lockouts.test.cjs guild-battle.test.cjs guild-raid-review.test.cjs guild-mechanic-view.test.cjs router.test.cjs item-links.test.cjs analytics.test.cjs i18n.test.cjs
+          node --test combat-details.test.cjs report-view.test.cjs tooltip.test.cjs talents-ui.test.cjs snapshot.test.cjs raid-plan.test.cjs guild-ui.test.cjs battle-timeline.test.cjs player-actions.test.cjs guild-lockouts.test.cjs guild-battle.test.cjs guild-raid-review.test.cjs guild-mechanic-view.test.cjs router.test.cjs item-links.test.cjs analytics.test.cjs i18n.test.cjs
       - name: Restore durable queue and snapshots
         run: node collector/state.mjs restore
       - uses: actions/cache@v4
@@ -130,7 +131,7 @@ jobs:
       - name: Prepare public files
         run: |
           mkdir public
-          cp report-view.js index.html style.css i18n.js analytics.js router.js app-routes.js item-links.js app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-lockouts.js battle-timeline.js player-actions.js guild-ui.js guild-battle.js guild-raid-review.js guild-mechanic-view.js public/
+          cp combat-details.js report-view.js index.html style.css i18n.js analytics.js router.js app-routes.js item-links.js app.js tooltips.js talents-ui.js consumables-ui.js raid-plan.js guild-lockouts.js battle-timeline.js player-actions.js guild-ui.js guild-battle.js guild-raid-review.js guild-mechanic-view.js public/
           cp -r LICENSES locales public/
           sed -i "s/@@BUILD@@/${GITHUB_SHA}/g" public/index.html
           if [ -f data/live.json ]; then

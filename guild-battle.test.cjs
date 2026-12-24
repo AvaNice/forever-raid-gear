@@ -59,3 +59,7 @@ test('Raid chemistry preserves pull effects and sums casts across fights without
  const a={...fight,id:1,players:[{...fight.players[0],key:'one',consumables:{status:'available',effects}}]},b={...a,id:2,players:[{...a.players[0],consumables:{status:'available',effects:[{spellID:123,name:'Potion',casts:3}]}}]},c={...a,id:3,players:[{...a.players[0],consumables:null}]};
  const p=Battle.raidModel([a,b,c]).rows[0];assert.equal(p.chemistryCount,2);assert.equal(p.flaskCount,1);assert.equal(p.consumables.effects.find(e=>e.spellID===123).casts,5);assert.equal(p.consumables.effects.find(e=>e.spellID===17626).activeAtStart,true);const html=Battle.raidSummary([a,b,c]);assert.match(html,/2ч фласка/);assert.match(html,/На старте/);assert.match(html,/В бою/);assert.match(html,/×5/);
 });
+
+test('Opening an attempt from the summary retains the common scope and collapsed panels',()=>{
+ const html=Battle.raidSummary([fight],{lockout:'2026-12-16',fightParams:{raid:'3003',boss:'Boss',result:'wipe',panels:'results,timeline',performanceSort:'parse'}}),href=html.match(/href="([^"]+)">Открыть бой →/)?.[1].replace(/&amp;/g,'&');assert.ok(href.startsWith('#/guild/fights/abc/2?'));const params=new URLSearchParams(href.split('?')[1]);for(const [key,value]of Object.entries({lockout:'2026-12-16',raid:'3003',boss:'Boss',result:'wipe',panels:'results,timeline',performanceSort:'parse'}))assert.equal(params.get(key),value);
+});

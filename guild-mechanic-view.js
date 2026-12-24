@@ -30,7 +30,7 @@ globalThis.GuildMechanicView=(()=>{
   const contextual=entries.filter(c=>c.episode.context),scored=entries.filter(c=>includeContext||!c.episode.context),problems=scored.filter(c=>c.problem);
   return {definition:d,fights:relevant.length,pending,entries,scored,problems,contextual,visible:scored.filter(c=>showAll||c.problem),confirmed:problems.filter(c=>c.certainty==='confirmed').length,review:problems.filter(c=>c.certainty==='review').length,extraTargets:problems.reduce((n,c)=>n+(c.episode.extraTargets??0),0),problemDamage:problems.reduce((n,c)=>n+(c.episode.totalDamage??0),0)};
  }
- function mechanicURL(f,e,lockout){const params=new URLSearchParams({boss:f.name,mechanic:JSON.stringify([f.name,e.mechanic]),case:caseKey(f,e)});if(e.context)params.set('context','1');if(lockout)params.set('lockout',lockout);return '#/guild/review/'+encodeURIComponent(f.reportCode)+'?'+params;}
+ function mechanicURL(f,e,lockout){const params=new URLSearchParams({boss:f.name,mechanic:JSON.stringify([f.name,e.mechanic]),case:caseKey(f,e)});if(e.context)params.set('context','1');if(lockout)params.set('lockout',lockout);return '#/guild/fights/'+encodeURIComponent(f.reportCode)+'?'+params;}
  function playerURL(f,p,lockout){return '#/guild/players/'+encodeURIComponent(p.name.toLocaleLowerCase())+'?'+new URLSearchParams({realm:(p.server??'pvp').toLocaleLowerCase(),boss:f.name,fight:f.reportCode+':'+f.id,result:'all',...(lockout?{lockout}:{}),...(f.zoneID?{raid:String(f.zoneID)}:{})});}
  function participants(f,e){return names(f,e).map(esc).join(', ');}
  function evidence(c){

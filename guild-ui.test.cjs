@@ -108,3 +108,13 @@ test('Class search accepts Russian and English independently of display language
 test('Opening the guild section afresh chooses the current lockout',()=>{
  const index=View.state.index;try{View.state.index=null;View.state.lockout='2026-12-09';View.openCurrent();assert.equal(View.state.lockout,'current');assert.equal(View.state.fight,null);}finally{View.state.index=index;}
 });
+
+test('Roster role filtering combines search with the selected lockout and retains players who switched roles',()=>{
+ const saved={index:View.state.index,role:View.state.role,search:View.state.search,lockout:View.state.lockout};try{
+ const old=Date.parse('2026-12-15T20:00:00Z'),now=Date.parse('2026-12-22T20:00:00Z');View.state.index={players:[{name:'Hybrid',className:'Paladin',roleHistory:[[old,'damage'],[now,'tank'],[now+1000,'healer']]},{name:'Mage',className:'Mage',roleHistory:[[now,'damage']]},{name:'Unknown',className:'Druid'}]};View.state.search='';View.state.role='tank';View.state.lockout='2026-12-16';assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.name),['Hybrid']);View.state.role='healer';assert.equal(View.rosterPlayers()[0].name,'Hybrid');View.state.role='damage';assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.name),['Mage']);View.state.lockout='all';assert.equal(View.rosterPlayers().length,2);View.state.search='паладин';assert.equal(View.rosterPlayers()[0].name,'Hybrid');View.state.lockout='2026-12-16';assert.equal(View.rosterPlayers().length,0);View.state.search='';View.state.role='';assert.equal(View.rosterPlayers().length,3);
+ }finally{Object.assign(View.state,saved);}
+});
+
+test('Player role filters survive shared routes and reject unsupported roles',()=>{
+ for(const role of ['tank','healer','damage']){View.applyRoute({parts:['guild','players','player'],params:{role}});assert.equal(View.captureRoute().params.role,role);}View.applyRoute({parts:['guild','players','player'],params:{role:'invalid'}});assert.equal(View.captureRoute().params.role,undefined);
+});

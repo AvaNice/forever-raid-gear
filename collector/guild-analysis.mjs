@@ -1,5 +1,12 @@
 import {normalizeGear} from './normalize.mjs';
 export const guildIdentity=(name,server)=>JSON.stringify([String(name??'').toLocaleLowerCase(),String(server??'').toLocaleLowerCase()]);
+export function guildRoleFor(player){
+ const spec=player.className+':'+player.specName;
+ if(['Warrior:Protection','Paladin:Protection','Druid:Guardian'].includes(spec))return 'tank';
+ if(['Paladin:Holy','Priest:Holy','Priest:Discipline','Shaman:Restoration','Druid:Restoration'].includes(spec))return 'healer';
+ if(['Hunter','Rogue','Mage','Warlock'].includes(player.className)||['Warrior:Arms','Warrior:Fury','Paladin:Retribution','Priest:Shadow','Shaman:Elemental','Shaman:Enhancement','Druid:Balance','Druid:Feral'].includes(spec))return 'damage';
+ return null;
+}
 export function detailPlayers(value){const root=value?.data?.playerDetails??value?.playerDetails??value?.data??value;return Array.isArray(root)?root:Object.values(root??{}).flatMap(v=>Array.isArray(v)?v:[]);}
 const entries=value=>value?.data?.entries??[];
 export function equipmentItemLevel(equipment){const items=Object.entries(equipment??{}).filter(([slot])=>!['shirt','tabard'].includes(slot)).flatMap(([,items])=>items).map(i=>Number(i.itemLevel)).filter(n=>Number.isFinite(n)&&n>0);return {itemLevel:items.length?Math.round(items.reduce((a,b)=>a+b,0)/items.length*10)/10:null,itemLevelSource:'equipment',itemLevelCount:items.length};}

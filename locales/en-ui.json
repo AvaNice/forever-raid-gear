@@ -721,5 +721,10 @@
   "Способности не найдены.": "No abilities found.",
   "События загружены частично. Итоговые значения ещё дополняются.": "Events are partially loaded. Totals are still being collected.",
   "Критическое лечение": "Critical healing",
-  "Лечение": "Healing"
+  "Лечение": "Healing",
+  "Роль": "Role",
+  "Все роли": "All roles",
+  "Танки": "Tanks",
+  "Хилы": "Healers",
+  "ДД": "DPS"
 }

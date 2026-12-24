@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyDeaths,guildIdentity,normalizeFight,buildGuildReview,equipmentItemLevel,applyFightItemLevels} from './guild-analysis.mjs';
+import {classifyDeaths,guildIdentity,normalizeFight,buildGuildReview,equipmentItemLevel,applyFightItemLevels,guildRoleFor} from './guild-analysis.mjs';
+
+test('Guild roster roles distinguish tank, healer and damage specializations of hybrid classes',()=>{
+ for(const [className,specName,expected]of [['Paladin','Protection','tank'],['Warrior','Protection','tank'],['Druid','Guardian','tank'],['Paladin','Holy','healer'],['Priest','Discipline','healer'],['Priest','Holy','healer'],['Shaman','Restoration','healer'],['Druid','Restoration','healer'],['Druid','Feral','damage'],['Druid','Balance','damage'],['Warrior','Arms','damage'],['Paladin','Retribution','damage'],['Priest','Shadow','damage'],['Shaman','Enhancement','damage'],['Hunter','Marksmanship','damage'],['Rogue','Subtlety','damage'],['Mage','Fire','damage'],['Warlock','Affliction','damage']])assert.equal(guildRoleFor({className,specName}),expected);
+ assert.equal(guildRoleFor({className:'Druid',specName:''}),null);
+});
 test('Early isolated deaths are separated from the final wipe cluster',()=>{
  const f={durationMs:180000,startTime:1000,kill:false,players:Array.from({length:10},(_,i)=>({actorID:i})),deathsComplete:true,deaths:[{actorID:1,timeMs:58000},...Array.from({length:5},(_,i)=>({actorID:i+2,timeMs:165000+i*1000}))]};
  const d=classifyDeaths(f);assert.equal(d[0].status,'review');assert.equal(d[0].remainingMs,122000);assert.ok(d.slice(1).every(d=>d.status==='wipe'));

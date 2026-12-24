@@ -6,6 +6,8 @@
   "refreshHours": 24,
   "emptyRefreshHours": 6,
   "rankingShare": 0.63,
+  "topShare": 0.4,
+  "logsReserve": 0.5,
   "runMinutes": 2,
   "reserveApplication": 30,
   "reserveDatabase": 10,

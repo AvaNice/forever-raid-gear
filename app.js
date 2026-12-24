@@ -151,11 +151,12 @@ function renderMain(){
   $('sampleSize').value=String(state.sampleSize);$('sampleSizeValue').textContent='Топ '+state.sampleSize;
   $('playersTab').textContent='Игроки';$('playersHeading').textContent='Топ '+state.sampleSize+' игроков';
   $('rankingLabel').textContent='Рейтинг по '+metricLabel();
-  const planning=state.tab==='raidPlan',guildMode=state.tab==='guild';
-  $('topTab').classList.toggle('active',!planning&&!guildMode);$('topTab').setAttribute('aria-pressed',!planning&&!guildMode);
-  document.querySelector('.app').classList.toggle('guild-mode',guildMode);
+  const planning=state.tab==='raidPlan',reportsMode=state.tab==='reports',guildMode=state.tab==='guild';
+  $('reportsView').hidden=!reportsMode;$('reportsTab').classList.toggle('active',reportsMode);$('reportsTab').setAttribute('aria-pressed',reportsMode);
+  $('topTab').classList.toggle('active',!planning&&!guildMode&&!reportsMode);$('topTab').setAttribute('aria-pressed',!planning&&!guildMode);
+  document.querySelector('.app').classList.toggle('guild-mode',guildMode||reportsMode);
   $('guildView').hidden=!guildMode;$('guildTab').classList.toggle('active',guildMode);$('guildTab').setAttribute('aria-pressed',guildMode);
-  document.querySelector('.sample-control').hidden=planning||guildMode;
+  document.querySelector('.sample-control').hidden=planning||guildMode||reportsMode;
   document.querySelector('.app').classList.toggle('planner-mode',planning);
   $('raidPlanView').hidden=!planning;$('raidPlanTab').classList.toggle('active',planning);$('raidPlanTab').setAttribute('aria-pressed',planning);
   $('bossName').textContent=planning?raids[state.raid].name:bosses[state.boss];$('crumb').textContent=planning?'Расходники на рейд':bosses[state.boss];
@@ -166,6 +167,7 @@ function renderMain(){
   if(typeof ConsumeView!=='undefined'){$('consumables').innerHTML=ConsumeView.render(roster.filter(p=>p.rank<=(liveDataset?.limits?.consumables??20)));$('consumables').querySelectorAll('[data-consumer]').forEach(button=>button.onclick=()=>choosePlayer(Number(button.dataset.consumer)));}
   $('gearTab').classList.toggle('active',state.tab==='gear');$('playersTab').classList.toggle('active',state.tab==='players');
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
+  if(reportsMode){ReportView.mount($('reportsView'));return;}
   if(guildMode){$('bossName').textContent='Гильдия I SHO';$('crumb').textContent='I SHO';$('heroHint').textContent='История игроков и разбор рейдов';if(typeof GuildView!=='undefined')GuildView.mount($('guildView'));return;}
   if(!liveDataset){for(const id of ['items','players','consumables','raidPlanView']){$(id).innerHTML=liveMessage();bindLiveRetry($(id));}return;}
   if(planning){renderRaidPlan();return;}
@@ -232,6 +234,7 @@ $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);cont
 $('consumablesTab').onclick=()=>setTab('consumables');
 $('raidPlanTab').onclick=()=>setTab('raidPlan');
 $('guildTab').onclick=()=>setTab('guild');
+$('reportsTab').onclick=()=>setTab('reports');
 $('topTab').onclick=()=>setTab(state.topTab??'gear');
 $('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>20)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');

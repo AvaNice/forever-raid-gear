@@ -2,7 +2,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {numericCSV,makeTalentCatalog,resolveTalents} from './talents.mjs';
 import {loadGuild,saveGuild} from './guild-store.mjs';
 const root=new URL('../',import.meta.url),file=new URL('data/live.json',root),dataset=JSON.parse(await readFile(file,'utf8'));
-const guild=await loadGuild(),allPlayers=[...dataset.snapshots.flatMap(s=>s.players.map(p=>({player:p,className:s.className}))),...guild.reports.flatMap(r=>(r.fights??[]).flatMap(f=>f.players.map(p=>({player:p,className:p.className}))))];
+const guild=await loadGuild(),imports=await loadGuild('imports'),allPlayers=[...dataset.snapshots.flatMap(s=>s.players.map(p=>({player:p,className:s.className}))),...[...guild.reports,...imports.reports].flatMap(r=>(r.fights??[]).flatMap(f=>f.players.map(p=>({player:p,className:p.className}))))];
 const build='1.60.1.71427';
 async function load(url,key,json=true){
  const path=new URL('.cache/talents-'+key+'.json',root);
@@ -27,3 +27,5 @@ for(const name of [...new Set(allPlayers.map(p=>p.className))].filter(Boolean)){
 dataset.talentMetadata={clientBuild:build,source:'wowsims Forever + wago.tools',updatedAt:new Date().toISOString()};
 await writeFile(file,JSON.stringify(dataset,null,2)+'\n');
 if(guild.reports.length)await saveGuild(guild);
+
+if(imports.reports.length)await saveGuild(imports,'imports');

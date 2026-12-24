@@ -6,7 +6,7 @@ import {prefetchReports} from './report-batch.mjs';
 const config=await readJSON('collector/config.json'),dataset=await loadDataset();
 const state=await readJSON('.queue/state.json',{version:1,jobs:{}});
 if(waitingForReset(state)){console.log(`Waiting for API reset at ${new Date(state.cooldownUntil).toISOString()}`);process.exit(0);}
-const api=await createAPI(config);
+const api=await createAPI(config,{state,bucket:'top',save:()=>writeJSON('.queue/state.json',state)});
 let catalog=state.catalog;
 if(!catalog||Date.now()-(state.catalogAt??0)>7*24*3600000){
  catalog=[];for(const id of config.zones){const data=await api.query('query($id:Int!){worldData{zone(id:$id){id name encounters{id name}}}}',{id});const zone=data.worldData?.zone;if(!zone?.encounters?.length)throw Error('Missing Forever raid catalog');catalog.push(zone);}
@@ -15,7 +15,7 @@ if(!catalog||Date.now()-(state.catalogAt??0)>7*24*3600000){
 const targets=makeTargets(catalog,config),previousSnapshots=new Map(dataset.snapshots.map(s=>[targetKey(s),s]));
 const snapshots=new Map(migrateMetrics(targets,state,dataset.snapshots).map(s=>[targetKey(s),s]));
 const reports=await readJSON('.cache/report-details.json',{});
-api.gate.stage(stageBudget('rankings',config,api.gate.quota));
+api.gate.stage(stageBudget('rankings',config,api.gate.quota,state));
 console.log(`Ranking budget: ${api.gate.stageLimit} of ${api.gate.quota.limitPerHour} hourly application points.`);
 let checkpointMs=0,checkpointCount=0;
 const checkpoint=async()=>{const started=Date.now();await writeJSON('.queue/state.json',state);checkpointMs+=Date.now()-started;checkpointCount++;};

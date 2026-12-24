@@ -8,6 +8,7 @@ globalThis.AppRoutes=(()=>{
  const list=value=>text(value,4000).split(',').filter(Boolean).map(Number).filter(n=>Number.isSafeInteger(n)&&n>=0);
  const pairs=value=>new Map(text(value,4000).split(',').map(p=>p.split(':').map(Number)).filter(p=>p.length===2&&Number.isSafeInteger(p[0])&&p[0]>=0&&Number.isInteger(p[1])&&p[1]>=1&&p[1]<=20));
  function capture(){
+  if(state.tab==='reports')return ReportView.captureRoute();
   if(state.tab==='guild'&&typeof GuildView!=='undefined')return GuildView.captureRoute();
   const params={class:classKeys[state.classIndex],spec:specKeys[state.classIndex][state.specIndex],raid:raids[state.raid].zone,top:state.sampleSize};
   if(state.tab==='raidPlan'){
@@ -18,6 +19,7 @@ globalThis.AppRoutes=(()=>{
  }
  function apply(route){
   const parts=route?.parts??[],p=route?.params??{};
+  if(parts[0]==='reports'){ReportView.applyRoute(route);state.tab='reports';render();return;}
   if(parts[0]==='guild'&&typeof GuildView!=='undefined'){
    GuildView.applyRoute(route);state.tab='guild';render();return;
   }

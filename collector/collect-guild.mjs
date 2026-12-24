@@ -1,3 +1,4 @@
+import {intakePending,intakeUpdate} from './import-queue.mjs';
 import {createAPI,QuotaPause,waitingForReset,rememberQuotaWindow,diagnostics,stageBudget} from './api.mjs';
 import {readJSON,writeJSON} from './dataset.mjs';
 import {loadGuild,saveGuild,guildConfig} from './guild-store.mjs';
@@ -10,14 +11,18 @@ import {mechanicsVersion,mechanicsDataVersion,resolveMechanics} from './mechanic
 import {needsTimeline,timelineFile,newTimeline,timelineRequest,appendTimelinePage,timelineManifest,timelineVersion} from './guild-timeline.mjs';
 import {guildWork,guildPollMs} from './guild-work.mjs';
 const config={...await readJSON('collector/config.json'),apiHost:'forever.warcraftlogs.com',runMinutes:4};
-const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild();
+const imported=process.env.COLLECT_IMPORTS==='true',folder=imported?'imports':'guild';
+const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild(folder);
+if(imported){const pending=await intakePending(),cache=await loadGuild();for(const item of pending){if(!guild.reports.some(r=>r.code===item.code)){const saved=cache.reports.find(r=>r.code===item.code&&r.visibility==='public'&&!r.inaccessible);if(saved){const copy=structuredClone(saved);for(const f of copy.fights??[]){f.source='imports';if(f.timeline)f.timeline.store='guild';}guild.reports.push(copy);}else guild.reports.push({code:item.code,title:item.code,startTime:0,endTime:0,fights:[]});}} await writeJSON('.queue/import-pending.json',{codes:pending.map(r=>r.code)});}
+const work=()=>guildWork(guild,imported?{guild:{listedAt:Date.now(),page:1}}:state);
+if(imported)await saveGuild(guild,folder);
 if(waitingForReset(state)){console.log('Guild waits for shared API reset.');process.exit(0);}
-if(!guildWork(guild,state).ready){console.log('Guild history is current; no API calls required.');process.exit(0);}
-const api=await createAPI(config);api.gate.stage(stageBudget('consumables',config,api.gate.quota));
-const progress=state.guild??={page:1};let paused=null;
-const checkpoint=async()=>{guild.updatedAt=new Date().toISOString();await saveGuild(guild);rememberQuotaWindow(state,api.gate,config);await writeJSON('.queue/state.json',state);};
+if(!work().ready){if(imported)for(const r of guild.reports)await intakeUpdate(r.code,r.inaccessible?'unavailable':r.catalogVersion===2&&!r.fightCatalog.length?'empty':'available');console.log('Report history is current; no API calls required.');process.exit(0);}
+const api=await createAPI(config,{state,bucket:'logs',save:()=>writeJSON('.queue/state.json',state)});api.gate.stage(stageBudget('consumables',config,api.gate.quota));
+const progress=state[imported?'imports':'guild']??={page:1};let paused=null;
+const checkpoint=async()=>{guild.updatedAt=new Date().toISOString();await saveGuild(guild,folder);rememberQuotaWindow(state,api.gate,config);await writeJSON('.queue/state.json',state);};
 try{
- if(!progress.listedAt||Date.now()-progress.listedAt>=guildPollMs||progress.page>1){
+ if(!imported&&(!progress.listedAt||Date.now()-progress.listedAt>=guildPollMs||progress.page>1)){
   const result=await api.query('query($page:Int!){reportData{reports(guildID:841433,limit:20,page:$page){data{code title startTime endTime visibility} has_more_pages}}}',{page:progress.page},2);
   for(const r of result.reportData?.reports?.data??[])if(r.visibility==='public'){const old=guild.reports.find(e=>e.code===r.code);if(!old)guild.reports.push({...r,fights:[]});else if(old.endTime!==r.endTime){Object.assign(old,r);delete old.fightCatalog;}}
   progress.listedAt=Date.now();progress.page=result.reportData?.reports?.has_more_pages?progress.page+1:1;progress.backfill=progress.page>1;
@@ -26,11 +31,11 @@ try{
  for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime)){
   if((r.retryAt??0)>Date.now())continue;
   try{
-  if(!r.fightCatalog||r.catalogVersion!==2){const data=await api.query('query($code:String!){reportData{report(code:$code){visibility masterData{actors{id name type subType server} abilities{gameID name}} fights{id encounterID name startTime endTime kill difficulty friendlyPlayers friendlySpecs friendlyItemLevels bossPercentage wipeCalledTime}}}}',{code:r.code},2);
-   const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}r.masterData=report.masterData;r.fightCatalog=report.fights.filter(f=>f.encounterID>0);r.catalogVersion=2;await checkpoint();}
+  if(!r.fightCatalog||r.catalogVersion!==2){const data=await api.query('query($code:String!){reportData{report(code:$code){title startTime endTime visibility masterData{actors{id name type subType server} abilities{gameID name}} fights{id encounterID name startTime endTime kill difficulty friendlyPlayers friendlySpecs friendlyItemLevels bossPercentage wipeCalledTime}}}}',{code:r.code},2);
+   const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}Object.assign(r,{title:report.title,startTime:report.startTime,endTime:report.endTime,visibility:report.visibility});r.masterData=report.masterData;r.fightCatalog=report.fights.filter(f=>f.encounterID>0);r.catalogVersion=2;await checkpoint();}
   for(const f of r.fightCatalog??[]){if(r.fights.some(s=>s.id===f.id&&s.endTime===f.endTime&&s.kill===f.kill))continue;
    const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true) damage:table(fightIDs:[$fight],dataType:DamageDone) healing:table(fightIDs:[$fight],dataType:Healing) deaths:events(fightIDs:[$fight],dataType:Deaths,limit:10000){data nextPageTimestamp}}}}',{code:r.code,fight:f.id},6);
-   const fight=normalizeFight(r,f,result.reportData.report);r.fights=r.fights.filter(s=>s.id!==f.id);r.fights.push(fight);await checkpoint();
+   const fight=normalizeFight(r,f,result.reportData.report);if(imported)fight.source='imports';r.fights=r.fights.filter(s=>s.id!==f.id);r.fights.push(fight);await checkpoint();
   }
   }catch(error){if(error instanceof QuotaPause)throw error;r.retryAt=Date.now()+3600000;r.error=error.message;console.warn(`Guild report ${r.code} deferred: ${error.message}`);}
  }
@@ -55,11 +60,11 @@ try{
  }
  // A bounded timeline pass keeps new event data moving without monopolizing
  // the existing chemistry/target queue. Pages resume from durable cursors.
- const remainingTimelineWork=guildWork(guild,state),timelinePageBudget=remainingTimelineWork.consumables||remainingTimelineWork.targets?12:200;
+ const remainingTimelineWork=work(),timelinePageBudget=remainingTimelineWork.consumables||remainingTimelineWork.targets?12:200;
  let timelinePages=0;
  timelinePass:for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime))for(const f of [...(r.fights??[])].sort((a,b)=>b.date-a.date)){
   if(!needsTimeline(f))continue;if(timelinePages>=timelinePageBudget)break timelinePass;
-  try{const file='data/guild/'+timelineFile(r,f);let packet=await readJSON(file,null);if(packet?.version!==timelineVersion||packet.endTime!==f.endTime)packet=newTimeline(r,f);
+  try{const file=`data/${folder}/`+timelineFile(r,f);let packet=await readJSON(f.timeline?.store==='guild'?'data/guild/'+timelineFile(r,f):file,null);if(packet?.version!==timelineVersion||packet.endTime!==f.endTime)packet=newTimeline(r,f);
    while(packet.status!=='available'&&timelinePages<timelinePageBudget){const request=timelineRequest(r,f,packet),result=await api.query(request.query,request.variables,3);appendTimelinePage(packet,f,result.reportData.report.events);await writeJSON(file,packet);f.timeline=timelineManifest(r,f,packet);timelinePages++;await checkpoint();}
   }catch(error){if(error instanceof QuotaPause)throw error;f.timeline={...f.timeline,retryAt:Date.now()+3600000,error:error.message};console.warn('Guild timeline deferred: '+error.message);await checkpoint();}
  }
@@ -82,4 +87,6 @@ try{
 guild.queue={backfill:!!progress.backfill,pendingReports:guild.reports.filter(r=>!r.fightCatalog).length,pendingFights:guild.reports.reduce((n,r)=>n+(r.fightCatalog?.length??0)-(r.fights?.length??0),0),pendingConsumables:guild.reports.reduce((n,r)=>n+(r.fights??[]).reduce((a,f)=>a+f.players.filter(p=>p.consumables?.status!=='available').length,0),0),paused};
 guild.queue.pendingParses=guild.reports.reduce((n,r)=>n+(r.fights??[]).filter(f=>f.kill&&f.parseStatus?.state!=='available').length,0);
 guild.queue.dueParses=guild.reports.reduce((n,r)=>n+(r.fights??[]).filter(f=>needsParses(f)).length,0);
-await checkpoint();console.log('GUILD DIAGNOSTICS',JSON.stringify({...diagnostics(api,config,paused),reports:guild.reports.length,players:(await readJSON('data/guild/index.json')).players.length,queue:guild.queue}));
+await checkpoint();console.log('GUILD DIAGNOSTICS',JSON.stringify({...diagnostics(api,config,paused),reports:guild.reports.length,players:(await readJSON(`data/${folder}/index.json`)).players.length,queue:guild.queue}));
+
+if(imported)for(const r of guild.reports){const w=guildWork({reports:[r]},{guild:{listedAt:Date.now(),page:1}});await intakeUpdate(r.code,r.inaccessible?'unavailable':r.catalogVersion===2&&!r.fightCatalog.length?'empty':w.ready?'loading':'available');}

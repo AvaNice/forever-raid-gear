@@ -6,7 +6,7 @@ const config=await readJSON('collector/config.json'),dataset=await readJSON('dat
 const state=await readJSON('.queue/state.json',{jobs:{}});
 if(waitingForReset(state)){console.log(`Waiting for API reset at ${new Date(state.cooldownUntil).toISOString()}`);process.exit(0);}
 const db=await readJSON('.cache/wowsims-db.json'),index=consumableIndex(db.data.consumables),cache=await readJSON('.cache/combat-consumables.json',{});
-const api=await createAPI(config);api.gate.stage(stageBudget('consumables',config,api.gate.quota));
+const api=await createAPI(config,{state,bucket:'top',save:()=>writeJSON('.queue/state.json',state)});api.gate.stage(stageBudget('consumables',config,api.gate.quota));
 console.log(`Consumable budget: ${api.gate.stageLimit} remaining application points.`);
 let fetched=0,available=0,paused=null,retryUntil=0;
 const readyCount=s=>s.players.filter(p=>p.rank<=config.consumableLimit&&p.consumables?.status==='available').length;

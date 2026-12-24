@@ -17,7 +17,7 @@ export function guildWork(guild,state,now=Date.now()){
  return {...work,ready:!!(work.discovery||work.metadata||work.fights||work.parses||work.targets||work.mechanics||work.timelines||work.consumables)};
 }
 if(process.argv[1]?.replaceAll('\\','/').endsWith('/collector/guild-work.mjs')){
- const work=guildWork(await loadGuild(),await readJSON('.queue/state.json',{jobs:{}}));
+ const work=guildWork(await loadGuild(),await readJSON('.queue/state.json',{jobs:{}})),imports=guildWork(await loadGuild('imports'),{guild:{listedAt:Date.now(),page:1}});work.ready||=imports.ready;
  if(process.env.GITHUB_OUTPUT)await writeFile(process.env.GITHUB_OUTPUT,`priority=${work.ready}\n`,{flag:'a'});
  console.log('GUILD PRIORITY',JSON.stringify(work));
 }

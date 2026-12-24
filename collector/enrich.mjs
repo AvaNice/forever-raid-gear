@@ -4,7 +4,7 @@ import {normalizeWowsims} from './wowsims.mjs';
 import {loadGuild} from './guild-store.mjs';
 const root=new URL('../',import.meta.url),file=new URL('data/live.json',root),cacheFile=new URL('.cache/items.json',root);
 const dataset=JSON.parse(await readFile(file,'utf8'));
-const guild=await loadGuild(),allSnapshots=[...dataset.snapshots,...guild.reports.flatMap(r=>(r.fights??[]).map(f=>({players:f.players})))];
+const guild=await loadGuild(),imports=await loadGuild('imports'),allSnapshots=[...dataset.snapshots,...[...guild.reports,...imports.reports].flatMap(r=>(r.fights??[]).map(f=>({players:f.players})))];
 let cache={};try{cache=JSON.parse(await readFile(cacheFile,'utf8'));}catch{}
 const ids=[...new Set(allSnapshots.flatMap(s=>s.players.flatMap(p=>Object.values(p.equipment).flat().map(i=>Number(i.itemID)))))].filter(id=>Number.isSafeInteger(id)&&id>0);
 const items={},failures=[];let fetched=0;

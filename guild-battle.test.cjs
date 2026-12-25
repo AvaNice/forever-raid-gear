@@ -1,6 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const ctx=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-battle.js','utf8'),ctx);const Battle=ctx.GuildBattle;
 const fight={id:2,reportCode:'abc',name:'Boss',durationMs:180000,kill:false,deathsComplete:true,players:[{actorID:1,name:'<Player>',specName:'Marksmanship',className:'Hunter',dps:1000,hps:0,itemLevel:60,parses:{Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:82}}},consumables:{status:'available',effects:[]}},{actorID:2,name:'Healer',specName:'Holy',className:'Priest',dps:10,hps:800,itemLevel:62},{actorID:3,name:'Missing',specName:'Protection',className:'Warrior',dps:null,hps:null,itemLevel:null}],deaths:[{actorID:1,timeMs:20000,status:'review'},{actorID:2,timeMs:160000,status:'wipe'}]};
+test('Wipes show reported remaining boss health; kills and missing values do not invent a percentage',()=>{
+ assert.match(Battle.remainingHealth({...fight,bossPercentage:23.45}),/23,5%/);assert.match(Battle.remainingHealth({...fight,bossPercentage:0}),/0%/);
+ for(const bossPercentage of [undefined,null,-1,10001])assert.equal(Battle.remainingHealth({...fight,bossPercentage}),'');
+ assert.equal(Battle.remainingHealth({...fight,kill:true,bossPercentage:15}),'');
+ assert.match(Battle.render({...fight,bossPercentage:23.45},{code:'abc'}),/осталось 23,5% босса/);
+});
 test('Battle summaries retain missing chemistry and measurements rather than inventing zeros',()=>{
  const s=Battle.summary(fight);assert.equal(s.players,3);assert.equal(s.dps,1010);assert.equal(s.itemLevel,61);assert.equal(s.chemistry,1);assert.equal(s.early,1);
  assert.equal(Battle.summary({...fight,deathsComplete:false}).deaths,null);

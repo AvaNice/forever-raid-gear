@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
-  "tag": "v0.1.1",
-  "commit": "bbaa0e1a2b8407b1263f64725769a463d93b8c00",
-  "dataCommit": "d9c6e74f468f3ac9cef0ec2d61a53fbed71430c6",
-  "previousTag": "v0.1.0",
-  "run": "51641954598",
-  "activatedAt": "2026-12-24T18:19:30.179Z",
+  "tag": "v0.1.2",
+  "commit": "53105232d395ee48868ae61f366fb4b821080d7b",
+  "dataCommit": "0a7931f2d860d9e2df64e509cc21b45c6815a0db",
+  "previousTag": "v0.1.1",
+  "run": "51696549581",
+  "activatedAt": "2026-12-25T00:48:56.221Z",
   "releases": {
     "v0.1.0": "13e9d92ef442ac3557d2fe0b99d03492f362e227",
-    "v0.1.1": "bbaa0e1a2b8407b1263f64725769a463d93b8c00"
+    "v0.1.1": "bbaa0e1a2b8407b1263f64725769a463d93b8c00",
+    "v0.1.2": "53105232d395ee48868ae61f366fb4b821080d7b"
   }
 }

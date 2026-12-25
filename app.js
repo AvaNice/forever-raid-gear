@@ -200,14 +200,34 @@ function renderDetail(){
     return;
   }
   const p=roster[state.player];
-  const panelTabs=`<div class="player-panel-tabs"><button data-player-panel="gear" class="${state.playerPanel==='gear'?'active':''}">Экипировка</button><button data-player-panel="talents" class="${state.playerPanel==='talents'?'active':''}">Таланты</button></div>`;
-  $('inspector').innerHTML=panelTabs+(state.playerPanel==='talents'?playerHeader(p)+(typeof TalentView!=='undefined'?TalentView.render(p,state.talentTree):'<div class="empty-state">Таланты ещё не загружены.</div>'):paperdoll(p)+(typeof ConsumeView!=='undefined'?ConsumeView.player(p,liveDataset?.limits?.consumables??20):''));
+  const panelTabs=`<div class="player-panel-tabs"><button data-player-panel="gear" class="${state.playerPanel==='gear'?'active':''}">Экипировка</button><button data-player-panel="talents" class="${state.playerPanel==='talents'?'active':''}">Таланты</button><button data-player-panel="compare" class="${state.playerPanel==='compare'?'active':''}">Сравнить</button></div>`;
+  $('inspector').innerHTML=panelTabs+(state.playerPanel==='compare'?compareGear(p):state.playerPanel==='talents'?playerHeader(p)+(typeof TalentView!=='undefined'?TalentView.render(p,state.talentTree):'<div class="empty-state">Таланты ещё не загружены.</div>'):paperdoll(p)+(typeof ConsumeView!=='undefined'?ConsumeView.player(p,liveDataset?.limits?.consumables??20):''));
+  $('inspector').querySelectorAll('[data-peer]').forEach(select=>select.onchange=()=>{state.peer=Number(select.value);renderDetail();});
   $('inspector').querySelectorAll('[data-player-panel]').forEach(button=>button.onclick=()=>{state.playerPanel=button.dataset.playerPanel;renderDetail();});
   $('inspector').querySelectorAll('[data-build-tree]').forEach(button=>button.onclick=()=>{state.talentTree=Number(button.dataset.buildTree);renderDetail();});
   if(liveDataset){
     const link=document.createElement('a');link.textContent='Открыть исходный бой на Warcraft Logs ↗';link.href=p.reportURL;link.target='_blank';link.rel='noreferrer';link.className='report-link';$('inspector').append(link);
   }
   $('inspector').querySelectorAll('[data-gear-slot]').forEach(button=>button.onclick=()=>{if(button.tagName==='A')return;state.slot=button.dataset.gearSlot;state.item=null;setTab('gear');renderDetail();});
+}
+
+function compareGear(player){
+  const others=roster.filter(p=>p.rank!==player.rank);
+  const peer=others.find(p=>p.rank===state.peer)??others[0];
+  if(!peer)return '<p class="description">Для сравнения нужно минимум два игрока в выборке.</p>';
+  const items=list=>list.map(item=>ItemLinks.render(item,`${icon(item)}<span>${item.name}</span>`,`class="gear-link ${qualityClass(item)}" ${tooltipAttrs(item)}`)).join('')||'—';
+  const ids=list=>list.map(item=>item.itemID??item.id).sort().join(',');
+  return `<div class="gear-comparison">
+    <label>Сравнить с<select data-peer>${others.map(p=>`<option value="${p.rank}" ${p===peer?'selected':''}>#${p.rank} · ${p.name}</option>`).join('')}</select></label>
+    <div class="gear-names">${[player,peer].map(p=>`<div><strong>${p.name}</strong><br>${scoreText(p)} ${metricLabel()}</div>`).join('')}</div>
+    <label><input type="checkbox" data-differences> Только различия</label>
+    ${slots.map(([slot])=>{
+      const a=player.equipment[slot]??[],b=peer.equipment[slot]??[];
+      if(!a.length&&!b.length)return '';
+      return `<section class="gear-pair" data-same="${ids(a)===ids(b)}"><h3>${slotLabel(slot)}</h3><div>${items(a)}</div><div>${items(b)}</div></section>`;
+    }).join('')}
+    <p class="identical">Экипировка совпадает.</p>
+  </div>`;
 }
 
 function playerHeader(p){return `<div class="inspector-head"><div class="player-title" style="color:${classes[state.classIndex][1]}">${p.name}<span>#${p.rank} / ${state.sampleSize}</span></div><div class="description">‹${p.guild}›</div><div class="description">${classes[state.classIndex][0]} · ${classes[state.classIndex][2][state.specIndex]}${p.race?' · '+escapeHTML(p.race):''}</div></div>`;}

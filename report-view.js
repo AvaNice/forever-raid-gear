@@ -64,13 +64,89 @@ globalThis.ReportView=(()=>{
    }
   }catch(e){if(p.code===code&&p.request===request){p.status=e.message;rememberRequest(code,'error');}}finally{if(p.code===code&&p.request===request){p.busy=false;render();}}
  }
- function controls(side){const p=state[side],fights=scope(p),bosses=[...new Set((p.report?.fights??[]).map(f=>f.name))];return `<section class="report-selector" data-report-selector="${side}"><h3>${state.compare?'Бой '+side.toUpperCase():'Отчёт Warcraft Logs'}</h3><form data-report-form="${side}"><label>Ссылка на публичный отчёт<input name="url" type="url" required value="${p.code?'https://forever.warcraftlogs.com/reports/'+p.code:''}" placeholder="https://forever.warcraftlogs.com/reports/…"></label><button ${p.busy?'disabled':''}>Загрузить</button></form><label>Загруженные отчёты<select data-report-saved="${side}">${reportOptions(side)}</select></label>${p.status?`<p role="status">${esc(p.status)}</p>`:''}${p.report?`<h3>${esc(p.report.title)}</h3><label>Босс<select data-report-boss="${side}"><option value="">Все боссы</option>${bosses.map(b=>`<option ${b===p.boss?'selected':''} value="${esc(b)}">${esc(b)}</option>`).join('')}</select></label><div class="battle-attempts" role="group" aria-label="Попытки"><button data-report-attempt="all" class="${p.fight==='all'?'active':''}" aria-pressed="${p.fight==='all'}"><strong>Все попытки</strong><small>Сводка</small></button>${fights.map((f,i)=>`<button data-report-attempt="${f.id}" class="${String(f.id)===p.fight?'active':''} ${f.kill?'kill':'wipe'}" aria-pressed="${String(f.id)===p.fight}"><strong>№${i+1} · ${esc(f.name)}</strong><small>${f.kill?'✓ Убийство':'Вайп'} · ${duration(f.durationMs)}${globalThis.GuildBattle?.remainingHealth?.(f)??''}</small></button>`).join('')}</div>`:''}</section>`;}
- function playerDetail(side,f){const p=state[side],player=f?.players[p.profile];if(!player)return '';const catalog=(typeof liveDataset!=='undefined'?liveDataset?.items:null)??{};return `<details class="report-player" open><summary>${esc(player.name)} · Экипировка, таланты и расходники</summary><div class="guild-equipment">${Object.entries(player.equipment??{}).map(([slot,items])=>`<div class="guild-slot"><small>${esc(slotNames[slot]??slot)}</small>${items.map(item=>{const meta=catalog[item.itemID]??item;return ItemLinks.render(item,`<span class="item-icon">${/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(meta.iconURL??'')?`<img src="${esc(meta.iconURL)}" alt="">`:''}</span>${esc(meta.name??item.name)}`,`class="guild-gear quality-${meta.quality??'unknown'}" data-tooltip-item="${Number(item.itemID)}"`);}).join('')}</div>`).join('')}</div><div class="report-talents">${TalentView.render(player,p.tree)}</div>${ConsumeView.player(player)}</details>`;}
- function block(type,side){const p=state[side],f=chosen(p);if(!p.report)return '<p class="description">Выбери и загрузи отчёт.</p>';if(!f&&p.fight!=='all')return '<p>Попытка ещё не загружена.</p>';if(type==='results')return f?GuildBattle.render(f,p.report,{sort:p.sort,direction:p.direction,specName:globalThis.GuildView?.specName})+playerDetail(side,f):GuildBattle.raidSummary(scope(p),{sort:p.performanceSort,direction:p.performanceDirection,specName:globalThis.GuildView?.specName});if(!f)return '<p class="description">Выбери конкретную попытку.</p>';if(['damage','healing','utility'].includes(type))return `<div data-report-combat="${type}"></div>`;if(type==='timeline')return `<div data-report-timeline="${side}"></div>`;if(type==='actions')return `<div data-report-actions="${side}"></div>`;if(type==='mechanics')return GuildBattle.mechanics(f);return GuildBattle.targetPanel(f,p.targets,p.targetSort,p.targetDirection);}
- function render(){if(!host||host.hidden)return;stopRowWatch();AppRouter.refresh();host.innerHTML=`<div class="section-heading"><h2>Разбор логов</h2><button id="reportCompare" class="${state.compare?'active':''}" aria-pressed="${state.compare}">${state.compare?'Убрать сравнение':'Сравнить два боя'}</button></div><div class="report-selectors ${state.compare?'comparing':''}">${active().map(controls).join('')}</div>${['results','damage','healing','utility','timeline','actions','mechanics','targets'].map(type=>`<details class="battle-panel report-pair ${state.compare?'comparing':''}" data-layout="${layoutFor(type)==='columns'?'columns':'stacked'}" data-report-panel="${type}" ${state.panels.includes(type)?'open':''}><summary>${({results:'Результаты боя',damage:'Полученный урон',healing:'Лечение',utility:'Диспелы и прерывания',timeline:'Таймлайн боя',actions:'Действия игрока',mechanics:'Разбор механик',targets:'Урон по целям'})[type]}${state.compare?`<select class="report-layout-control" data-report-layout="${type}" aria-label="Расположение блоков: ${({results:'Результаты боя',damage:'Полученный урон',healing:'Лечение',utility:'Диспелы и прерывания',timeline:'Таймлайн боя',actions:'Действия игрока',mechanics:'Разбор механик',targets:'Урон по целям'})[type]}"><option value="stacked" ${layoutFor(type)!=='columns'?'selected':''}>Друг под другом</option><option value="columns" ${layoutFor(type)==='columns'?'selected':''}>Слева / справа</option></select>`:''}</summary><div>${active().map(side=>`<section class="report-pane" data-report-side="${side}">${state.compare?`<div class="report-pane-label"><strong>Бой ${side.toUpperCase()}</strong><span>${esc(state[side].report?.title??state[side].code)}${chosen(state[side])?' · '+esc(chosen(state[side]).name)+' · '+duration(chosen(state[side]).durationMs):''}</span></div>`:''}${block(type,side)}</section>`).join('')}</div></details>`).join('')}`;
+ function profilePicker(side){
+  const p=state[side],fight=chosen(p);
+  if(!fight)return '<p class="selection-hint">Выбери попытку, чтобы открыть профили игроков.</p>';
+  const players=fight.players.map((player,index)=>({player,index})).sort((a,b)=>a.player.name.localeCompare(b.player.name));
+  return `<label class="profile-picker">Профиль игрока<select data-profile="${side}">
+   <option value="">Выбери игрока</option>
+   ${players.map(({player,index})=>`<option value="${index}" ${index===p.profile?'selected':''}>${esc(player.name)} · ${esc(player.specName??player.className)}</option>`).join('')}
+  </select></label>`;
+ }
+ function profileSummary(){
+  const profiles=active().map(side=>{
+   const fight=chosen(state[side]),player=fight?.players[state[side].profile];
+   if(!player)return null;
+   return {side,player,fight,deaths:fight.deathsComplete?fight.deaths.filter(d=>d.actorID===player.actorID).length:null};
+  }).filter(Boolean);
+  if(!profiles.length)return '';
+  const pair=profiles.length===2;
+  const format=(n,signed=false)=>Number.isFinite(n)?n.toLocaleString(globalThis.I18n?.locale,{maximumFractionDigits:1,signDisplay:signed?'exceptZero':'auto'}):'—';
+  const metrics=[['DPS',p=>p.player.dps],['HPS',p=>p.player.hps],['ilvl',p=>p.player.itemLevel],['Смерти',p=>p.deaths]];
+  return `<section class="profile-summary">
+   <h3>${pair?'Сравнение игроков':'Профиль игрока'}</h3>
+   <table><thead><tr><th>Показатель</th>${profiles.map(({side,player})=>`<th data-side="${side}">${side.toUpperCase()} · ${esc(player.name)}</th>`).join('')}${pair?'<th>Δ B − A</th>':''}</tr></thead>
+   <tbody>${metrics.map(([label,read])=>{
+    const values=profiles.map(read),max=Math.max(0,...values.filter(Number.isFinite));
+    const delta=values.every(Number.isFinite)?values[1]-values[0]:null;
+    return `<tr><th scope="row">${label}</th>${values.map((v,i)=>`<td data-side="${profiles[i].side}" style="--share:${max&&Number.isFinite(v)?100*v/max:0}%">${format(v)}</td>`).join('')}${pair?`<td>${format(delta,true)}</td>`:''}</tr>`;
+   }).join('')}</tbody></table>
+   <div class="profile-details">${profiles.map(({side,fight})=>playerDetail(side,fight)).join('')}</div>
+  </section>`;
+ }
+ const panels={results:'Результаты боя',damage:'Полученный урон',healing:'Лечение',utility:'Диспелы и прерывания',timeline:'Таймлайн боя',actions:'Действия игрока',mechanics:'Разбор механик',targets:'Урон по целям'};
+ function selectProfile(side,index){
+  const p=state[side],fight=chosen(p);
+  p.profile=index;
+  p.tree=null;
+  if(!fight)return;
+  const id=fight.players[index]?.actorID,k=key(side,fight);
+  BattleTimeline.restore(k,{...BattleTimeline.capture(k),tlPlayers:id==null?'':String(id),tlEvent:undefined});
+  PlayerActions.restore(k,{...PlayerActions.capture(k),actionPlayer:id,actionSearch:''});
+ }
+ function bindProfiles(){
+  host.querySelectorAll('[data-profile]').forEach(select=>select.onchange=()=>{
+   selectProfile(select.dataset.profile,select.value===''?null:Number(select.value));
+   render();
+   host.querySelector(`[data-profile="${select.dataset.profile}"]`)?.focus({preventScroll:true});
+  });
+  host.querySelectorAll('[data-jump]').forEach(button=>button.onclick=()=>{
+   const panel=host.querySelector(`[data-report-panel="${button.dataset.jump}"]`);
+   panel.open=true;
+   panel.querySelector('summary').focus({preventScroll:true});
+   panel.scrollIntoView({block:'start'});
+  });
+  host.querySelectorAll('.report-talents').forEach(container=>container.onclick=event=>{
+   const button=event.target.closest('[data-build-tree]');
+   if(!button)return;
+   const side=button.closest('[data-profile-side]').dataset.profileSide;
+   const p=state[side];
+   p.tree=Number(button.dataset.buildTree);
+   button.closest('.report-talents').innerHTML=TalentView.render(chosen(p).players[p.profile],p.tree);
+  });
+ }
+ function controls(side){const p=state[side],fights=scope(p),bosses=[...new Set((p.report?.fights??[]).map(f=>f.name))];return `<section class="report-selector" data-report-selector="${side}"><h3>${state.compare?'Бой '+side.toUpperCase():'Отчёт Warcraft Logs'}</h3>${p.report?`<details class="change-report" ${p.busy?'open':''}><summary>${esc(p.report.title)} · <span>Сменить отчёт</span></summary>`:''}<form data-report-form="${side}"><label>Ссылка на публичный отчёт<input name="url" type="url" required value="${p.code?'https://forever.warcraftlogs.com/reports/'+p.code:''}" placeholder="https://forever.warcraftlogs.com/reports/…"></label><button ${p.busy?'disabled':''}>Загрузить</button></form><label>Загруженные отчёты<select data-report-saved="${side}">${reportOptions(side)}</select></label>${p.report?'</details>':''}${p.status?`<p role="status">${esc(p.status)}</p>`:''}${p.report?`<label>Босс<select data-report-boss="${side}"><option value="">Все боссы</option>${bosses.map(b=>`<option ${b===p.boss?'selected':''} value="${esc(b)}">${esc(b)}</option>`).join('')}</select></label><div class="battle-attempts" role="group" aria-label="Попытки"><button data-report-attempt="all" class="${p.fight==='all'?'active':''}" aria-pressed="${p.fight==='all'}"><strong>Все попытки</strong><small>Сводка</small></button>${fights.map((f,i)=>`<button data-report-attempt="${f.id}" class="${String(f.id)===p.fight?'active':''} ${f.kill?'kill':'wipe'}" aria-pressed="${String(f.id)===p.fight}"><strong>№${i+1} · ${esc(f.name)}</strong><small>${f.kill?'✓ Убийство':'Вайп'} · ${duration(f.durationMs)}${globalThis.GuildBattle?.remainingHealth?.(f)??''}</small></button>`).join('')}</div>${profilePicker(side)}`:''}</section>`;}
+ function playerDetail(side,f){const p=state[side],player=f?.players[p.profile];if(!player)return '';const catalog=(typeof liveDataset!=='undefined'?liveDataset?.items:null)??{};return `<details class="report-player" data-profile-side="${side}"><summary>${esc(player.name)} · Экипировка, таланты и расходники</summary><div class="guild-equipment">${Object.entries(player.equipment??{}).map(([slot,items])=>`<div class="guild-slot"><small>${esc(slotNames[slot]??slot)}</small>${items.map(item=>{const meta=catalog[item.itemID]??item;return ItemLinks.render(item,`<span class="item-icon">${/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(meta.iconURL??'')?`<img src="${esc(meta.iconURL)}" alt="">`:''}</span>${esc(meta.name??item.name)}`,`class="guild-gear quality-${meta.quality??'unknown'}" data-tooltip-item="${Number(item.itemID)}"`);}).join('')}</div>`).join('')}</div><div class="report-talents">${TalentView.render(player,p.tree)}</div>${ConsumeView.player(player)}</details>`;}
+ function block(type,side){const p=state[side],f=chosen(p);if(!p.report)return '<p class="description">Выбери и загрузи отчёт.</p>';if(!f&&p.fight!=='all')return '<p>Попытка ещё не загружена.</p>';if(type==='results')return f?GuildBattle.render(f,p.report,{sort:p.sort,direction:p.direction,specName:globalThis.GuildView?.specName}):GuildBattle.raidSummary(scope(p),{sort:p.performanceSort,direction:p.performanceDirection,specName:globalThis.GuildView?.specName});if(!f)return '<p class="description">Выбери конкретную попытку.</p>';if(['damage','healing','utility'].includes(type))return `<div data-report-combat="${type}"></div>`;if(type==='timeline')return `<div data-report-timeline="${side}"></div>`;if(type==='actions')return `<div data-report-actions="${side}"></div>`;if(type==='mechanics')return GuildBattle.mechanics(f);return GuildBattle.targetPanel(f,p.targets,p.targetSort,p.targetDirection);}
+ function render(){if(!host||host.hidden)return;stopRowWatch();AppRouter.refresh();
+  const expanded=[...host.querySelectorAll('[data-profile-side][open]')].map(el=>el.dataset.profileSide);
+  host.innerHTML=`<div class="section-heading"><div><h2>Разбор логов</h2><p>Открой отчёт по ссылке или выбери из списка, затем укажи попытку и игрока.</p></div><button id="reportCompare" class="${state.compare?'active':''}" aria-pressed="${state.compare}">${state.compare?'Убрать сравнение':'Сравнить два боя'}</button></div><div class="report-selectors ${state.compare?'comparing':''}">${active().map(controls).join('')}</div>
+  ${profileSummary()}
+  ${active().some(side=>chosen(state[side]))?`<nav class="report-jumps">${Object.entries(panels).map(([id,label])=>`<button data-jump="${id}">${label}</button>`).join('')}</nav>`:''}
+  ${Object.keys(panels).map(type=>`<details ${active().some(side=>type==='results'?state[side].report:chosen(state[side]))?'':'hidden'} class="battle-panel report-pair ${state.compare?'comparing':''}" data-layout="${layoutFor(type)==='columns'?'columns':'stacked'}" data-report-panel="${type}" ${state.panels.includes(type)?'open':''}><summary>${panels[type]}${state.compare?`<select class="report-layout-control" data-report-layout="${type}" aria-label="Расположение блоков: ${panels[type]}"><option value="stacked" ${layoutFor(type)!=='columns'?'selected':''}>Друг под другом</option><option value="columns" ${layoutFor(type)==='columns'?'selected':''}>Слева / справа</option></select>`:''}</summary><div>${active().map(side=>`<section class="report-pane" data-report-side="${side}">${state.compare?`<div class="report-pane-label"><strong>Бой ${side.toUpperCase()}</strong><span>${esc(state[side].report?.title??state[side].code)}${chosen(state[side])?' · '+esc(chosen(state[side]).name)+' · '+duration(chosen(state[side]).durationMs):''}</span></div>`:''}${block(type,side)}</section>`).join('')}</div></details>`).join('')}`;
+  for(const side of expanded){
+   const details=host.querySelector(`[data-profile-side="${side}"]`);
+   if(details)details.open=true;
+  }
+  bindProfiles();
   watchRows(host);
   host.querySelectorAll('[data-report-layout]').forEach(input=>{input.onclick=e=>e.stopPropagation();input.onkeydown=e=>e.stopPropagation();input.onchange=()=>{const type=input.dataset.reportLayout;state.layouts[type]=input.value==='columns'?'columns':'stacked';input.closest('[data-report-panel]').dataset.layout=state.layouts[type];alignRows(host);AppRouter.refresh();};});
-  host.querySelector('#reportCompare').onclick=()=>{state.compare=!state.compare;render();};
+  host.querySelector('#reportCompare').onclick=()=>{state.compare=!state.compare;
+   if(state.compare&&!state.b.code&&state.a.report){
+    const {report,code,boss,fight,revision}=state.a;
+    Object.assign(state.b,pane(),{report,code,boss,fight,revision});
+   }
+   render();};
   host.querySelectorAll('[data-report-form]').forEach(form=>form.onsubmit=e=>{e.preventDefault();const side=form.dataset.reportForm,value=new FormData(form).get('url');if(!reportFromURL(value)){form.querySelector('input').setCustomValidity('Нужна ссылка на отчёт forever.warcraftlogs.com');form.reportValidity();return;}openURL(side,value);});
   host.querySelectorAll('[data-report-form] input').forEach(el=>el.oninput=()=>el.setCustomValidity(''));
   host.querySelectorAll('[data-report-saved]').forEach(el=>el.onchange=()=>{if(!valid(el.value))return;Object.assign(state[el.dataset.reportSaved],pane(),{code:el.value});load(el.dataset.reportSaved);});
@@ -78,8 +154,8 @@ globalThis.ReportView=(()=>{
   host.querySelectorAll('[data-report-selector]').forEach(el=>el.querySelectorAll('[data-report-attempt]').forEach(b=>b.onclick=()=>{Object.assign(state[el.dataset.reportSelector],{fight:b.dataset.reportAttempt,profile:null,targets:null});render();}));
   host.querySelectorAll('[data-report-panel]').forEach(el=>el.addEventListener('toggle',()=>{state.panels=[...host.querySelectorAll('[data-report-panel]')].filter(e=>e.open).map(e=>e.dataset.reportPanel);AppRouter.refresh();}));
   host.querySelectorAll('[data-report-side]').forEach(el=>{const side=el.dataset.reportSide,p=state[side],original=chosen(p),f=original?{...original,key:key(side,original),timelineStateKey:key(side,original)}:null;
-   if(f){for(const view of ['damage','healing','utility'])globalThis.CombatDetails?.mount(el.querySelector('[data-report-combat="'+view+'"]'),f,p.report,{view,onChange:()=>AppRouter.refresh()});BattleTimeline.mount(el.querySelector('[data-report-timeline]'),f,p.report,{rangeGroup:state.compare?'report-comparison':undefined,rangeSlot:side,onChange:()=>AppRouter.refresh()});PlayerActions.mount(el.querySelector('[data-report-actions]'),f,p.report,{onChange:()=>AppRouter.refresh()});}
-   el.querySelectorAll('[data-battle-player]').forEach(b=>b.onclick=()=>{p.profile=Number(b.dataset.battlePlayer);render();});el.querySelectorAll('[data-build-tree]').forEach(b=>b.onclick=()=>{p.tree=Number(b.dataset.buildTree);render();});
+   if(f){for(const view of ['damage','healing','utility'])globalThis.CombatDetails?.mount(el.querySelector('[data-report-combat="'+view+'"]'),f,p.report,{view,onChange:()=>AppRouter.refresh()});BattleTimeline.mount(el.querySelector('[data-report-timeline]'),f,p.report,{initialActorID:f.players[p.profile]?.actorID,rangeGroup:state.compare?'report-comparison':undefined,rangeSlot:side,onChange:()=>AppRouter.refresh()});PlayerActions.mount(el.querySelector('[data-report-actions]'),f,p.report,{initialActorID:f.players[p.profile]?.actorID,onChange:()=>AppRouter.refresh()});}
+   el.querySelectorAll('[data-battle-player]').forEach(b=>b.onclick=()=>{selectProfile(side,Number(b.dataset.battlePlayer));render();host.querySelector('.profile-summary')?.scrollIntoView();});
    for(const attr of ['battleSort','raidPerformanceSort'])el.querySelectorAll('[data-'+attr.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+']').forEach(b=>b.onclick=()=>{const value=b.dataset[attr],field=attr==='battleSort'?'sort':'performanceSort',direction=attr==='battleSort'?'direction':'performanceDirection';p[direction]=p[field]===value&&p[direction]==='desc'?'asc':'desc';p[field]=value;render();});
    el.querySelectorAll('[data-damage-target]').forEach(input=>input.onchange=()=>{p.targets=[...el.querySelectorAll('[data-damage-target]:checked')].map(e=>Number(e.dataset.damageTarget));render();});el.querySelectorAll('[data-target-action]').forEach(b=>b.onclick=()=>{p.targets=b.dataset.targetAction==='all'?null:b.dataset.targetAction==='none'?[]:(f?.targetDamage?.targets??[]).filter(t=>/totem|тотем/i.test(t.name)).map(t=>t.id);render();});el.querySelectorAll('[data-target-sort]').forEach(b=>b.onclick=()=>{p.targetDirection=p.targetSort===b.dataset.targetSort&&p.targetDirection==='desc'?'asc':'desc';p.targetSort=b.dataset.targetSort;render();});
    el.querySelectorAll('a[href^="#/guild/players/"]').forEach(a=>a.onclick=e=>{const route=AppRouter.decode(a.getAttribute('href')),name=route?.parts[2],realm=route?.params.realm;const fight=[...scope(p)].reverse().find(f=>f.players.some(player=>player.name.toLocaleLowerCase()===name&&(!realm||player.server?.toLocaleLowerCase()===realm)));if(fight){e.preventDefault();p.fight=String(fight.id);p.profile=fight.players.findIndex(player=>player.name.toLocaleLowerCase()===name&&(!realm||player.server?.toLocaleLowerCase()===realm));render();}});

@@ -15,7 +15,7 @@ globalThis.AppRoutes=(()=>{
    const selection=raidPlanState.routeSelection?.zone===raids[state.raid].zone?raidPlanState.routeSelection:raidPlanState.bosses.get(raids[state.raid].zone);
    return {parts:['raid-plan'],params:{...params,hours:raidPlanState.hours,attempts:selection?.defaultAttempts??raidPlanState.attempts,popularity:raidPlanState.threshold,bosses:selection?.ids?[...selection.ids].sort((a,b)=>a-b).join(','):undefined,bossAttempts:selection?.attempts?[...selection.attempts].sort((a,b)=>a[0]-b[0]).map(p=>p.join(':')).join(','):undefined,excluded:[...raidPlanState.excluded].sort((a,b)=>a-b).join(',')}};
   }
-  return {parts:['top',({gear:'items',players:'players',consumables:'consumables'})[state.tab]??'items'],params:{...params,boss:bosses[state.boss],slot:state.slot,player:pendingRank??roster[state.player]?.rank??state.player+1,panel:state.playerPanel,tree:state.talentTree,item:state.detail==='item'||state.item===pendingItem?state.item:undefined}};
+  return {parts:['top',({gear:'items',players:'players',consumables:'consumables'})[state.tab]??'items'],params:{...params,boss:bosses[state.boss],slot:state.slot,player:pendingRank??roster[state.player]?.rank??state.player+1,panel:state.playerPanel,peer:state.playerPanel==='compare'?state.peer:undefined,tree:state.talentTree,item:state.detail==='item'||state.item===pendingItem?state.item:undefined}};
  }
  function apply(route){
   const parts=route?.parts??[],p=route?.params??{};
@@ -28,7 +28,7 @@ globalThis.AppRoutes=(()=>{
   const raid=raids.findIndex(r=>String(r.zone)===p.raid);state.raid=raid>=0?raid:0;bosses=raids[state.raid].bosses;
   const boss=bosses.indexOf(p.boss);state.boss=boss>=0?boss:0;
   state.sampleSize=Math.floor(bounded(p.top,1,20,20));state.slot=slots.some(s=>s[0]===p.slot)?p.slot:'neck';
-  state.playerPanel=p.panel==='talents'?'talents':'gear';state.talentTree=p.tree===undefined?null:Math.floor(bounded(p.tree,0,2,0));
+  state.playerPanel=['talents','compare'].includes(p.panel)?p.panel:'gear';state.peer=p.peer===undefined?undefined:Math.floor(bounded(p.peer,1,20,1));state.talentTree=p.tree===undefined?null:Math.floor(bounded(p.tree,0,2,0));
   pendingRank=Math.floor(bounded(p.player,1,20,1));state.player=0;state.item=text(p.item,100)||null;pendingItem=state.item;state.detail=state.item?'item':'player';
   state.tab=parts[0]==='raid-plan'?'raidPlan':({players:'players',consumables:'consumables',items:'gear'})[parts[1]]??'gear';
   if(state.tab==='raidPlan'){

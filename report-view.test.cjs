@@ -1,6 +1,17 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 function fixture(extra={}){const restore=[],context=vm.createContext({URL,URLSearchParams,setInterval:()=>1,fetch:()=>new Promise(()=>{}),AppRouter:{refresh(){}},BattleTimeline:{capture:()=>({tlPlayers:'1',tlFrom:1000,tlTo:5000}),restore:(...args)=>restore.push(args),mount(){}},PlayerActions:{capture:()=>({actionPlayer:'2'}),restore:(...args)=>restore.push(args),mount(){}},GuildBattle:{render:f=>'RESULT-'+f.name,raidSummary:()=>'',mechanics:f=>'MECHANICS-'+f.name,targetPanel:f=>'TARGETS-'+f.name},TalentView:{render:()=>''},ConsumeView:{player:()=>''},...extra});vm.runInContext(fs.readFileSync(__dirname+'/report-view.js','utf8'),context);return {view:context.ReportView,restore};}
 const codeA='WtxBJ8gw1K6GHVP9',codeB='v8qrDdP2YbKNFQkC';
+test('Already collected reports open without queue requests; repeat opens reuse memory and links select their fight',async()=>{
+ const calls=[],report={code:codeA,title:'Cached report',catalogVersion:2,fightCatalog:[{id:4}],fights:[{id:4,name:'Boss',players:[]}]};
+ const {view}=fixture({fetch:async(url,options)=>{calls.push({url,method:options?.method});if(url.startsWith('./data/imports/'))return {ok:false};if(url.startsWith('./data/guild/'))return {ok:true,json:async()=>report};throw Error('Queue must not be used');}});
+ await view.openURL('a','https://forever.warcraftlogs.com/reports/'+codeA+'?fight=4&pins=anything');assert.equal(view.state.a.report.title,'Cached report');assert.equal(view.state.a.fight,'4');assert.equal(calls.length,2);assert.ok(calls.every(c=>c.url.startsWith('./data/')));
+ await view.openURL('b','https://forever.warcraftlogs.com/reports/'+codeA+'#fight=4&type=damage-done');assert.equal(view.state.b.fight,'4');assert.equal(view.state.b.report,view.state.a.report);assert.equal(calls.length,2);assert.equal(view.requests()[0].status,'available');
+ assert.equal(view.reportFromURL('https://forever.warcraftlogs.com/reports/'+codeA+'?fight=4#fight=7').fight,'7');assert.equal(view.reportFromURL('https://forever.warcraftlogs.com/reports/'+codeA+'?fight=last').fight,'all');
+});
+test('Only an absent cached report creates a queue request',async()=>{
+ const calls=[];const {view}=fixture({AbortSignal,fetch:async(url,options)=>{calls.push({url,method:options?.method,body:options?.body});return url.startsWith('./data/')?{ok:false}:{ok:true,json:async()=>({status:'queued'})};}});
+ await view.openURL('a','https://forever.warcraftlogs.com/reports/'+codeA);assert.equal(calls.filter(c=>c.method==='POST').length,1);assert.equal(JSON.parse(calls.at(-1).body).url,'https://forever.warcraftlogs.com/reports/'+codeA);assert.equal(view.requests()[0].status,'queued');
+});
 test('Report picker separates this browser requests from guild logs and excludes other imported reports',()=>{
  const {view}=fixture(),other='xQ2RLbjTmcHG9dhy',empty='1234567890123456',headers=[{code:codeA,source:'imports',title:'Mine',fightCount:3,collectedCount:3},{code:codeB,source:'guild',title:'Guild',fightCount:4,collectedCount:2},{code:other,source:'imports',title:'Someone else'},{code:empty,source:'guild',catalogVersion:2,fightCount:0,collectedCount:0}];
  const groups=view.reportGroups(headers,[{code:codeA,status:'queued',requestedAt:1}]);assert.equal(groups.length,2);assert.equal(groups[0].label,'Мои запросы');assert.equal(groups[0].options[0].status,'available');assert.equal(groups[1].options[0].code,codeB);assert.equal(groups[1].options[0].isGuild,true);assert.equal(groups[1].options[0].status,'loading');assert.ok(!JSON.stringify(groups).includes(other));assert.ok(!JSON.stringify(groups).includes(empty));
@@ -19,10 +30,20 @@ test('Invalid report identities cannot become fetch paths or queue submissions',
 
 test('Removing comparison does not reopen it when the copied route is restored',()=>{const {view}=fixture();view.state.a.code=codeA;view.state.b.code=codeB;view.state.compare=false;const route=view.captureRoute();assert.equal(route.params.b,undefined);view.applyRoute(route);assert.equal(view.state.compare,false);});
 
-test('Each comparison panel restores its layout from the URL; invalid modes and panel names use the stacked default',()=>{
- const {view}=fixture();view.applyRoute({parts:['reports',codeA],params:{compare:'1',b:codeB,layouts:'results:columns,timeline:stacked,damage:columns,unknown:columns,actions:invalid'}});assert.equal(view.state.layouts.results,'columns');assert.equal(view.state.layouts.damage,'columns');assert.equal(view.state.layouts.timeline,undefined);assert.equal(view.state.layouts.unknown,undefined);assert.equal(view.captureRoute().params.layouts,'results:columns,damage:columns');
+test('Each comparison panel restores its layout from the URL; invalid modes use the side-by-side default',()=>{
+ const {view}=fixture();view.applyRoute({parts:['reports',codeA],params:{compare:'1',b:codeB,layouts:'results:columns,timeline:stacked,damage:columns,unknown:columns,actions:invalid'}});assert.equal(view.state.layouts.results,'columns');assert.equal(view.state.layouts.damage,'columns');assert.equal(view.state.layouts.timeline,'stacked');assert.equal(view.state.layouts.unknown,undefined);assert.equal(view.captureRoute().params.layouts,'results:columns,timeline:stacked,damage:columns');
  const route=view.captureRoute();view.applyRoute(route);assert.equal(view.state.layouts.results,'columns');view.applyRoute({parts:['reports',codeA],params:{compare:'1'}});assert.equal(Object.keys(view.state.layouts).length,0);
 });
 test('Header layout selection changes only positioning without closing the panel or remounting its analysis',()=>{
  const {view}=fixture(),panel={dataset:{layout:'stacked'},open:true},control={dataset:{reportLayout:'results'},value:'columns',closest:()=>panel};let writes=0,html='';const host={hidden:false,get innerHTML(){return html;},set innerHTML(value){writes++;html=value;},querySelector:()=>({}),querySelectorAll:s=>s==='[data-report-layout]'?[control]:[]};view.state.compare=true;view.state.a.fight='7';view.state.a.targets=[9];view.mount(host);const before=writes;control.onchange();assert.equal(writes,before);assert.equal(panel.open,true);assert.equal(panel.dataset.layout,'columns');assert.equal(view.state.layouts.results,'columns');assert.equal(view.state.a.fight,'7');assert.equal(view.state.a.targets[0],9);assert.match(html,/<summary>Результаты боя<select[^>]+data-report-layout="results"/);
+});
+test('Side-by-side tables equalize each row in either direction and release heights when stacked or content shrinks',()=>{
+ const {view}=fixture(),row=h=>({natural:h,style:{height:''},getBoundingClientRect(){return {height:Math.max(this.natural,parseFloat(this.style.height)||0)};}}),a=[row(30),row(70),row(30)],b=[row(50),row(30),row(90)];
+ const panel={dataset:{layout:'columns'},querySelectorAll:()=>[a,b].map(rows=>({querySelectorAll:()=>[{rows}]}))},root={querySelectorAll:()=>[panel]};
+ view.alignRows(root);assert.deepEqual(a.map(r=>r.style.height),['50px','70px','90px']);assert.deepEqual(a.map(r=>r.style.height),b.map(r=>r.style.height));
+ b[2].natural=35;view.alignRows(root);assert.equal(a[2].style.height,'35px');panel.dataset.layout='stacked';view.alignRows(root);assert.ok([...a,...b].every(r=>r.style.height===''));
+});
+test('New comparisons default to columns while explicit stacked choices survive shared links',()=>{
+ const {view}=fixture();view.applyRoute({parts:['reports',codeA],params:{compare:'1',b:codeB}});const host={hidden:false,innerHTML:'',querySelector:()=>({}),querySelectorAll:()=>[]};view.mount(host);assert.match(host.innerHTML,/data-layout="columns" data-report-panel="results"/);
+ view.applyRoute({parts:['reports',codeA],params:{compare:'1',b:codeB,layouts:'results:stacked'}});view.mount(host);assert.match(host.innerHTML,/data-layout="stacked" data-report-panel="results"/);assert.equal(view.captureRoute().params.layouts,'results:stacked');
 });

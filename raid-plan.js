@@ -62,12 +62,77 @@ globalThis.RaidPlan=(()=>{
   return {options,totalAttempts,rows:[...rows.values()].sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name)),unresolved:[...unknown.values()],bosses:analyzed,covered:analyzed.filter(b=>b.available>0).length,missing:analyzed.filter(b=>!b.available).map(b=>b.name),missingCasts:analyzed.filter(b=>b.available&&!b.castsAvailable).map(b=>b.name)};
  }
  function controls(bosses,selected,options){
-  return `<div class="plan-heading"><h2>Расходники на рейд</h2><p>Химия по топ-${options.top} выбранной специализации</p><p>Расходники, которые используют топ-игроки. Количества указаны как минимальные.</p></div><div class="plan-controls"><label>Длительность, часов<input id="planHours" type="number" min="0.25" max="12" step="0.25" value="${options.hours}"></label><label>Попытки для всех боссов<input id="planAttempts" type="number" min="1" max="20" step="1" value="${options.attempts}"></label><label>Популярность от, %<input id="planThreshold" type="number" min="1" max="100" step="1" value="${options.threshold}"></label></div><div class="plan-actions"><button id="planAll">Выбрать всех</button><button id="planNone">Снять все</button><button id="planRetry" hidden>Повторить загрузку</button></div><div class="plan-bosses">${bosses.map(b=>`<div class="plan-boss"><label class="plan-boss-choice"><input type="checkbox" data-plan-boss="${Number(b.id)}" ${selected.has(b.id)?'checked':''}><span>${esc(b.name)}</span></label><label class="plan-boss-attempts"><span>Попытки</span><input type="number" min="1" max="20" step="1" data-plan-attempts="${Number(b.id)}" aria-label="Попытки: ${esc(b.name)}" value="${attemptCount(options.attemptsByBoss?.[b.id]??options.attempts)}"></label></div>`).join('')}</div>`;
+  return `<div class="plan-heading">
+   <h2>Расходники на рейд</h2>
+   <p>Химия по топ-${options.top} выбранной специализации</p>
+  </div>
+  <section class="plan-setup">
+   <h3>Настройки рейда</h3>
+   <div class="plan-controls">
+    <label>Длительность, часов<input id="planHours" type="number" min="0.25" max="12" step="0.25" value="${options.hours}"></label>
+    <label>Попытки для всех боссов<input id="planAttempts" type="number" min="1" max="20" step="1" value="${options.attempts}"></label>
+    <label>Порог популярности, %<input id="planThreshold" type="number" min="1" max="100" step="1" value="${options.threshold}"></label>
+   </div>
+   <div class="plan-actions">
+    <h3>Боссы рейда <span>${selected.size}/${bosses.length}</span></h3>
+    <button id="planAll">Выбрать всех</button><button id="planNone">Снять все</button><button id="planRetry" hidden>Повторить загрузку</button>
+   </div>
+   <div class="plan-bosses">${bosses.map((b,index)=>`<div class="plan-boss">
+    <label class="plan-boss-choice">
+     <input type="checkbox" data-plan-boss="${Number(b.id)}" ${selected.has(b.id)?'checked':''}>
+     <span class="plan-index" aria-hidden="true">${String(index+1).padStart(2,'0')}</span>
+     <span>${esc(b.name)}</span>
+    </label>
+    <label class="plan-boss-attempts"><span>Попытки</span><input type="number" min="1" max="20" step="1" data-plan-attempts="${Number(b.id)}" aria-label="Попытки: ${esc(b.name)}" value="${attemptCount(options.attemptsByBoss?.[b.id]??options.attempts)}"></label>
+   </div>`).join('')}</div>
+  </section>`;
+ }
+ function planItem(row,excluded,totalBosses){
+  const count=new Set(row.bosses.map(b=>b.id)).size;
+  return `<details class="plan-item ${excluded?'excluded':''}">
+   <summary>
+    <input type="checkbox" data-plan-item="${row.itemID}" aria-label="Включить ${esc(row.name)}" ${excluded?'':'checked'}>
+    ${itemLink(row,icon(row),`class="item-icon" aria-label="${esc(row.name)} · Wowhead" data-tooltip-item="consumable-${row.itemID}"`)}
+    <span class="plan-item-name">${itemLink(row,esc(row.name))}<small>${labels[row.category]??'Расходник'} · <span>Боссы рейда</span> ${count}/${totalBosses}</small></span>
+    <strong class="plan-quantity">${row.unknownQuantity?'уточнить':row.quantity+' '+row.unit}</strong>
+   </summary>
+   <div class="plan-evidence">
+    ${row.bosses.map(b=>`<div><span>${esc(b.name)}</span><small>${b.phase==='prep'?'на старте':'применяли в бою'}</small><b>${b.users} из ${b.total}</b></div>`).join('')}
+    ${row.unknownQuantity?'<p>Длительность эффекта не определена — количество не угадываем.</p>':''}
+   </div>
+  </details>`;
  }
  function render(plan,excluded=new Set(),loading=0){
   if(!plan.bosses.length)return '<div class="empty-state">Отметь хотя бы одного босса.</div>';
-  const records={};for(const row of plan.rows)records[`consumable-${row.itemID}`]={id:row.itemID,name:row.name,quality:'common',slot:'Расходник',effects:row.description?[row.description]:[],stats:[],source:'wowsims Forever',sourceURL:'https://github.com/wowsims/forever'};if(typeof ItemTooltips!=='undefined')ItemTooltips.register(records);
-  return `<div class="plan-result"><div class="section-heading"><div><h2>Расход по логам</h2><p>${plan.bosses.length} боссов · ${plan.options.hours} ч · ${attemptText(plan.totalAttempts)} всего</p></div><button id="planCopy" ${plan.rows.length?'':'disabled'}>Скопировать</button></div>${loading?`<p class="plan-loading">Загружаются выборки: ${loading}…</p>`:''}${plan.missing.length?`<p class="plan-warning">Расчёт покрывает ${plan.covered} из ${plan.bosses.length} выбранных боссов. Ещё нет данных: ${plan.missing.map(esc).join(', ')}.</p>`:''}${plan.missingCasts.length?`<p class="plan-warning">Применения в бою пока не получены: ${plan.missingCasts.map(esc).join(', ')}.</p>`:''}<p class="plan-basis">Это оценка запаса. Время распределено поровну между запланированными попытками. Зелья — по 75-му процентилю применений. Длительные баффы учитываются по времени; повторные попытки считаются вайпами. Для оружейных усилений указаны нанесения.</p>${plan.rows.length?plan.rows.map(row=>`<details class="plan-item ${excluded.has(row.itemID)?'excluded':''}"><summary><input type="checkbox" data-plan-item="${row.itemID}" aria-label="Включить ${esc(row.name)}" ${excluded.has(row.itemID)?'':'checked'}>${itemLink(row,icon(row),`class="item-icon" tabindex="0" data-tooltip-item="consumable-${row.itemID}"`)}<span class="plan-item-name">${itemLink(row,esc(row.name))}<small>${labels[row.category]??'Расходник'} · ${new Set(row.bosses.map(b=>b.id)).size} боссов</small></span><strong class="plan-quantity">${row.unknownQuantity?'уточнить':row.quantity+' '+row.unit}</strong></summary><div class="plan-evidence">${row.bosses.map(b=>`<span>${esc(b.name)}: ${b.users} из ${b.total} · ${b.phase==='prep'?'на старте':'применяли в бою'}</span>`).join('')}${row.unknownQuantity?'<p>Длительность эффекта не определена — количество не угадываем.</p>':''}</div></details>`).join(''):'<div class="empty-state">По доступным данным нет расходников с выбранной популярностью.</div>'}${plan.unresolved.length?`<div class="plan-unresolved"><h3>Уточнить перед рейдом</h3>${plan.unresolved.map(e=>`<p>${itemLink(e,esc(e.name))} — точный предмет не определён (${e.bosses.map(esc).join(', ')}).</p>`).join('')}</div>`:''}<div id="planCopyStatus" aria-live="polite"></div></div>`;
+  const records={};
+  for(const row of plan.rows)records[`consumable-${row.itemID}`]={id:row.itemID,name:row.name,quality:'common',slot:'Расходник',effects:row.description?[row.description]:[],stats:[],source:'wowsims Forever',sourceURL:'https://github.com/wowsims/forever'};
+  if(typeof ItemTooltips!=='undefined')ItemTooltips.register(records);
+  const included=plan.rows.filter(row=>!excluded.has(row.itemID)).length;
+  return `<section class="plan-result">
+   <div class="section-heading">
+    <h2>Список покупок</h2>
+    <button id="planCopy" ${included&&!loading?'':'disabled'}>
+     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H3V3h13v2"/></svg>Скопировать
+    </button>
+   </div>
+   <div id="planCopyStatus" aria-live="polite"></div>
+   <dl class="plan-stats">
+    <div><dt>Позиций в списке</dt><dd>${included}</dd></div>
+    <div><dt>Боссов с данными</dt><dd>${plan.covered}/${plan.bosses.length}</dd></div>
+    <div><dt>Попытки</dt><dd>${plan.totalAttempts}</dd></div>
+    <div><dt>Часов в рейде</dt><dd>${plan.options.hours}</dd></div>
+   </dl>
+   ${loading?`<p class="plan-loading" role="status">Загружаются выборки: ${loading}…</p>`:''}
+   ${!loading&&plan.missing.length?`<p class="plan-warning">Расчёт покрывает ${plan.covered} из ${plan.bosses.length} выбранных боссов. Ещё нет данных: ${plan.missing.map(esc).join(', ')}.</p>`:''}
+   ${plan.missingCasts.length?`<p class="plan-warning">Применения в бою пока не получены: ${plan.missingCasts.map(esc).join(', ')}.</p>`:''}
+   <details class="plan-basis">
+    <summary>Как рассчитан запас</summary>
+    <p>Расходники, которые используют топ-игроки. Количества указаны как минимальные.</p>
+    <p>Это оценка запаса. Время распределено поровну между запланированными попытками. Зелья — по 75-му процентилю применений. Длительные баффы учитываются по времени; повторные попытки считаются вайпами. Для оружейных усилений указаны нанесения.</p>
+   </details>
+   ${plan.rows.length?`<p class="plan-help">Сними отметку, чтобы не копировать предмет. Раскрой строку, чтобы увидеть данные по боссам.</p>${plan.rows.map(row=>planItem(row,excluded.has(row.itemID),plan.bosses.length)).join('')}`:loading?'':'<div class="empty-state">По доступным данным нет расходников с выбранной популярностью.</div>'}
+   ${plan.unresolved.length?`<div class="plan-unresolved"><h3>Уточнить перед рейдом</h3>${plan.unresolved.map(e=>`<p>${itemLink(e,esc(e.name))} — точный предмет не определён (${e.bosses.map(esc).join(', ')}).</p>`).join('')}</div>`:''}
+  </section>`;
  }
  function copyText(plan,excluded=new Set()){
   return [`Расходники${plan.options.raidName?' · '+plan.options.raidName:''}: ${plan.options.hours} ч, ${attemptText(plan.totalAttempts)} всего`,`Боссы: ${plan.bosses.map(b=>b.name+' ('+attemptText(b.attempts)+')').join(', ')}`,...plan.rows.filter(r=>!excluded.has(r.itemID)).map(r=>`${r.name} — ${r.unknownQuantity?'количество уточнить':r.quantity+' '+r.unit}`),...(plan.missing.length?[`Нет данных: ${plan.missing.join(', ')}`]:[]),...plan.unresolved.map(e=>`${e.name} — точный предмет уточнить`)].join('\n');

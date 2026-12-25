@@ -57,24 +57,9 @@ globalThis.Delta=(()=>{
   return cards.join(`<div class="delta-gap" data-side="${diff<0?'b':'a'}"><small>Δ A − B</small><strong>${number(diff,true)}</strong><small>${diff!==null&&values[1]>0?number(100*diff/values[1],true)+'%':'—'}</small></div>`);
  }
  function equipment(profiles,labels,catalog){
-  const gear=profiles.map(p=>p.player.equipment??{});
-  const slots=[...new Set(gear.flatMap(g=>Object.keys(g)))];
-  const items=list=>list.map(item=>{
-   const meta=catalog[item.itemID]??item;
-   const url=meta.iconURL??item.iconURL;
-   const icon=(typeof url==='string'&&url.startsWith(cdn)&&image(url.slice(cdn.length)))||
-    `<span class="delta-icon" data-delta-item="${Number(item.itemID)}">◇</span>`;
-   return ItemLinks.render(item,`${icon}<span>${esc(meta.name??item.name??item.itemID)}</span>`,`data-tooltip-item="${Number(item.itemID)}" class="delta-item"`);
-  }).join('')||'—';
-  const keys=list=>list.map(x=>x.itemID).sort().join(',');
+  const dolls=profiles.map((p,i)=>Doll.render({player:p.player,other:profiles[1-i].player,labels,catalog,side:p.side})).join('');
   return `<div class="delta-block delta-gear"><div class="delta-head"><h3>Экипировка</h3><label><input type="checkbox" data-only> Только различия</label></div>
-   <div class="delta-head">${profiles.map(p=>`<b data-side="${p.side}">${esc(p.player.name)}</b>`).join('')}</div>
-   ${slots.map(slot=>{
-    const [a,b]=gear.map(g=>g[slot]??[]);
-    if(!a.length&&!b.length)return '';
-    return `<div class="delta-slot" data-match="${keys(a)===keys(b)}"><div>${items(a)}</div><small>${esc(labels[slot]??slot)}</small><div>${items(b)}</div></div>`;
-   }).join('')}
-   <p class="delta-none">${gear.some(g=>!Object.values(g).some(l=>l.length))?'Нет данных об экипировке':'Экипировка совпадает.'}</p></div>`;
+   <p class="description">Цветной рамкой выделены вещи, которых нет у второго игрока.</p><div class="doll-pair">${dolls}</div></div>`;
  }
  // Both series start at pull. Shorten the last bucket, never pad a shorter fight with zeroes.
  function series(packet,actor,duration,step,metric){

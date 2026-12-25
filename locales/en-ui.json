@@ -828,5 +828,9 @@
   "Процент от попаданий, включая периодические и лечебные.": "Percentage of landed hits, including periodic damage and healing.",
   "Обзор": "Overview",
   "Способности": "Abilities",
-  "Разделы отчёта": "Report sections"
+  "Разделы отчёта": "Report sections",
+  "Разбор": "Review",
+  "Отличий": "Differences",
+  "Цветной рамкой выделены вещи, которых нет у второго игрока.": "Highlighted items are the ones the other player lacks.",
+  "Таланты и расходники": "Talents and consumables"
 }

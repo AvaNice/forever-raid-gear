@@ -453,7 +453,7 @@
   "Время": "Time",
   "Эффект": "Effect",
   "Длительность": "Duration",
-  "сек.": "sec.",
+  "сек.": "sec",
   "Сводка рейда": "Raid overview",
   "Отдельные бои": "Individual fights",
   "Урон отслеживаемых механик": "Tracked mechanic damage",
@@ -759,5 +759,14 @@
   "Источник:": "Source:",
   "Цель:": "Target:",
   "событий": "events",
-  "Лечение по событиям; поглощения не включены.": "Healing from events; absorbs are not included."
+  "Лечение по событиям; поглощения не включены.": "Healing from events; absorbs are not included.",
+  "Друг под другом": "Stacked",
+  "Слева / справа": "Side by side",
+  "Расположение блоков:": "Panel layout:",
+  "Время каста": "Cast time",
+  "Uptime, %": "Uptime, %",
+  "Применения — завершённые действия. Попадания и криты включают тики. Uptime — время действия эффекта.": "Casts are completed actions. Hits and critical hits include ticks. Uptime is effect duration.",
+  "Доля боя с действующим эффектом игрока хотя бы на одной цели; пересечения не суммируются.": "Share of the fight with the player’s effect active on at least one target; overlaps count once.",
+  "Подтверждённое время каста; длительность эффекта считается отдельно.": "Observed cast time; effect duration is calculated separately.",
+  "Процент от попаданий, включая периодические и лечебные.": "Percentage of landed hits, including periodic damage and healing."
 }

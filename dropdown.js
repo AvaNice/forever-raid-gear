@@ -33,7 +33,11 @@
  globalThis.GuildSpecIcon=classSpecIcon;
  if(typeof HTMLElement==='undefined'||!('popover' in HTMLElement.prototype))return;
  const catalog=()=>(typeof liveDataset!=='undefined'&&liveDataset?.catalog)||[];
- const zoneIcon=id=>Number(id)>0?rpg('zones/zone-'+Number(id)+'.png'):'';
+ const zoneIcon=id=>{
+  const zone=Number(id);
+  if(zone===3001)return rpg('bosses/1084-icon.jpg');
+  return zone>0?rpg('zones/zone-'+zone+'.png'):'';
+ };
  function bossIcon(name){
   const found=catalog().flatMap(z=>z.encounters??[]).find(e=>e.name===name);
   // Returning encounters (Onyxia is 251084) keep their art under the original id.
@@ -78,6 +82,16 @@
   if(focus)owner?.previousElementSibling.focus();
   if(menu.matches(':popover-open'))menu.hidePopover();
  }
+ function appendLabel(element,option){
+  const text=option?.text??'',result=option?.dataset.result;
+  const parts=text.split(' • ');
+  if((result!=='kill'&&result!=='wipe')||parts.length!==4){element.append(text);return;}
+  const status=document.createElement('b');
+  status.className='fight-option-result';
+  status.dataset.result=result;
+  status.textContent=parts[2];
+  element.append(parts[0]+' • '+parts[1]+' • ',status,' • '+parts[3]);
+ }
  function open(select,button){
   owner=select;
   const hasIcons=[...select.options].some(o=>icon(select,o));
@@ -87,7 +101,7 @@
    item.type='button';item.setAttribute('role','option');
    item.setAttribute('aria-selected',String(option.selected));item.disabled=option.disabled;
    if(hasIcons)item.append(image(icon(select,option)));
-   item.append(option.text);
+   appendLabel(item,option);
    item.onclick=()=>{
     close(true);
     if(select.value===option.value)return;
@@ -137,7 +151,7 @@
    const signature=src+'|'+text+'|'+select.disabled;
    if(button.dataset.signature===signature)return;
    button.dataset.signature=signature;
-   const span=document.createElement('span');span.textContent=text;
+   const span=document.createElement('span');appendLabel(span,option);
    button.replaceChildren(...(src?[image(src),span]:[span]));
    button.disabled=select.disabled;
    button.setAttribute('aria-label',label?label+': '+text:text);

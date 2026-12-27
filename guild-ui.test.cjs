@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;
+const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;vm.runInContext("const raids=[{zone:3002,name:'Hyjal Summit'},{zone:3003,name:'Barrow Deeps'},{zone:3001,name:'Onyxia'}]",context);
 test.beforeEach(()=>{View.state.lockout='all';});
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
 test('Raid overview routes retain report, filters and ranking order and restore individual fight mode',()=>{
@@ -50,11 +50,48 @@ test('Performance and deaths stay separate and Parse always uses the normal repo
  View.state.parseTimeframe='Historical';assert.match(View.chart([f],'dps',true),/82%/);
  const partial=View.deathChart([{...f,deathsComplete:false}]);assert.match(partial,/death-incomplete/);assert.ok(!partial.includes('<rect'));
 });
-test('Guild filters cascade from raid to boss and a single specialization stays plain text',()=>{
- const first={...fight(10000),zoneID:3001,raidName:'Onyxia'},second={...fight(20000),zoneID:3002,raidName:'Hyjal',name:'Other',players:[{...fight(0).players[0],specName:'Survival'}]};
- Object.assign(View.state,{selected:'one',raid:'3001',boss:'',spec:''});let context=View.filterContext([first,second]),html=View.filterControls(context);
- assert.deepEqual([...context.bosses],['Boss']);assert.ok(!html.includes('id="guildSpec"'));assert.match(html,/Стрельба/);assert.ok(html.indexOf('id="guildRaid"')<html.indexOf('id="guildBoss"'));
- Object.assign(View.state,{raid:'',boss:'',spec:''});context=View.filterContext([first,second]);html=View.filterControls(context);assert.ok(html.includes('id="guildSpec"'));assert.ok(html.indexOf('id="guildSpec"')<html.indexOf('id="guildResult"'));
+test('Guild history offers raid cards with player records and boss cards for the selected raid',()=>{
+ const first={...fight(10000),zoneID:3001,raidName:'Onyxia',name:'Onyxia',encounterID:251084};
+ const second={...fight(20000),zoneID:3002,raidName:'Hyjal Summit',name:'Other',encounterID:3337};
+ Object.assign(View.state,{selected:'one',raid:'',boss:''});
+ let html=View.filterControls(View.filterContext([first,second]));
+ assert.match(html,/Все рейды/);
+ assert.match(html,/zones\/zone-3002\.png/);
+ assert.match(html,/bosses\/1084-icon\.jpg/);
+ assert.doesNotMatch(html,/zone-3003|data-history-filter="boss"/);
+ View.state.raid='3001';
+ const filters=View.filterContext([first,second]);
+ assert.deepEqual([...filters.bosses.keys()],['Onyxia']);
+ html=View.filterControls(filters);
+ assert.match(html,/Все боссы/);
+ assert.match(html,/bosses\/1084-icon\.jpg/);
+ assert.doesNotMatch(html,/3337-icon\.jpg|guildSpec|guildResult/);
+});
+test('Raid and boss summaries count the selected scope and only the player’s recorded deaths',()=>{
+ const boss={...fight(10000),zoneID:3002,name:'Boss',deaths:[{actorID:1},{actorID:1},{actorID:2}]};
+ const otherBoss={...fight(20000),zoneID:3002,name:'Other',kill:false,players:[{...boss.players[0],actorID:42}],deaths:[{actorID:1},{actorID:42}]};
+ const otherRaid={...fight(30000),zoneID:3001,name:'Onyxia',kill:false};
+ Object.assign(View.state,{selected:'one',raid:'3002',boss:'Boss',result:'kill'});
+ const context=View.filterContext([boss,otherBoss,otherRaid]);
+ assert.equal(context.weekFights.length,3);
+ const html=View.filterControls(context);
+ const summaries=[...html.matchAll(/class="guild-history-summary">([^]*?)<\/p>/g)].map(match=>match[1].replace(/<[^>]+>/g,''));
+ assert.deepEqual(summaries,['Убийства - 1, Вайпы - 1, Смерти игрока - 3','Убийства - 1, Вайпы - 0, Смерти игрока - 2']);
+});
+test('Automatic history week prefers current player fights and otherwise selects the previous reset',()=>{
+ const now=Date.parse('2026-12-27T14:35:00Z');
+ const prior=fight(Date.parse('2026-12-22T20:00:00Z'));
+ assert.equal(View.defaultPlayerWeek([prior],now),'previous');
+ assert.equal(View.defaultPlayerWeek([prior,fight(now)],now),'current');
+ assert.equal(View.defaultPlayerWeek([],now),'previous');
+ const saved=View.state.index;
+ try{
+  View.state.index={reports:[{startTime:Date.parse('2026-12-12T20:00:00Z')}]};
+  View.state.lockout='previous';
+  const html=View.historyWeekControl(now);
+  assert.match(html,/<option value="2026-12-23" >\(Текущая\) Неделя 3: 23-Dec-26 - 30-Dec-26/);
+  assert.match(html,/<option value="2026-12-16" selected>Неделя 2: 16-Dec-26 - 23-Dec-26/);
+ }finally{View.state.index=saved;}
 });
 test('Combined chart positions by table Parse, overlays ilvl and annotates DPS without ranking wipes',()=>{
  const kill=fight(10000);kill.players[0].itemLevel=62;kill.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:80}}};const wipe={...fight(20000),kill:false,players:[{...kill.players[0],parses:undefined,dps:700}]};View.state.selected='one';
@@ -246,6 +283,8 @@ test('Guild profiles preserve their selected tab and open old fight links in Rai
  View.applyRoute({parts,params:{fight:'abc:1',profileTab:'character'}});
  assert.equal(View.captureRoute().params.profileTab,'character');
  assert.equal(View.captureRoute().params.fight,'abc:1');
+ View.applyRoute({parts,params:{fight:'abc:1',profileTab:'improve'}});
+ assert.equal(View.captureRoute().params.profileTab,'improve');
  View.applyRoute({parts,params:{profileTab:'constructor'}});
  assert.equal(View.captureRoute().params.profileTab,'character');
 });

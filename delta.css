@@ -13,7 +13,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .main-nav button {display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 15px;color:var(--muted)}
 .main-nav svg {stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .main-nav button.active,.delta-switch button[aria-pressed=true] {background:var(--accent);color:var(--bg);box-shadow:none}
-button:hover,.main-nav button:not(.active):hover,.tabs button:not(.active):hover {background-color:#2b3236;border-color:#485257}
+button:hover,.guild-compare:hover,.main-nav button:not(.active):hover,.tabs button:not(.active):hover {background-color:#2b3236;border-color:#485257}
 :is(button,a,select,input,summary):focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 summary {cursor:pointer}
 select,input:not([type=checkbox],[type=range],[type=radio]) {background:var(--bg);color:var(--text);border:1px solid #394146;border-radius:5px}

@@ -16,8 +16,8 @@ body {padding:0 3vw 48px;background:#0d1012;font:14px/1.45 system-ui,sans-serif;
 .topbar {padding:14px 0;background:none;border-color:var(--line);margin-bottom:14px;min-height:72px}
 .brand-icon {width:36px;height:40px;background:none;border:0;box-shadow:none}
 .brand h1 {font:700 21px system-ui;letter-spacing:-.7px;color:white;text-shadow:none;margin:0}
-button,.tl-picker>summary {background:var(--raised);border:1px solid #394146;border-radius:5px;color:var(--text);padding:7px 12px;box-shadow:none}
-button:hover,.tl-picker>summary:hover {background:#2a384c;border-color:#637996}
+button,.guild-compare,.tl-picker>summary {background:var(--raised);border:1px solid #394146;border-radius:5px;color:var(--text);padding:7px 12px;box-shadow:none}
+button:hover,.guild-compare:hover,.tl-picker>summary:hover {background:#2a384c;border-color:#637996}
 button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
 .main-nav {margin:auto;gap:6px}
 .main-nav button,.tabs button {border:0;background:none;color:#b9c6d9;font-size:14px;font-weight:600;min-height:38px}

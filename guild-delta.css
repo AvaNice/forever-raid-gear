@@ -12,7 +12,7 @@
 }
 #guildView .guild-view-modes button:after {display:none}
 #guildView .guild-view-modes button:not(.active):hover {background:var(--raised);color:var(--text)}
-#guildView .guild-view-modes button.active,#battleCompare,.guild-fight .guild-compare {
+#guildView .guild-view-modes button.active,#battleCompare {
   background:var(--accent);border:0;color:var(--bg);font-weight:650;
 }
 #guildView :is(input[type=search],select) {
@@ -113,7 +113,7 @@
 .guild-profile>label {display:block}
 #guildFight,.guild-profile-heading h2 {scroll-margin-top:65px}
 .guild-slot {border-radius:5px;background:var(--bg);border-color:var(--line)}
-.guild-fight .guild-compare {padding:8px 14px;border-radius:5px}
+.guild-fight .guild-compare {display:inline-flex;align-items:center;min-height:38px;text-decoration:none}
 .guild-fight summary,.guild-gear.changed>small,.guild-method summary,.raid-performance-attempts>summary {color:var(--accent)}
 .guild-fight-links {flex-wrap:wrap}
 .guild-fight details {padding:10px;border:1px solid var(--line);border-radius:5px}
@@ -252,6 +252,20 @@
   backdrop-filter:blur(7px);
 }
 
+
+.guild-history-filters {display:grid;gap:24px;margin:0 0 16px}
+.guild-history-filters h3,.guild-history-week>span {display:block;margin:0 0 6px;color:var(--text);font:650 14px/1.4 system-ui,sans-serif}
+.guild-history-week {display:block;width:min(100%,380px)}
+.guild-history-summary {margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
+.guild-history-summary strong {color:var(--text);font-variant-numeric:tabular-nums}
+.guild-history-cards {display:flex;flex-wrap:wrap;gap:6px}
+.guild-history-card {display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:5px 10px;text-align:left}
+.guild-history-card[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:var(--raised)}
+.guild-history-card img {flex:0 0 32px;width:32px;height:32px;object-fit:cover;border-radius:4px}
+.guild-history-fight>div {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.guild-history-fight label {display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.fight-option-result[data-result=kill] {color:#6fdd82}
+.fight-option-result[data-result=wipe] {color:#ff8181}
 
 .guild-profile-tabs {display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 12px}
 .guild-profile-tabs button {padding:8px 14px;border-radius:6px;color:var(--text);font-size:13px}
@@ -397,10 +411,10 @@
 .guild-profile-talent-tree h4 span {color:var(--accent)}
 .guild-profile-talent-tree .talent-tree {padding:14px 8px;border-radius:6px;overflow:auto}
 .guild-profile-talent-tree .talent-grid {zoom:.8}
-.guild-profile-talents .talent-node.learned {--talent-rank-color:#63dc62}
-.guild-profile-talents .talent-node.learned.maxed {--talent-rank-color:#ffdb58}
-.guild-profile-talents .talent-node.learned .talent-icon {border-color:var(--talent-rank-color)}
-.guild-profile-talents .talent-node.learned .talent-rank {color:var(--talent-rank-color)}
+.guild-profile-talent-trees .talent-node.learned {--talent-rank-color:#63dc62}
+.guild-profile-talent-trees .talent-node.learned.maxed {--talent-rank-color:#ffdb58}
+.guild-profile-talent-trees .talent-node.learned .talent-icon {border-color:var(--talent-rank-color)}
+.guild-profile-talent-trees .talent-node.learned .talent-rank {color:var(--talent-rank-color)}
 
 .guild-armory-item .guild-armory-missing-enchant,.tt-missing-enchant {color:#ff8181}
 .wow-tooltip.wow-detail-tooltip {

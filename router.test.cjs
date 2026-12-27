@@ -26,7 +26,7 @@ test('Navigation pushes history and Back restores the previous screen without an
 });
 test('Guild player deep links preserve identity and filters until reports arrive',()=>{
  const f=fixture('#/guild/players/ace%20rangers?realm=pvp&raid=3002&boss=Kathris%20the%20Haunted&spec=Affliction&result=all&fight=abc:7&tree=2&panels=talents');
- assert.equal(f.run('state.tab'),'guild');assert.equal(f.run('GuildView.state.selected'),'["ace rangers","pvp"]');assert.equal(f.run('GuildView.state.boss'),'Kathris the Haunted');assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.equal(f.run('GuildView.state.tree'),2);assert.match(f.location.hash,/panels=talents/);
+ assert.equal(f.run('state.tab'),'guild');assert.equal(f.run('GuildView.state.selected'),'["ace rangers","pvp"]');assert.equal(f.run('GuildView.state.boss'),'Kathris the Haunted');assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.doesNotMatch(f.location.hash,/tree=/);assert.match(f.location.hash,/panels=talents/);
  f.run('GuildView.filterContext([])');assert.equal(f.run('GuildView.state.raid'),'3002');assert.equal(f.run('GuildView.state.boss'),'Kathris the Haunted');
 });
 test('Guild fight links preserve the report, fight, filters and roster sort',()=>{
@@ -41,7 +41,17 @@ test('Planner links restore durations, selection, individual attempts and exclud
 
 test('A populated guild profile renders and retains a deep-linked fight',()=>{
  const f=fixture('#/guild/players/name?realm=pvp&fight=abc:7');const host=f.elements.get('guildView');host.querySelector=selector=>selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
- f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1,gearAvailable:true,equipment:{weapon:[{name:'Fight weapon',itemID:83,enchants:[{kind:'permanent',id:2504,name:'+30 Spell Power'}]}]}};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.match(host.innerHTML,/class="guild-fight-enchant">\+30 Spell Power/);assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.equal((host.innerHTML.match(/<h3>Parse % и ilvl/g)??[]).length,1);
+ f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1,gearAvailable:true,equipment:{weapon:[{name:'Fight weapon',itemID:83,enchants:[{kind:'permanent',id:2504,name:'+30 Spell Power'}]}]}};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.match(host.innerHTML,/<h2>Boss · \d{1,2} (?:January|December), \d{4}, \d{2}:\d{2}<\/h2>/);assert.match(host.innerHTML,/class="guild-fight-enchant">\+30 Spell Power/);assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.doesNotMatch(host.innerHTML,/Parse % и ilvl|guild-period-stats|Смерти по попыткам|Ранние смерти · все рейды/);assert.match(host.innerHTML,/id="guildKillsOnly"/);assert.match(host.innerHTML,/data-result="kill" selected>01-Jan-70, \d{2}:\d{2} • Boss • Килл • 2:00<\/option>/);
+ f.run(source('guild-battle.js'));
+ f.run(source('talents-ui.js'));
+ f.run("TalentView.configure({Hunter:['Beast Mastery','Marksmanship','Survival'].map((name,id)=>({name,nodes:[{definitionID:id+1,name:'Recorded talent '+id,maxPoints:5,row:0,col:0}]}))});member.buildView={status:'complete',trees:[{name:'Beast Mastery',points:1,ranks:{1:1}},{name:'Marksmanship',points:5,ranks:{2:5}},{name:'Survival',points:0}]};");
+ f.run("GuildView.state.reports.get('abc').fights.push({...savedFight,id:8,key:'abc:8',date:20000,kill:false,bossPercentage:12.5});GuildView.mount($('guildView'));");
+ const talents=host.innerHTML.split('id="guildTalents"')[1];
+ assert.equal((talents.match(/class="talent-grid"/g)??[]).length,3);
+ assert.match(talents,/data-tooltip-item="fight-talent-2" data-tooltip-rank="5"/);
+ assert.doesNotMatch(talents,/data-build-tree|blizzard-talent-/);
+ assert.equal((host.innerHTML.match(/\(Последний\)/g)??[]).length,1);
+ assert.match(host.innerHTML,/value="abc:8" data-result="wipe"[^>]*>\(Последний\) [^<]+ • Вайп \(12[.,]5% HP\) • 2:00<\/option>/);
 });
 
 test('A click render waits until bubbling ends before committing its history entry',()=>{

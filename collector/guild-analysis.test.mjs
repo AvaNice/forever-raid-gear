@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyDeaths,guildIdentity,normalizeFight,buildGuildReview,equipmentItemLevel,applyFightItemLevels,guildRoleFor} from './guild-analysis.mjs';
+import {classifyDeaths,guildIdentity,normalizeFight,buildGuildReview,equipmentItemLevel,applyFightItemLevels,guildRoleFor,applyFightPerformance,needsFightPerformance} from './guild-analysis.mjs';
 
 test('Guild roster roles distinguish tank, healer and damage specializations of hybrid classes',()=>{
  for(const [className,specName,expected]of [['Paladin','Protection','tank'],['Warrior','Protection','tank'],['Druid','Guardian','tank'],['Paladin','Holy','healer'],['Priest','Discipline','healer'],['Priest','Holy','healer'],['Shaman','Restoration','healer'],['Druid','Restoration','healer'],['Druid','Feral','damage'],['Druid','Balance','damage'],['Warrior','Arms','damage'],['Paladin','Retribution','damage'],['Priest','Shadow','damage'],['Shaman','Enhancement','damage'],['Hunter','Marksmanship','damage'],['Rogue','Subtlety','damage'],['Mage','Fire','damage'],['Warlock','Affliction','damage']])assert.equal(guildRoleFor({className,specName}),expected);
@@ -26,6 +26,17 @@ test('Automatic reviews require repeated evidence and never count final wipe dea
 });
 test('Kills retain deaths, repeated deaths remain distinct and identities include server',()=>{
  const d=classifyDeaths({durationMs:180000,kill:true,startTime:0,players:[],deathsComplete:true,deaths:[{actorID:1,timeMs:10000},{actorID:1,timeMs:170000}]});assert.equal(d.length,2);assert.equal(d[0].status,'review');assert.equal(d[1].status,'late');assert.notEqual(guildIdentity('Name','PvP'),guildIdentity('Name','PvE'));
+});
+test('Fight performance stores known table totals, overheal and active time without inventing missing values',()=>{
+ const fight={players:[{actorID:1},{actorID:2}]};
+ const damage={data:{entries:[{id:1,total:1000,activeTime:30000}]}};
+ const healing={data:{entries:[{id:2,total:900,overheal:200,activeTime:19000}]}};
+ assert.equal(applyFightPerformance(fight,{damage}),false);
+ assert.equal(needsFightPerformance(fight),true);
+ assert.equal(applyFightPerformance(fight,{damage,healing}),true);
+ assert.equal(needsFightPerformance(fight),false);
+ assert.deepEqual(fight.players[0].performance,{damage:1000,healing:null,damageActiveMs:30000,healingActiveMs:null,overheal:null});
+ assert.deepEqual(fight.players[1].performance,{damage:null,healing:900,damageActiveMs:null,healingActiveMs:19000,overheal:200});
 });
 test('Whole-fight DPS uses full duration, absent tables stay unknown',()=>{
  const f=normalizeFight({code:'abc',startTime:10000,masterData:{actors:[{id:1,name:'Name',server:'PvP',type:'Player',subType:'Hunter'}]}},{id:1,startTime:0,endTime:120000,friendlyPlayers:[1],friendlySpecs:['Marksmanship']},{damage:{data:{entries:[{id:1,total:120000}]}},deaths:{data:[]}});assert.equal(f.players[0].dps,1000);assert.equal(f.players[0].hps,null);assert.equal(f.players[0].gearAvailable,false);

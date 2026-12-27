@@ -75,6 +75,7 @@
   line-height:1.15;
 }
 .guild-profile-details {
+  display:flex;align-items:center;gap:7px;
   color:var(--muted);
   font:600 16px/1.4 system-ui,sans-serif;
 }
@@ -113,9 +114,29 @@
 .guild-profile>label {display:block}
 #guildFight,.guild-profile-heading h2 {scroll-margin-top:65px}
 .guild-slot {border-radius:5px;background:var(--bg);border-color:var(--line)}
-.guild-fight .guild-compare {display:inline-flex;align-items:center;min-height:38px;text-decoration:none}
+.guild-fight .guild-fight-action {display:inline-flex;align-items:center;min-height:38px;text-decoration:none}
 .guild-fight summary,.guild-gear.changed>small,.guild-method summary,.raid-performance-attempts>summary {color:var(--accent)}
 .guild-fight-links {flex-wrap:wrap}
+.guild-fight-performance,.guild-fight-death-review {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.guild-fight-performance-heading {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.guild-fight-performance-heading h3 {margin:0;font:650 16px/1.35 system-ui,sans-serif}
+.guild-fight-performance-heading>span {color:var(--muted);font-size:12px}
+.guild-fight-performance-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px;margin:0}
+.guild-fight-performance-metrics>div {padding:7px 9px;border-radius:4px;background:var(--raised)}
+.guild-fight-performance-metrics dt {color:var(--muted);font-size:12px}
+.guild-fight-performance-metrics dd {margin:2px 0 0;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+.guild-fight-performance .description {margin:8px 0 0}
+.guild-fight-death-review h3 {margin:0;font:650 16px/1.35 system-ui,sans-serif}
+.guild-fight-death-review .description {margin:5px 0 0}
+.guild-death-recap {margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
+.guild-death-blow {display:inline-block;margin-inline-start:8px;color:#ff8181}
+.guild-death-recap ul {list-style:none;margin:5px 0 0;padding:0}
+.guild-death-recap li {display:grid;grid-template-columns:65px minmax(0,1fr) auto;gap:8px;padding:3px 0}
+.guild-death-recap li>span:first-child {color:var(--muted);font-variant-numeric:tabular-nums}
+.guild-death-recap li>strong {color:#ff8181;font-variant-numeric:tabular-nums}
+.guild-fight-ranked-value {color:hsl(var(--fight-rank-hue) 72% 68%)}
+.guild-fight-rank {display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:500}
+:is(.guild-fight-performance,.guild-history-summary) .guild-death-count {color:#ff8181}
 .guild-fight details {padding:10px;border:1px solid var(--line);border-radius:5px}
 .guild-fight {scroll-margin-top:20px}
 .guild-profile .player-mechanic-group,.player-mechanics-summary .mechanic-kpis>div {border-color:var(--line);background:var(--raised);border-radius:5px}

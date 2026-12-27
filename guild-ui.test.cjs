@@ -264,18 +264,19 @@ test('Current raid best averages use one best per boss and keep healer DPS out',
  assert.deepEqual({...healer.dps},{best:null,median:null});
  assert.deepEqual({...healer.hps},{best:75,median:75});
 });
-test('Death recap shows only the player’s damage in the four seconds before death',()=>{
+test('Death recap shows damage and healing received in the eight seconds before death',()=>{
  vm.runInContext(fs.readFileSync(__dirname+'/battle-timeline.js','utf8'),context);
  vm.runInContext(fs.readFileSync(__dirname+'/combat-details.js','utf8'),context);
  const f={deaths:[{actorID:1,timeMs:10000,ability:'Killing blow'},{actorID:2,timeMs:10000}]};
- const events=[[5999,'damage',10,1,1,99],[6000,'damage',10,1,1,100],[7000,'heal',10,1,1,999],
-  [8000,'damage',10,2,2,200],[10000,'damage',10,1,3,300],[10000,'death',null,1],[10000,'damage',10,1,4,400],
-  [11000,'damage',10,1,5,500],[13000,'death',null,1]];
+ const events=[[1999,'heal',11,1,1,99],[2000,'damage',10,1,1,100],[3000,'heal',11,1,2,250],
+  [8000,'damage',10,2,2,200],[8500,'heal',1,2,2,450],[9000,'heal',11,1,2,0],
+  [10000,'damage',10,1,3,300],[10000,'death',null,1],[10000,'heal',11,1,2,400],
+  [11000,'damage',10,1,5,500],[12000,'heal',1,1,2,650],[13000,'death',null,1]];
  const recaps=context.CombatDetails.deathRecaps({events},f,1);
  assert.deepEqual(Array.from(recaps,r=>r.death.timeMs),[10000,13000]);
  assert.equal(recaps[0].death.ability,'Killing blow');
- assert.deepEqual(Array.from(recaps[0].hits,hit=>hit.amount),[100,300]);
- assert.deepEqual(Array.from(recaps[1].hits,hit=>hit.amount),[500]);
+ assert.deepEqual(Array.from(recaps[0].events,event=>[event.type,event.amount]),[['damage',100],['heal',250],['damage',300]]);
+ assert.deepEqual(Array.from(recaps[1].events,event=>[event.type,event.amount]),[['damage',500],['heal',650]]);
 });
 test('Fight performance uses the fight role, cached table metrics, and complete event totals',()=>{
  vm.runInContext(fs.readFileSync(__dirname+'/battle-timeline.js','utf8'),context);

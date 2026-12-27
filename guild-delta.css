@@ -117,7 +117,7 @@
 .guild-fight .guild-fight-action {display:inline-flex;align-items:center;min-height:38px;text-decoration:none}
 .guild-fight summary,.guild-gear.changed>small,.guild-method summary,.raid-performance-attempts>summary {color:var(--accent)}
 .guild-fight-links {flex-wrap:wrap}
-.guild-fight-performance,.guild-fight-death-review {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.guild-fight-performance,.guild-fight-death-review,.guild-output {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .guild-fight-performance-heading {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .guild-fight-performance-heading h3 {margin:0;font:650 16px/1.35 system-ui,sans-serif}
 .guild-fight-performance-heading>span {color:var(--muted);font-size:12px}
@@ -126,6 +126,26 @@
 .guild-fight-performance-metrics dt {color:var(--muted);font-size:12px}
 .guild-fight-performance-metrics dd {margin:2px 0 0;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
 .guild-fight-performance .description {margin:8px 0 0}
+.guild-output h3 {margin:0 0 10px;font:650 16px/1.35 system-ui,sans-serif}
+.guild-output-table {min-width:390px;font-size:13px;font-variant-numeric:tabular-nums}
+.guild-output-table th[scope=row] {background:transparent;font-weight:600}
+.guild-output-table td:nth-last-child(-n+2),.guild-output-table thead th:nth-last-child(-n+2) {text-align:right;white-space:nowrap}
+.guild-output-table a.battle-identity {color:var(--output-player-color,var(--text))}
+.guild-output-table .battle-identity:hover {text-decoration:underline}
+.guild-output-table .guild-output-current > :is(th,td) {background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.guild-output-table .guild-output-current:hover > :is(th,td) {background:color-mix(in srgb,var(--accent) 16%,var(--panel))}
+.guild-output-share {display:grid;grid-template-columns:4.5em minmax(3em,1fr);gap:8px;align-items:center}
+.guild-output-track {height:7px;background:var(--raised);border-radius:4px;overflow:hidden}
+.guild-output-track i {display:block;height:100%;border-radius:4px;background:var(--output-player-color,var(--accent))}
+.guild-output-table [data-class="Paladin"] {--output-player-color:#f58cba}
+.guild-output-table [data-class="Warrior"] {--output-player-color:#c79c6e}
+.guild-output-table [data-class="Hunter"] {--output-player-color:#abd473}
+.guild-output-table [data-class="Rogue"] {--output-player-color:#fff569}
+.guild-output-table [data-class="Priest"] {--output-player-color:#f4f6f7}
+.guild-output-table [data-class="Shaman"] {--output-player-color:#6ca8ff}
+.guild-output-table [data-class="Mage"] {--output-player-color:#69ccf0}
+.guild-output-table [data-class="Warlock"] {--output-player-color:#b29aee}
+.guild-output-table [data-class="Druid"] {--output-player-color:#ff9b50}
 .guild-fight-death-review h3 {margin:0;font:650 16px/1.35 system-ui,sans-serif}
 .guild-fight-death-review .description {margin:5px 0 0}
 .guild-death-recap {margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}
@@ -134,6 +154,7 @@
 .guild-death-recap li {display:grid;grid-template-columns:65px minmax(0,1fr) auto;gap:8px;padding:3px 0}
 .guild-death-recap li>span:first-child {color:var(--muted);font-variant-numeric:tabular-nums}
 .guild-death-recap li>strong {color:#ff8181;font-variant-numeric:tabular-nums}
+.guild-death-recap .guild-death-healing>span:nth-child(2),.guild-death-recap .guild-death-healing>strong {color:#81d891}
 .guild-fight-ranked-value {color:hsl(var(--fight-rank-hue) 72% 68%)}
 .guild-fight-rank {display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:500}
 :is(.guild-fight-performance,.guild-history-summary) .guild-death-count {color:#ff8181}

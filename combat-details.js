@@ -28,22 +28,22 @@ globalThis.CombatDetails=(()=>{
  }
  function deathRecaps(packet,f,actorID){
   const deaths=new Map((f.deaths??[]).filter(death=>death.actorID===actorID&&Number.isFinite(death.timeMs)).map(death=>[death.timeMs,death]));
-  const deathIndices=new Map(),hits=[];
+  const deathIndices=new Map(),incoming=[];
   for(const [index,row] of (packet?.events??[]).entries()){
    if(row[1]==='death'&&(row[3]??row[2])===actorID&&Number.isFinite(row[0])){
     deathIndices.set(row[0],index);
     if(!deaths.has(row[0]))deaths.set(row[0],{timeMs:row[0]});
-   }else if(row[1]==='damage'&&row[3]===actorID&&Number.isFinite(row[0])){
+   }else if((row[1]==='damage'||row[1]==='heal')&&row[3]===actorID&&Number.isFinite(row[0])){
     const event=BattleTimeline.decode(row);
-    if(event.amount===null||event.amount>0)hits.push({...event,index});
+    if(event.amount===null||event.amount>0)incoming.push({...event,index});
    }
   }
   const ordered=[...deaths.values()].sort((a,b)=>a.timeMs-b.timeMs);
   return ordered.map((death,i)=>{
    const previous=ordered[i-1]?.timeMs??-Infinity,endIndex=deathIndices.get(death.timeMs)??Infinity;
-   const recent=hits.filter(hit=>hit.time>=Math.max(0,death.timeMs-4000)&&hit.time>previous&&
-    (hit.time<death.timeMs||(hit.time===death.timeMs&&hit.index<endIndex)));
-   return {death,hits:recent.sort((a,b)=>a.time-b.time||a.index-b.index)};
+   const recent=incoming.filter(event=>event.time>=Math.max(0,death.timeMs-8000)&&event.time>previous&&
+    (event.time<death.timeMs||(event.time===death.timeMs&&event.index<endIndex)));
+   return {death,events:recent.sort((a,b)=>a.time-b.time||a.index-b.index)};
   });
  }
  function restore(key,params){for(const view of types){const prefix='combat'+view;states.set(key+':'+view,{sort:fields[view].includes(params[prefix+'Sort'])?params[prefix+'Sort']:defaults[view],direction:params[prefix+'Direction']==='asc'?'asc':'desc',search:String(params[prefix+'Search']??'').slice(0,200)});}}

@@ -9,7 +9,7 @@ globalThis.GuildView=(()=>{
  const parseValue=record=>record?.compare==='Parses'&&record.version===6&&record.timeframe==='Today'?record.value:undefined;
  const slotNames={head:'Голова',neck:'Шея',shoulders:'Плечи',shirt:'Рубашка',chest:'Грудь',waist:'Пояс',legs:'Ноги',feet:'Ступни',wrists:'Запястья',hands:'Кисти рук',rings:'Кольца',trinkets:'Аксессуары',back:'Спина',weapon:'Правая рука',offhand:'Левая рука',relic:'Дальний бой / реликвия',tabard:'Гербовая накидка'};
  const labels={'raid-loss':'После потерь рейда',review:'Для разбора',group:'Групповая смерть',wipe:'Завершение вайпа',short:'Короткая попытка',late:'В конце боя',incomplete:'События загружены частично'};
- const state={index:null,error:null,loading:false,reports:new Map(),failures:new Set(),pending:new Set(),staleReports:new Set(),selected:null,search:'',role:'',rosterClass:'',rosterSpec:'',includeOffSpec:false,profileTalentTab:'main',raid:'',boss:'',spec:'',difficulty:'',result:'',fight:null,tree:null,defaultsSet:false,mode:'players',lockout:'current',battleOverview:true,battlePanels:['results','damage','healing','utility','timeline','actions','mechanics','targets'],battleMechanic:'',reviewAll:false,reviewContext:false,reviewCase:null,reviewSort:'affected',performanceSort:'damage',performanceDirection:'desc',battleRaid:'',battleReport:null,battleBoss:'',battleResult:'',battleFight:null,battleSort:'dps',battleDirection:'desc',battleTargets:null,targetSort:'damage',targetDirection:'desc'};
+ const state={index:null,error:null,loading:false,reports:new Map(),failures:new Set(),pending:new Set(),staleReports:new Set(),selected:null,search:'',role:'',rosterClass:'',rosterSpec:'',includeOffSpec:false,profileTab:'character',scoreRaid:'',raid:'',boss:'',spec:'',difficulty:'',result:'',fight:null,tree:null,defaultsSet:false,mode:'players',lockout:'current',battleOverview:true,battlePanels:['results','damage','healing','utility','timeline','actions','mechanics','targets'],battleMechanic:'',reviewAll:false,reviewContext:false,reviewCase:null,reviewSort:'affected',performanceSort:'damage',performanceDirection:'desc',battleRaid:'',battleReport:null,battleBoss:'',battleResult:'',battleFight:null,battleSort:'dps',battleDirection:'desc',battleTargets:null,targetSort:'damage',targetDirection:'desc'};
  const level=p=>Number.isFinite(p.itemLevel)?p.itemLevel.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:1}):'—';
  let host=null,pollTimer=null,polling=false,renderedPeriod=null,armoryRequested=false,armoryLoading=false;
  const portraits=new Map(),armoryGear=new Map(),failedPlayerImages=new Set();
@@ -270,12 +270,10 @@ globalThis.GuildView=(()=>{
    <ul class="guild-armory-items guild-armory-weapons">${armoryWeapons.map(slot=>armoryItem(slot,equipped.get(slot))).join('')}</ul>
   </div>`;
  }
- const profileTalentTabs={main:'Основной спек',off:'Вторичный спек'};
  function profileTalentPanel(player){
-  const build=armoryGear.get(player.key)?.talents?.[state.profileTalentTab];
+  const build=armoryGear.get(player.key)?.talents?.main;
   if(!build){
-   const message=armoryLoading?'Загружаются таланты Blizzard…':state.profileTalentTab==='off'
-    ?'Blizzard не предоставила второй набор талантов.':'Таланты Blizzard пока недоступны.';
+   const message=armoryLoading?'Загружаются таланты Blizzard…':'Таланты Blizzard пока недоступны.';
    return `<p class="description">${message}</p>`;
   }
   const mainTree=build.trees.reduce((best,tree)=>tree.points>best.points?tree:best);
@@ -285,36 +283,7 @@ globalThis.GuildView=(()=>{
    ${trees||'<p class="description">Деревья талантов пока недоступны.</p>'}`;
  }
  function renderProfileTalents(player){
-  return `<h3>Таланты</h3>
-   <div class="guild-profile-talent-tabs" role="tablist" aria-label="Билды талантов">
-    ${Object.entries(profileTalentTabs).map(([key,label])=>`<button type="button" id="guildTalentTab-${key}" role="tab" data-profile-talent-tab="${key}" aria-controls="guildProfileTalentPanel" aria-selected="${state.profileTalentTab===key}" tabindex="${state.profileTalentTab===key?0:-1}">${label}</button>`).join('')}
-   </div>
-   <div id="guildProfileTalentPanel" role="tabpanel" aria-labelledby="guildTalentTab-${state.profileTalentTab}">${profileTalentPanel(player)}</div>`;
- }
- function bindProfileTalents(player){
-  const tabs=[...host.querySelectorAll('[data-profile-talent-tab]')];
-  const panel=host.querySelector('#guildProfileTalentPanel');
-  if(!panel)return;
-  function activate(tab){
-   state.profileTalentTab=tab.dataset.profileTalentTab;
-   for(const button of tabs){
-    button.setAttribute('aria-selected',String(button===tab));
-    button.tabIndex=button===tab?0:-1;
-   }
-   panel.setAttribute('aria-labelledby',tab.id);
-   panel.innerHTML=profileTalentPanel(player);
-   if(typeof AppRouter!=='undefined')AppRouter.refresh();
-  }
-  tabs.forEach((tab,index)=>{
-   tab.onclick=()=>activate(tab);
-   tab.onkeydown=event=>{
-    const next={ArrowLeft:1-index,ArrowRight:1-index,Home:0,End:1}[event.key];
-    if(next===undefined||!tabs[next])return;
-    event.preventDefault();
-    activate(tabs[next]);
-    tabs[next].focus();
-   };
-  });
+  return `<h3>Таланты</h3>${profileTalentPanel(player)}`;
  }
  function profileProfessions(player){
   const professions=armoryGear.get(player.key)?.professions??[];
@@ -365,10 +334,7 @@ globalThis.GuildView=(()=>{
     const professions=host.querySelector('.guild-profile-professions');
     const talents=host.querySelector('.guild-profile-talents');
     if(player&&professions)professions.innerHTML=profileProfessions(player);
-    if(player&&talents){
-     const panel=talents.querySelector('#guildProfileTalentPanel');
-     if(panel)panel.innerHTML=profileTalentPanel(player);
-    }
+    if(player&&talents)talents.innerHTML=renderProfileTalents(player);
     renderPlayers();
    }
   }
@@ -501,8 +467,97 @@ globalThis.GuildView=(()=>{
   host.querySelectorAll('[data-damage-target]').forEach(input=>input.onchange=()=>{state.battleTargets=[...host.querySelectorAll('[data-damage-target]:checked')].map(e=>Number(e.dataset.damageTarget));render();});
   host.querySelectorAll('[data-target-action]').forEach(b=>b.onclick=()=>{state.battleTargets=b.dataset.targetAction==='all'?null:b.dataset.targetAction==='none'?[]:(selected?.targetDamage?.targets??[]).filter(t=>/totem|тотем/i.test(t.name)).map(t=>t.id);render();});
   host.querySelectorAll('[data-target-sort]').forEach(b=>b.onclick=()=>{state.targetDirection=state.targetSort===b.dataset.targetSort&&state.targetDirection==='desc'?'asc':'desc';state.targetSort=b.dataset.targetSort;render();});
-  host.querySelectorAll('[data-battle-player]').forEach(b=>b.onclick=()=>{const p=selected?.players[Number(b.dataset.battlePlayer)];if(!p)return;Object.assign(state,{mode:'players',search:'',selected:p.key,defaultsSet:true,raid:selected.zoneID?String(selected.zoneID):'',boss:selected.name,spec:p.specName,difficulty:String(selected.difficulty),result:'',fight:selected.key,tree:null});const equivalent=history().find(f=>f.key===selected.key)||history().find(f=>f.name===selected.name&&f.kill===selected.kill&&Math.abs(f.date-selected.date)<5000&&Math.abs(f.durationMs-selected.durationMs)<5000);if(equivalent)state.fight=equivalent.key;loadReports();host.querySelector('.guild-fight')?.scrollIntoView?.({block:'start'});});
+  host.querySelectorAll('[data-battle-player]').forEach(b=>b.onclick=()=>{const p=selected?.players[Number(b.dataset.battlePlayer)];if(!p)return;Object.assign(state,{mode:'players',profileTab:'history',search:'',selected:p.key,defaultsSet:true,raid:selected.zoneID?String(selected.zoneID):'',boss:selected.name,spec:p.specName,difficulty:String(selected.difficulty),result:'',fight:selected.key,tree:null});const equivalent=history().find(f=>f.key===selected.key)||history().find(f=>f.name===selected.name&&f.kill===selected.kill&&Math.abs(f.date-selected.date)<5000&&Math.abs(f.durationMs-selected.durationMs)<5000);if(equivalent)state.fight=equivalent.key;loadReports();host.querySelector('.guild-fight')?.scrollIntoView?.({block:'start'});});
   const retry=host.querySelector('#battleRetry');if(retry)retry.onclick=()=>{state.failures.delete(state.battleReport);loadReports();};
+ }
+ function parseStats(scores){
+  if(!scores.length)return {best:null,median:null};
+  scores.sort((a,b)=>a-b);
+  const mid=Math.floor(scores.length/2);
+  return {best:scores.at(-1),median:scores.length%2?scores[mid]:(scores[mid-1]+scores[mid])/2};
+ }
+ function averageParseStats(stats){
+  const ranked=stats.filter(score=>score.best!==null);
+  const average=key=>ranked.length?ranked.reduce((sum,score)=>sum+score[key],0)/ranked.length:null;
+  return {best:average('best'),median:average('median')};
+ }
+ function raidScoreStats(fights,raid,playerKey){
+  const bossKey=name=>name.toLowerCase().replace(/[’‘]/g,"'");
+  const emptyBoss=name=>({name,kills:0,parses:{dps:[],hps:[]},dps:null,hps:null,fastest:null});
+  const bosses=new Map(raid.bosses.map(name=>[bossKey(name),emptyBoss(name)]));
+  for(const fight of fights){
+   if(!fight.kill||Number(fight.zoneID)!==raid.zone)continue;
+   const player=fight.players.find(p=>p.key===playerKey);
+   if(!player)continue;
+   const key=bossKey(fight.name);
+   if(!bosses.has(key))bosses.set(key,emptyBoss(fight.name));
+   const boss=bosses.get(key),metric=healer(player)?'hps':'dps',parse=parseValue(player.parses?.Today?.[metric]);
+   boss.kills++;
+   if(Number.isFinite(parse)&&parse>=0&&parse<=100)boss.parses[metric].push(parse);
+   const rate=player[metric];
+   if(Number.isFinite(rate)&&rate>=0&&(boss[metric]===null||rate>boss[metric]))boss[metric]=rate;
+   if(Number.isFinite(fight.durationMs)&&fight.durationMs>0&&(boss.fastest===null||fight.durationMs<boss.fastest))boss.fastest=fight.durationMs;
+  }
+  const rows=[...bosses.values()].map(({parses,...boss})=>({
+   ...boss,...parseStats([...parses.dps,...parses.hps]),
+   metrics:{dps:parseStats(parses.dps),hps:parseStats(parses.hps)}
+  }));
+  const averages=averageParseStats(rows);
+  return {rows,bestAverage:averages.best,medianAverage:averages.median,kills:rows.reduce((sum,row)=>sum+row.kills,0),bossesKilled:rows.filter(row=>row.kills>0).length};
+ }
+ function currentRaidSummary(fights,currentRaids,playerKey){
+  const scores=currentRaids.map(raid=>({raid,rows:raidScoreStats(fights,raid,playerKey).rows}));
+  const rows=scores.flatMap(score=>score.rows);
+  const averages=Object.fromEntries(['dps','hps'].map(metric=>[metric,averageParseStats(rows.map(row=>row.metrics[metric]))]));
+  // The raid's encounter list comes first; any additional logged encounters come after it.
+  const bossesKilled=scores.reduce((sum,{raid,rows})=>sum+rows.slice(0,raid.bosses.length).filter(row=>row.kills>0).length,0);
+  const totalBosses=currentRaids.reduce((sum,raid)=>sum+raid.bosses.length,0);
+  return {averages,bossesKilled,totalBosses};
+ }
+ function profileBestAverages(fights){
+  const {averages,bossesKilled,totalBosses}=currentRaidSummary(fights,raids,state.selected);
+  const progressHue=Math.round(130*bossesKilled/totalBosses);
+  const metrics=['dps','hps'].filter(metric=>averages[metric].best!==null);
+  return `<section class="guild-profile-best">
+   ${metrics.length?`<table aria-label="Результаты текущих рейдов">
+    <thead><tr><td></td><th scope="col">Среднее лучших %</th><th scope="col">Среднее медиан %</th></tr></thead>
+    <tbody>${metrics.map(metric=>`<tr><th scope="row">${metric.toUpperCase()}</th><td>${scorePercent(averages[metric].best)}</td><td>${scorePercent(averages[metric].median)}</td></tr>`).join('')}</tbody>
+   </table>`:'<p class="description">Нет данных Parse %</p>'}
+   <div class="guild-boss-progress" style="--boss-progress-color:hsl(${progressHue} 68% 55%)">
+    <div class="guild-boss-progress-label"><span>Боссов убито</span><strong>${number(bossesKilled)} / ${number(totalBosses)}</strong></div>
+    <progress aria-label="Боссов убито" value="${bossesKilled}" max="${totalBosses}"></progress>
+   </div>
+  </section>`;
+ }
+ function scorePercent(value){
+  if(!Number.isFinite(value))return '—';
+  const color=value>=99?'pink':value>=95?'orange':value>=75?'purple':value>=50?'blue':value>=25?'green':'grey';
+  return `<span class="guild-score-percent" data-parse-color="${color}">${value.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:2})}%</span>`;
+ }
+ function renderRaidScores(fights,raid){
+  const stats=raidScoreStats(fights,raid,state.selected);
+  const rates=row=>['dps','hps'].filter(metric=>row[metric]!==null).map(metric=>`<span>${number(row[metric])} ${metric.toUpperCase()}</span>`).join('')||'—';
+  return `<dl class="guild-score-summary">
+   <div><dt>Среднее лучших %</dt><dd>${scorePercent(stats.bestAverage)}</dd></div>
+   <div><dt>Среднее медиан %</dt><dd>${scorePercent(stats.medianAverage)}</dd></div>
+   <div><dt>Записанные убийства</dt><dd>${number(stats.kills)}</dd></div>
+   <div><dt>Боссов убито</dt><dd>${number(stats.bossesKilled)} / ${number(stats.rows.length)}</dd></div>
+  </dl>
+  <div class="battle-table-scroll" role="region" aria-label="Результаты по боссам" tabindex="0">
+   <table class="battle-table guild-score-table">
+    <thead><tr><th scope="col">Босс</th><th scope="col">Лучший %</th><th scope="col">Медиана %</th><th scope="col">Макс. DPS/HPS</th><th scope="col">Убийства</th><th scope="col">Лучшее время</th></tr></thead>
+    <tbody>${stats.rows.map(row=>`<tr><th scope="row">${esc(row.name)}</th><td>${scorePercent(row.best)}</td><td>${scorePercent(row.median)}</td><td class="guild-score-rates">${rates(row)}</td><td>${number(row.kills)}</td><td>${row.fastest===null?'—':time(row.fastest)}</td></tr>`).join('')}</tbody>
+   </table>
+  </div>
+  <p class="description">Убийства из отчётов гильдии за все КД. Средние рассчитаны по боссам с Parse %. Для лекарей учитывается HPS, для остальных — DPS.</p>`;
+ }
+ function profileRaidScores(fights,raid){
+  return `<section class="guild-raid-scores">
+   <div class="guild-score-heading"><h3>Личные результаты Warcraft Logs</h3>
+    <label>Рейд<select id="guildScoreRaid">${raids.map(option=>`<option value="${option.zone}"${option===raid?' selected':''}>${esc(option.name)}</option>`).join('')}</select></label>
+   </div>
+   <div id="guildScoreResults" aria-live="polite">${renderRaidScores(fights,raid)}</div>
+  </section>`;
  }
  function periodStats(all){
   if(!all.length)return '';
@@ -512,21 +567,68 @@ globalThis.GuildView=(()=>{
   const stats=[['Попытки',number(all.length)],['Убийства',number(kills)],['Вайпы',number(all.length-kills)],['Время в бою',elapsed]];
   return `<div class="guild-period-stats">${stats.map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>`;
  }
+ const profileTabs={character:'Обзор персонажа',history:'История рейдов'};
+ function renderProfileTabs(content){
+  const tabs=Object.entries(profileTabs);
+  return `<div class="guild-profile-tabs" role="tablist" aria-label="Разделы профиля">
+   ${tabs.map(([key,label])=>`<button type="button" role="tab" id="guildProfileTab-${key}" data-guild-profile-tab="${key}" aria-controls="guildProfilePanel-${key}" aria-selected="${key===state.profileTab}" tabindex="${key===state.profileTab?0:-1}">${label}</button>`).join('')}
+  </div>
+  ${tabs.map(([key])=>`<div class="guild-profile-panel" role="tabpanel" id="guildProfilePanel-${key}" aria-labelledby="guildProfileTab-${key}"${key===state.profileTab?' tabindex="0"':' hidden'}>${key===state.profileTab?content:''}</div>`).join('')}`;
+ }
+ function bindProfileTabs(focused){
+  const tabs=[...host.querySelectorAll('[data-guild-profile-tab]')];
+  function activate(tab){
+   const key=tab.dataset.guildProfileTab;
+   if(state.profileTab===key)return;
+   state.profileTab=key;
+   render();
+   host.querySelector('#'+tab.id)?.focus({preventScroll:true});
+  }
+  tabs.forEach((tab,i)=>{
+   tab.onclick=()=>activate(tab);
+   tab.onkeydown=event=>{
+    const next={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+    if(next===undefined)return;
+    event.preventDefault();
+    activate(tabs[next]);
+   };
+  });
+  if(focused)tabs.find(tab=>tab.dataset.guildProfileTab===focused)?.focus({preventScroll:true});
+ }
+ function renderPlayerHistory(all,context,fights,selected,p){
+  const eligible=fights.filter(f=>f.deathsComplete&&f.durationMs>=60000),early=eligible.filter(f=>f.deaths.some(d=>d.actorID===f.players.find(p=>p.key===state.selected).actorID&&d.status==='review')).length;
+  return `<div class="guild-profile-actions">${selected?'<button data-guild-to-fight>Перейти к бою</button>':''}${lockoutControls('guildLockout')}</div>${periodStats(all)}${state.failures.size?'<p class="plan-warning">Часть отчётов не загрузилась. <button id="guildHistoryRetry">Повторить</button></p>':''}${overview(all)}${typeof GuildMechanicView!=='undefined'?GuildMechanicView.playerSummary(all,state.selected,state.lockout):''}<div class="guild-scope-heading"><h3>Бой для просмотра</h3><button data-guild-to-history>Вернуться к истории</button></div>${filterControls(context)}<div class="guild-stats"><span>${fights.length} уникальных боёв</span><span>${early} из ${eligible.length} попыток — ранние смерти для разбора</span></div><div class="guild-graphs guild-detail-graphs"><section><h3>Смерти по попыткам</h3>${deathChart(fights)}</section></div><label>Бой для просмотра<select id="guildFight">${[...fights].reverse().map(f=>`<option value="${esc(f.key)}" ${f===selected?'selected':''}>${esc(date(f.date))} · ${esc(f.name)} · ${f.kill?'Убийство':'Вайп'} · ${time(f.durationMs)}</option>`).join('')}</select></label>${selected?detail(selected,p):'<div class="empty-state">Нет загруженных боёв с такими фильтрами.</div>'}`;
+ }
  function render(){if(typeof AppRouter!=='undefined')AppRouter.refresh();if(!host)return;renderedPeriod=GuildLockouts.period(state.lockout)?.id??'all';
   if(!state.index){host.innerHTML=`<div class="empty-state"><h2>I SHO</h2><p>${state.error?'Не удалось загрузить историю гильдии.':'Загружается история гильдии…'}</p>${state.error?'<button id="guildRetry">Повторить</button>':''}</div>`;host.querySelector('#guildRetry')?.addEventListener('click',load);return;}
   if(state.mode==='fights'){renderBattles();return;}
   const rosterScrollTop=host.querySelector('#guildPlayers')?.scrollTop??0;
   const fullHistory=history(),all=GuildLockouts.filter(fullHistory,state.lockout),context=filterContext(all),fights=filtered(all),profile=state.index.players.find(p=>p.key===state.selected),selected=fights.find(f=>f.key===state.fight)??fights.at(-1),p=selected?.players.find(p=>p.key===state.selected);
   const profileSummary=profile&&rosterSummary(profile,legacyRosterHistory());
+  const scoreRaid=raids.find(raid=>String(raid.zone)===(state.scoreRaid||state.raid))??raids[0];
 
-  const eligible=fights.filter(f=>f.deathsComplete&&f.durationMs>=60000),early=eligible.filter(f=>f.deaths.some(d=>d.actorID===f.players.find(p=>p.key===state.selected).actorID&&d.status==='review')).length;
+  const focusedTab=typeof document!=='undefined'&&document.activeElement?.dataset.guildProfileTab;
   const previousFight=host.querySelector('.guild-fight'),panels=new Map([...(previousFight?.querySelectorAll('details')??[])].map(d=>[d.querySelector('summary')?.textContent,d.open]));
   const focusedSearch=typeof document!=='undefined'&&document.activeElement?.id==='guildSearch'?document.activeElement:null,selection=focusedSearch?[focusedSearch.selectionStart,focusedSearch.selectionEnd]:null;
   if(selected&&(state.index.players.find(p=>p.key===state.selected)?.reports??[]).every(code=>state.reports.has(code)&&!state.staleReports.has(code)))state.fight=selected.key;
-  host.innerHTML=heading()+`<div class="guild-layout"><aside class="guild-roster"><label for="guildSearch">Поиск игрока</label><input id="guildSearch" type="search" placeholder="Имя или класс" value="${esc(state.search)}"><div class="guild-roster-filter-buttons"><button type="button" id="guildRosterFilters" aria-haspopup="dialog">Фильтры</button>${state.rosterClass||state.role?'<button type="button" id="guildClearRosterFilters" aria-label="Сбросить фильтры" title="Сбросить фильтры"><span aria-hidden="true">×</span></button>':''}</div><div id="guildPlayers"></div></aside><div class="guild-profile">${profile?`<div class="guild-profile-heading"><div class="guild-identity"><div class="guild-profile-avatar">${playerImage(profile,profileSummary,96)}</div><div><h2>${esc(profile.name)}</h2><p class="guild-profile-details">${esc([profile.className,profileSummary.main&&specName(profileSummary.main),'ilvl '+level(profileSummary)].filter(Boolean).join(' · '))}</p><div class="guild-profile-professions">${profileProfessions(profile)}</div>${state.pending.size?'<p class="description">Загружается история…</p>':''}</div></div></div><section class="guild-armory">${renderArmory(profile)}</section><section class="guild-profile-talents">${renderProfileTalents(profile)}</section><div class="guild-profile-actions">${selected?'<button data-guild-to-fight>Перейти к бою</button>':''}${lockoutControls('guildLockout')}</div>${periodStats(all)}${state.failures.size?'<p class="plan-warning">Часть отчётов не загрузилась. <button id="guildHistoryRetry">Повторить</button></p>':''}${overview(all)}${typeof GuildMechanicView!=='undefined'?GuildMechanicView.playerSummary(all,state.selected,state.lockout):''}<div class="guild-scope-heading"><h3>Бой для просмотра</h3><button data-guild-to-history>Вернуться к истории</button></div>${filterControls(context)}<div class="guild-stats"><span>${fights.length} уникальных боёв</span><span>${early} из ${eligible.length} попыток — ранние смерти для разбора</span></div><div class="guild-graphs guild-detail-graphs"><section><h3>Смерти по попыткам</h3>${deathChart(fights)}</section></div><label>Бой для просмотра<select id="guildFight">${[...fights].reverse().map(f=>`<option value="${esc(f.key)}" ${f===selected?'selected':''}>${esc(date(f.date))} · ${esc(f.name)} · ${f.kill?'Убийство':'Вайп'} · ${time(f.durationMs)}</option>`).join('')}</select></label>${selected?detail(selected,p):'<div class="empty-state">Нет загруженных боёв с такими фильтрами.</div>'}`:'<div class="empty-state">Игроки появятся после обработки первых гильдейских отчётов.</div>'}</div></div>`;
+  const sections={
+   character:()=>`${profileRaidScores(fullHistory,scoreRaid)}
+    <section class="guild-armory">${renderArmory(profile)}</section>
+    <section class="guild-profile-talents">${renderProfileTalents(profile)}</section>`,
+   history:()=>renderPlayerHistory(all,context,fights,selected,p)
+  };
+  host.innerHTML=heading()+`<div class="guild-layout"><aside class="guild-roster"><label for="guildSearch">Поиск игрока</label><input id="guildSearch" type="search" placeholder="Имя или класс" value="${esc(state.search)}"><div class="guild-roster-filter-buttons"><button type="button" id="guildRosterFilters" aria-haspopup="dialog">Фильтры</button>${state.rosterClass||state.role?'<button type="button" id="guildClearRosterFilters" aria-label="Сбросить фильтры" title="Сбросить фильтры"><span aria-hidden="true">×</span></button>':''}</div><div id="guildPlayers"></div></aside><div class="guild-profile">${profile?`<div class="guild-profile-heading"><div class="guild-identity"><div class="guild-profile-avatar">${playerImage(profile,profileSummary,96)}</div><div><h2>${esc(profile.name)}</h2><p class="guild-profile-details">${esc([profile.className,profileSummary.main&&specName(profileSummary.main),'ilvl '+level(profileSummary)].filter(Boolean).join(' · '))}</p><div class="guild-profile-professions">${profileProfessions(profile)}</div>${state.pending.size?'<p class="description">Загружается история…</p>':''}</div></div>${profileBestAverages(fullHistory)}</div>${renderProfileTabs(sections[state.profileTab]())}`:'<div class="empty-state">Игроки появятся после обработки первых гильдейских отчётов.</div>'}</div></div>`;
   bindPlayerImages(host);
+  bindProfileTabs(focusedTab);
   bindArmoryModel();
-  if(profile)bindProfileTalents(profile);
+  const scoreSelect=host.querySelector('#guildScoreRaid');
+  if(scoreSelect)scoreSelect.onchange=()=>{
+   const raid=raids.find(option=>String(option.zone)===scoreSelect.value);
+   if(!raid)return;
+   state.scoreRaid=scoreSelect.value;
+   host.querySelector('#guildScoreResults').innerHTML=renderRaidScores(fullHistory,raid);
+   globalThis.AppRouter?.refresh();
+  };
   if(previousFight?.dataset.guildFightKey===selected?.key)host.querySelectorAll('.guild-fight details').forEach(d=>{const key=d.querySelector('summary')?.textContent;if(panels.has(key))d.open=panels.get(key);});
   if(state.routePanels)host.querySelectorAll('.guild-fight [data-guild-panel]').forEach(d=>d.open=state.routePanels.includes(d.dataset.guildPanel));
   bindModes();bindLockout('guildLockout');renderPlayers();host.querySelector('#guildPlayers').scrollTop=rosterScrollTop;const search=host.querySelector('#guildSearch');search.oninput=()=>{state.search=search.value;renderPlayers();};host.querySelector('#guildRosterFilters').onclick=openRosterFilters;
@@ -552,7 +654,7 @@ globalThis.GuildView=(()=>{
  }
  async function loadReports(){if(state.mode==='players')initializeFilters();const codes=state.mode==='fights'?[state.battleReport].filter(Boolean):state.index?.players.find(p=>p.key===state.selected)?.reports??[];const reportCodes=state.mode==='players'?[...new Set([...codes,...legacyRosterReports()])]:codes;const todo=reportCodes.filter(code=>(!state.reports.has(code)||state.staleReports.has(code))&&!state.pending.has(code)&&!state.failures.has(code));for(const code of todo.slice(0,Math.max(0,3-state.pending.size))){state.pending.add(code);fetch(`./data/guild/${code}.json`,{cache:'no-cache'}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(globalThis.RaidScope)RaidScope.filterReport(data);if(data.code!==code||!Array.isArray(data.fights))throw Error('Invalid guild report');state.reports.set(code,data);state.staleReports.delete(code);}).catch(()=>state.failures.add(code)).finally(()=>{state.pending.delete(code);if(state.mode==='players')initializeFilters();render();loadReports();});}render();}
  function initializeFilters(){if(state.defaultsSet)return;const last=periodHistory().at(-1);if(last){state.raid=last.zoneID?String(last.zoneID):'';state.boss=last.name;state.spec=last.players.find(p=>p.key===state.selected).specName;state.difficulty=String(last.difficulty);state.defaultsSet=true;}}
- function select(key){if(state.selected!==key)state.profileTalentTab='main';state.defaultsSet=false;state.selected=key;state.raid='';state.boss='';state.spec='';state.difficulty='';state.fight=null;state.tree=null;state.failures.clear();loadReports();}
+ function select(key){state.defaultsSet=false;state.selected=key;state.raid='';state.boss='';state.spec='';state.difficulty='';state.fight=null;state.tree=null;state.failures.clear();loadReports();}
  async function checkForUpdates(){
   if(polling||state.loading||!state.index||!host||host.hidden)return;polling=true;
   if(renderedPeriod!==(GuildLockouts.period(state.lockout)?.id??'all')){state.battleReport=null;state.battleFight=null;state.fight=null;render();loadReports();}
@@ -570,18 +672,18 @@ globalThis.GuildView=(()=>{
   if(state.mode==='fights'){const code=state.battleReport??'',fight=!state.battleOverview&&state.battleFight?.split(':').at(-1);return {parts:['guild','fights',...(code?[code]:[]),...(fight?[fight]:[])],params:{lockout:state.lockout,raid:state.battleRaid,boss:state.battleBoss,mechanic:state.battleMechanic||undefined,normal:state.reviewAll?'1':undefined,context:state.reviewContext?'1':undefined,case:state.reviewCase||undefined,panels:state.battlePanels.join(','),result:state.battleResult||'all',reviewSort:state.reviewSort,performanceSort:state.performanceSort,performanceDirection:state.performanceDirection,sort:state.battleSort,direction:state.battleDirection,targets:state.battleTargets===null?undefined:state.battleTargets.length?state.battleTargets.join(','):'none',targetSort:state.targetSort,targetDirection:state.targetDirection,...(!state.battleOverview&&typeof BattleTimeline!=='undefined'?BattleTimeline.capture(state.battleFight):{}),...(!state.battleOverview&&typeof PlayerActions!=='undefined'?PlayerActions.capture(state.battleFight):{}),...(!state.battleOverview&&typeof CombatDetails!=='undefined'?CombatDetails.capture(state.battleFight):{})}};}
   let identity=[];try{identity=JSON.parse(state.selected??'[]');}catch{}
   const nodes=host?[...host.querySelectorAll('.guild-fight [data-guild-panel]')]:[];const panels=nodes.length?nodes.filter(d=>d.open).map(d=>d.dataset.guildPanel):state.routePanels;if(nodes.length)state.routePanels=panels;
-  return {parts:['guild','players',...(identity[0]?[identity[0]]:[])],params:{lockout:state.lockout,realm:identity[1],raid:state.raid,boss:state.boss,spec:state.spec,result:state.result||'all',fight:state.fight,tree:state.tree,search:state.search,role:state.role||undefined,rosterClass:state.rosterClass||undefined,rosterSpec:state.rosterSpec||undefined,talentSpec:state.profileTalentTab==='off'?'off':undefined,offSpec:state.includeOffSpec?'1':undefined,panels:panels?.join(',')}};
+  return {parts:['guild','players',...(identity[0]?[identity[0]]:[])],params:{lockout:state.lockout,realm:identity[1],raid:state.raid,boss:state.boss,spec:state.spec,result:state.result||'all',fight:state.fight,tree:state.tree,search:state.search,role:state.role||undefined,profileTab:state.profileTab,scoreRaid:state.scoreRaid||undefined,rosterClass:state.rosterClass||undefined,rosterSpec:state.rosterSpec||undefined,offSpec:state.includeOffSpec?'1':undefined,panels:panels?.join(',')}};
  }
  function applyRoute(route){
   const parts=route?.parts??[],p=route?.params??{},text=v=>typeof v==='string'?v.slice(0,250):'',result=['kill','wipe'].includes(p.result)?p.result:'';
   state.lockout=GuildLockouts.normalize(p.lockout??((parts[1]==='fights'||parts[1]==='review')&&parts[2]||p.fight||p.case?'all':'current'));
-  state.failures.clear();state.search=text(p.search);state.profileTalentTab=p.talentSpec==='off'?'off':'main';state.role=['tank','healer','damage'].includes(p.role)?p.role:'';state.rosterClass=state.role?'':text(p.rosterClass);state.rosterSpec=state.rosterClass?specKey(text(p.rosterSpec)):'';state.includeOffSpec=!!(state.role||state.rosterSpec)&&p.offSpec==='1';state.tree=/^[012]$/.test(p.tree)?Number(p.tree):null;
+  state.failures.clear();state.search=text(p.search);state.scoreRaid=/^\d+$/.test(p.scoreRaid)?text(p.scoreRaid):'';state.role=['tank','healer','damage'].includes(p.role)?p.role:'';state.rosterClass=state.role?'':text(p.rosterClass);state.rosterSpec=state.rosterClass?specKey(text(p.rosterSpec)):'';state.includeOffSpec=!!(state.role||state.rosterSpec)&&p.offSpec==='1';state.tree=/^[012]$/.test(p.tree)?Number(p.tree):null;
   if(parts[1]==='fights'||parts[1]==='review')Object.assign(state,{mode:'fights',battleOverview:parts[1]==='review'||!(/^[a-zA-Z0-9]{1,32}$/.test(parts[2])&&/^\d+$/.test(parts[3])),battlePanels:p.panels===undefined?['results','damage','healing','utility','timeline','actions','mechanics','targets']:text(p.panels).split(',').filter(v=>['results','damage','healing','utility','timeline','actions','mechanics','targets'].includes(v)),performanceSort:['name','attempts','damage','dps','hps','parse','itemLevel','deaths','early'].includes(p.performanceSort)?p.performanceSort:'damage',performanceDirection:p.performanceDirection==='asc'?'asc':'desc',battleMechanic:text(p.mechanic),reviewAll:p.normal==='1',reviewContext:p.context==='1',reviewCase:text(p.case)||null,reviewSort:['affected','frequency','damage','source','delays','spacing'].includes(p.reviewSort)?p.reviewSort:'affected',battleRaid:text(p.raid),battleReport:/^[a-zA-Z0-9]{1,32}$/.test(parts[2])?parts[2]:null,battleFight:/^[a-zA-Z0-9]{1,32}$/.test(parts[2])&&/^\d+$/.test(parts[3])?parts[2]+':'+parts[3]:null,battleBoss:text(p.boss),battleResult:result,battleSort:['name','dps','hps','parse','deaths','itemLevel','flask'].includes(p.sort)?p.sort:'dps',battleDirection:p.direction==='asc'?'asc':'desc',battleTargets:p.targets===undefined?null:p.targets==='none'?[]:text(p.targets).split(',').map(Number).filter(n=>Number.isSafeInteger(n)&&n>0),targetSort:p.targetSort==='name'?'name':'damage',targetDirection:p.targetDirection==='asc'?'asc':'desc'});
-  else Object.assign(state,{mode:'players',selected:parts[2]?JSON.stringify([text(parts[2]).toLocaleLowerCase(),text(p.realm||'pvp').toLocaleLowerCase()]):state.index?.players[0]?.key??null,raid:text(p.raid),boss:text(p.boss),spec:text(p.spec),difficulty:'',result,fight:/^[a-zA-Z0-9]+:\d+$/.test(p.fight)?p.fight:null,defaultsSet:!!parts[2],routePanels:p.panels===undefined?null:p.panels.split(',').filter(v=>['gear','talents','review'].includes(v))});
+  else Object.assign(state,{mode:'players',profileTab:Object.hasOwn(profileTabs,p.profileTab)?p.profileTab:/^[a-zA-Z0-9]+:\d+$/.test(p.fight)?'history':'character',selected:parts[2]?JSON.stringify([text(parts[2]).toLocaleLowerCase(),text(p.realm||'pvp').toLocaleLowerCase()]):state.index?.players[0]?.key??null,raid:text(p.raid),boss:text(p.boss),spec:text(p.spec),difficulty:'',result,fight:/^[a-zA-Z0-9]+:\d+$/.test(p.fight)?p.fight:null,defaultsSet:!!parts[2],routePanels:p.panels===undefined?null:p.panels.split(',').filter(v=>['gear','talents','review'].includes(v))});
   if(parts[1]==='fights'&&state.battleFight&&typeof BattleTimeline!=='undefined')BattleTimeline.restore(state.battleFight,p);
   if(parts[1]==='fights'&&state.battleFight&&typeof PlayerActions!=='undefined')PlayerActions.restore(state.battleFight,p);
   if(parts[1]==='fights'&&state.battleFight&&typeof CombatDetails!=='undefined')CombatDetails.restore(state.battleFight,p);
   if(state.index){render();loadReports();}
  }
- return {specName,captureRoute,applyRoute,mount(element){host=element;if(typeof window!=='undefined')loadRosterArmory();if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,chart,resultsChart,deathChart,overview,review,qualityClass,filterControls,filterContext,periodHistory,lockoutControls,matchesPlayer,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
+ return {specName,captureRoute,applyRoute,mount(element){host=element;if(typeof window!=='undefined')loadRosterArmory();if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,raidScoreStats,currentRaidSummary,scorePercent,chart,resultsChart,deathChart,overview,review,qualityClass,filterControls,filterContext,periodHistory,lockoutControls,matchesPlayer,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
 })();

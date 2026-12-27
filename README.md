@@ -1,21 +1,21 @@
 # Forever Logs Helper
 
-[Сайт](https://avanice.github.io/forever-raid-gear/) · [Релизы](https://github.com/AvaNice/forever-raid-gear/releases) · [Как помочь](CONTRIBUTING.md) · [Выпуск и откат](docs/releases.md)
+[Website](https://avanice.github.io/forever-raid-gear/) · [Releases](https://github.com/AvaNice/forever-raid-gear/releases) · [Contributing](CONTRIBUTING.md) · [Releases and rollbacks](docs/releases.md)
 
-Браузерный разбор публичных логов **WoW Forever**. Для использования и разработки интерфейса запускать WoW не требуется.
+Analyze public **WoW Forever** logs in your browser. You can use the app and develop the interface without running WoW.
 
-## Возможности
+## Features
 
-- **Топ-20:** экипировка по слотам, популярность предметов, реальные иконки и подсказки, таланты и расходники. Для хилов рейтинг по HPS, для остальных — по DPS.
-- **Планировщик расходников:** боссы, число попыток и длительность рейда. Показывает наблюдаемое использование топов и минимальные количества, а не обязательную рекомендацию.
-- **I SHO:** поиск игроков, роли, рейдовые КД, история Parse/ilvl, вещи, таланты, химия, смерти и механики.
-- **Бои:** сводка всех попыток и конкретный бой — результаты, полученный урон, лечение, диспелы, таймлайн, действия игроков, механики и урон по целям.
-- **Логи и сравнение:** публичный отчёт по ссылке, два выбранных боя на одной странице. В заголовке каждого блока можно выбрать расположение A/B: друг под другом или слева/справа. Масштаб таймлайнов связан, игроки и фильтры независимы. «Мои запросы» сохраняются в этом браузере; логи I SHO подписаны отдельно.
-- Русский и английский языки; состояние страниц сохраняется в ссылке.
+- **Top 20** — Explore gear by slot, item popularity, in-game icons and tooltips, talents, and consumables. Rankings use HPS for healers and DPS for everyone else.
+- **Consumables planner** — Select bosses, the number of attempts, and raid duration. The planner shows how top players use consumables and estimates minimum quantities. These figures are for reference only.
+- **I SHO** — Find players and review their roles, raid cooldowns, parse and item level history, gear, talents, consumables, deaths, and mechanics.
+- **Fights** — Review all attempts or explore a single fight in detail, including results, damage taken, healing, dispels, the timeline, player actions, mechanics, and damage by target.
+- **Logs and comparisons** — Open a public report by URL and compare two fights on one page. Use each section’s header to stack A and B vertically or place them side by side. The timelines share a zoom level, while player selections and filters work independently. Your browser saves “My requests” locally. I SHO logs have a separate label.
+- Switch between English and Russian. The URL preserves the current page settings.
 
-## Быстрый старт
+## Quick start
 
-Нужен **Node.js 22.13+**. Внешних npm-зависимостей нет; API-ключи для интерфейса и тестов не нужны.
+You need **Node.js 22.13+**. The project has no external npm dependencies. The interface and tests require no API keys.
 
 ```sh
 git clone https://github.com/AvaNice/forever-raid-gear.git
@@ -24,45 +24,45 @@ npm test
 npm run dev
 ```
 
-Открыть [http://127.0.0.1:4173](http://127.0.0.1:4173). Сервер отдаёт локальный интерфейс, а отсутствующие файлы `data/*.json` читает с опубликованного сайта. Это готовый публичный кэш, **без запросов к WCL API**. Другой порт можно задать переменной `PORT`.
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The development server serves the local interface and fetches missing `data/*.json` files from the published site’s public cache. **It makes no requests to the WCL API.** Set the `PORT` environment variable to use a different port.
 
-Если установлен только Node без npm, эквивалентные команды:
+If you have Node.js installed without npm, run these equivalent commands instead.
 
 ```sh
 node scripts/check.mjs
 node scripts/dev-server.mjs
 ```
 
-Локально можно выбирать уже собранные отчёты. Приём новых ссылок ограничен продакшен-доменом; тесты очереди входят в `npm test`.
+You can select previously collected reports locally. Only the production domain accepts new report URLs. The `npm test` command includes queue tests.
 
-`npm run build` собирает браузерные файлы и имеющиеся локальные данные в `public/`. Без локального кэша используйте dev-сервер. В Actions данные перед сборкой восстанавливаются автоматически. Открывать `index.html` через `file:` не нужно.
+Run `npm run build` to assemble the browser files and any available local data in `public/`. If you have no local cache, use the development server. GitHub Actions automatically restores the data before building. There’s no need to open `index.html` via `file:`.
 
-## Устройство проекта
+## Project structure
 
-| Путь | Назначение |
+| Path | Purpose |
 | --- | --- |
-| `index.html`, `style.css`, `app.js` | Статический интерфейс, общий топ и навигация |
-| `router.js`, `app-routes.js` | Hash-маршруты GitHub Pages |
-| `guild-*.js` | Игроки, бои и механики I SHO |
-| `report-view.js` | Импорт публичных отчётов и сравнение A/B |
-| `battle-timeline.js`, `player-actions.js`, `combat-details.js` | Таймлайн и разбор событий |
-| `collector/` | WCL API, квоты, очередь, нормализация и кэш |
-| `service/` | Worker очереди ссылок и схема D1; отдельный сервер Sites |
-| `locales/`, `i18n.js` | Переводы интерфейса и игровых данных |
-| `scripts/` | Локальный сервер, проверки, сборка и релизы |
-| `*.test.cjs`, `collector/*.test.mjs`, `scripts/*.test.mjs` | Проверки без WoW и API-ключей |
+| `index.html`, `style.css`, `app.js` | Static interface, overall rankings, and navigation |
+| `router.js`, `app-routes.js` | Hash-based routing for GitHub Pages |
+| `guild-*.js` | I SHO players, fights, and mechanics |
+| `report-view.js` | Public report imports and A/B comparisons |
+| `battle-timeline.js`, `player-actions.js`, `combat-details.js` | Timeline and event analysis |
+| `collector/` | WCL API, quotas, queue, data normalization, and cache |
+| `service/` | Report URL queue Worker and D1 schema, plus a separate Sites server |
+| `locales/`, `i18n.js` | Interface and game data translations |
+| `scripts/` | Local server, checks, builds, and releases |
+| `*.test.cjs`, `collector/*.test.mjs`, `scripts/*.test.mjs` | Tests that run without WoW or API keys |
 
-Клиент — обычный JavaScript, без React и сборщика. Подробности данных и правил: [архитектура](docs/architecture.md).
+The client uses plain JavaScript without React or a bundler. See the [architecture guide](docs/architecture.md) for details about the data and processing rules.
 
-## Как контрибьютить
+## Contributing
 
-Сделайте fork, отдельную ветку и Pull Request в `main`. Перед PR запустите `npm test` и `npm run build`; для визуальных правок приложите скриншоты. Добавляйте переводы и сохраняйте параметры страниц в маршрутах. Полная инструкция: [CONTRIBUTING.md](CONTRIBUTING.md).
+Fork the repository, create a branch, and open a pull request against `main`. Run `npm test` and `npm run build` before opening the PR. Include screenshots for visual changes. Add translations and preserve page parameters in routes. See [CONTRIBUTING.md](CONTRIBUTING.md) for full instructions.
 
-PR и push в `main` запускают **Contributor checks** без секретов и без публикации сайта. Новая версия приложения выходит только по тегу.
+Pull requests and pushes to `main` trigger **Contributor checks**. These checks run without secrets and do not publish the site. Only tags trigger new app releases.
 
-## Выпуск и откат
+## Releases and rollbacks
 
-Версии: `vMAJOR.MINOR.PATCH`, например `v0.1.2`.
+Use the version format `vMAJOR.MINOR.PATCH`, for example `v0.1.2`.
 
 ```sh
 git switch main
@@ -72,40 +72,40 @@ git tag -a v0.1.2 -m "Release v0.1.2"
 git push origin v0.1.2
 ```
 
-Workflow **Publish raid equipment explorer** проверит тег, соберёт сайт, создаст GitHub Release с архивом интерфейса и опубликует версию. Готовые данные берутся из кэша; сам выпуск не тратит квоту WCL.
+The **Publish raid equipment explorer** workflow validates the tag, builds the site, creates a GitHub Release with an archive of the interface, and publishes the version. Releases use cached data and consume no WCL quota.
 
-**Откат:** Actions → **Rollback release** → Run workflow → указать опубликованный тег. Следить за завершением **Publish raid equipment explorer**. Через CLI:
+**To roll back**, go to Actions → **Rollback release** → Run workflow and enter a previously published tag. Monitor **Publish raid equipment explorer** until it finishes. You can also start the rollback from the CLI.
 
 ```sh
 gh workflow run republish.yml --repo AvaNice/forever-raid-gear --ref main -f release_tag=v0.1.0
 ```
 
-Откатывается код сайта и коллектора; собранные логи и очередь сохраняются. Следующие обновления данных используют выбранный тег, поэтому откат не отменится автоматически. Текущая версия доступна в [version.json](https://avanice.github.io/forever-raid-gear/version.json).
+A rollback restores the site and collector code while preserving collected logs and the queue. Subsequent data updates use the selected tag, so they won’t automatically undo the rollback. Check [version.json](https://avanice.github.io/forever-raid-gear/version.json) for the current version.
 
-Пошаговая инструкция и ограничения совместимости: [docs/releases.md](docs/releases.md).
+See [docs/releases.md](docs/releases.md) for step-by-step instructions and compatibility limits.
 
-## Продакшен и данные
+## Production and data
 
-- Личный репозиторий: `AvaNice/forever-raid-gear`; интерфейс — GitHub Pages.
-- `main` — разработка; теги — версии приложения; `codex/production` — указатель опубликованной версии; `codex/data` — долговечный кэш и очередь.
-- I SHO хранится в `data/guild`, отчёты по ссылкам — отдельно в `data/imports`; общий топ — в `data/snapshots`.
-- Проверка новых логов запланирована каждые 5 минут и через продолжения очереди. Фактическое время зависит от Actions и доступной квоты.
-- Логи имеют приоритет. Топ-20 расходует максимум 40% обоих часовых бюджетов WCL; для логов сохраняется минимум 50%. Учёт сохраняется между запусками.
+- The project lives in the personal repository `AvaNice/forever-raid-gear`. GitHub Pages hosts the interface.
+- Development happens on `main`. Tags identify app versions. The `codex/production` branch points to the published version, and `codex/data` stores the persistent cache and queue.
+- I SHO data lives in `data/guild`, reports imported by URL in `data/imports`, and overall rankings in `data/snapshots`.
+- Checks for new logs run on a five-minute schedule and whenever queue processing resumes. Actual timing depends on GitHub Actions and available quota.
+- Logs take priority. The Top 20 uses at most 40% of each of the two hourly WCL budgets. At least 50% remains reserved for logs. Usage tracking persists across runs.
 
-### Настройки для владельца развёртывания
+### Settings for deployment owners
 
-| Тип | Имя | Где используется |
+| Type | Name | Purpose |
 | --- | --- | --- |
-| Actions secret | `WCL_CLIENT_ID` | WCL OAuth, только коллектор |
-| Actions secret | `WCL_CLIENT_SECRET` | WCL OAuth, только коллектор |
-| Actions secret | `IMPORT_QUEUE_TOKEN` | Внутренние методы очереди ссылок |
-| Actions variable | `IMPORT_QUEUE_URL` | Адрес сервера очереди |
-| Sites secret | `QUEUE_TOKEN` | Тот же служебный токен на Worker |
+| Actions secret | `WCL_CLIENT_ID` | WCL OAuth for the collector only |
+| Actions secret | `WCL_CLIENT_SECRET` | WCL OAuth for the collector only |
+| Actions secret | `IMPORT_QUEUE_TOKEN` | Internal report URL queue endpoints |
+| Actions variable | `IMPORT_QUEUE_URL` | Queue server URL |
+| Sites secret | `QUEUE_TOKEN` | The same service token on the Worker |
 
-Ни один из секретов не нужен контрибьютору интерфейса. Не добавляйте их в браузерные файлы, URL, фикстуры или коммиты. Данные не дополняются выдуманными игроками, предметами или нулевыми значениями вместо неизвестных.
+Interface contributors don’t need any of these secrets. Keep them out of browser files, URLs, test fixtures, and commits. The project never fills gaps with invented players or items or substitutes zeros for unknown values.
 
-## Источники и уведомления
+## Sources and notices
 
-Warcraft Logs Forever — публичные отчёты и рейтинги; [wowsims/forever](https://github.com/wowsims/forever) — клиентские предметы, таланты и расходники; wago.tools — таблицы талантов; TheWoWDB — резервные сведения о предметах. Иконки и ссылки ведут на соответствующие игровые ресурсы. Уведомление о MIT-лицензии wowsims сохранено в [LICENSES/wowsims-MIT.txt](LICENSES/wowsims-MIT.txt).
+Warcraft Logs Forever provides public reports and rankings. [wowsims/forever](https://github.com/wowsims/forever) supplies client-side data for items, talents, and consumables. Talent tables come from wago.tools, and TheWoWDB provides fallback item information. Icons and links point to the corresponding game resources. The project retains the wowsims MIT license notice in [LICENSES/wowsims-MIT.txt](LICENSES/wowsims-MIT.txt).
 
-Визуальный ориентир — существующий аддон ForeverMyBIS; этот проект разрабатывается отдельно.
+The ForeverMyBIS addon inspired the visual design. This project is developed independently.

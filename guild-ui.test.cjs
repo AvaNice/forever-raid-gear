@@ -67,16 +67,16 @@ test('Guild history offers raid cards with player records and boss cards for the
  assert.match(html,/bosses\/1084-icon\.jpg/);
  assert.doesNotMatch(html,/3337-icon\.jpg|guildSpec|guildResult/);
 });
-test('Raid and boss summaries count the selected scope and only the player’s recorded deaths',()=>{
+test('The boss summary counts its selected scope and only the player’s recorded deaths',()=>{
  const boss={...fight(10000),zoneID:3002,name:'Boss',deaths:[{actorID:1},{actorID:1},{actorID:2}]};
  const otherBoss={...fight(20000),zoneID:3002,name:'Other',kill:false,players:[{...boss.players[0],actorID:42}],deaths:[{actorID:1},{actorID:42}]};
  const otherRaid={...fight(30000),zoneID:3001,name:'Onyxia',kill:false};
  Object.assign(View.state,{selected:'one',raid:'3002',boss:'Boss',result:'kill'});
  const context=View.filterContext([boss,otherBoss,otherRaid]);
- assert.equal(context.weekFights.length,3);
  const html=View.filterControls(context);
+ assert.match(html,/<strong class="guild-death-count">2<\/strong>/);
  const summaries=[...html.matchAll(/class="guild-history-summary">([^]*?)<\/p>/g)].map(match=>match[1].replace(/<[^>]+>/g,''));
- assert.deepEqual(summaries,['Убийства - 1, Вайпы - 1, Смерти игрока - 3','Убийства - 1, Вайпы - 0, Смерти игрока - 2']);
+ assert.deepEqual(summaries,['Убийства - 1, Вайпы - 0, Смерти игрока - 2']);
 });
 test('Automatic history week prefers current player fights and otherwise selects the previous reset',()=>{
  const now=Date.parse('2026-12-27T14:35:00Z');
@@ -263,6 +263,73 @@ test('Current raid best averages use one best per boss and keep healer DPS out',
  const {averages:healer}=View.currentRaidSummary(records.slice(2,4),current,'one');
  assert.deepEqual({...healer.dps},{best:null,median:null});
  assert.deepEqual({...healer.hps},{best:75,median:75});
+});
+test('Death recap shows only the player’s damage in the four seconds before death',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/battle-timeline.js','utf8'),context);
+ vm.runInContext(fs.readFileSync(__dirname+'/combat-details.js','utf8'),context);
+ const f={deaths:[{actorID:1,timeMs:10000,ability:'Killing blow'},{actorID:2,timeMs:10000}]};
+ const events=[[5999,'damage',10,1,1,99],[6000,'damage',10,1,1,100],[7000,'heal',10,1,1,999],
+  [8000,'damage',10,2,2,200],[10000,'damage',10,1,3,300],[10000,'death',null,1],[10000,'damage',10,1,4,400],
+  [11000,'damage',10,1,5,500],[13000,'death',null,1]];
+ const recaps=context.CombatDetails.deathRecaps({events},f,1);
+ assert.deepEqual(Array.from(recaps,r=>r.death.timeMs),[10000,13000]);
+ assert.equal(recaps[0].death.ability,'Killing blow');
+ assert.deepEqual(Array.from(recaps[0].hits,hit=>hit.amount),[100,300]);
+ assert.deepEqual(Array.from(recaps[1].hits,hit=>hit.amount),[500]);
+});
+test('Fight performance uses the fight role, cached table metrics, and complete event totals',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/battle-timeline.js','utf8'),context);
+ vm.runInContext(fs.readFileSync(__dirname+'/combat-details.js','utf8'),context);
+ const parse=value=>({compare:'Parses',version:6,timeframe:'Today',value});
+ const tank={actorID:1,className:'Warrior',specName:'Protection',dps:600,parses:{Today:{dps:parse(87)}}};
+ const heals={actorID:2,className:'Priest',specName:'Holy',dps:999,hps:500,parses:{Today:{dps:parse(99),hps:parse(53)}},performance:{healing:10000,overheal:2500,healingActiveMs:18000}};
+ const hybrid={actorID:3,className:'Druid',specName:'Restoration',hps:300,performance:{healing:6000,overheal:1000,healingActiveMs:10000}};
+ const dd={actorID:4,className:'Mage',specName:'Fire',dps:800,hps:10,parses:{Today:{dps:parse(87)}}};
+ const encounter={durationMs:20000,players:[tank,heals,hybrid,dd],deathsComplete:true,deaths:[{actorID:1}]};
+ const packet={status:'available',events:[[1000,'damage',10,1,15,400],[2000,'heal',2,1,16,200],[3000,'interrupt',1,10,17],[4000,'dispel',2,1,18],[5000,'cast',4,10,19],[5000,'damage',4,10,19,100],[10000,'damage',4,10,19,100]]};
+ const tankStats=View.fightPerformance(encounter,tank,packet);
+ assert.equal(tankStats.role,'tank');
+ assert.equal(tankStats.values.dpsParse,87);
+ assert.deepEqual({...tankStats.rankFor('dps')},{place:3,count:3,lowerFirst:false,hue:0});
+ assert.deepEqual({...tankStats.rankFor('dpsParse')},{place:2,count:3,lowerFirst:false,hue:0});
+ assert.equal(tankStats.values.damageTaken,400);
+ assert.equal(tankStats.values.receivedHealing,200);
+ assert.equal(tankStats.values.interrupts,1);
+ assert.deepEqual({...tankStats.rankFor('damageTaken')},{place:1,count:4,lowerFirst:false,hue:130});
+ assert.deepEqual({...tankStats.rankFor('interrupts')},{place:1,count:4,lowerFirst:false,hue:130});
+ assert.equal(tankStats.values.deaths,1);
+ const partialDeaths=View.fightPerformance({...encounter,deathsComplete:false},tank);
+ assert.equal(partialDeaths.values.deaths,1);
+ assert.equal(View.fightPerformance({...encounter,deathsComplete:false},dd).values.deaths,null);
+ const healerStats=View.fightPerformance(encounter,heals,packet);
+ assert.equal(healerStats.metric,'hps');
+ assert.equal(healerStats.values.hpsParse,53);
+ assert.deepEqual({...healerStats.rankFor('hps')},{place:1,count:2,lowerFirst:false,hue:130});
+ const lowestHealer=View.fightPerformance(encounter,hybrid,packet);
+ assert.deepEqual({...lowestHealer.rankFor('hps')},{place:2,count:2,lowerFirst:false,hue:0});
+ assert.deepEqual({...lowestHealer.rankFor('healing')},{place:2,count:2,lowerFirst:false,hue:0});
+ assert.equal(healerStats.rankFor('hpsParse'),null);
+ assert.equal(healerStats.values.overheal,20);
+ assert.deepEqual({...healerStats.rankFor('overheal')},{place:2,count:2,lowerFirst:true,hue:0});
+ assert.equal(healerStats.values[healerStats.activeKey],90);
+ assert.deepEqual({...healerStats.rankFor(healerStats.activeKey)},{place:1,count:2,lowerFirst:false,hue:130});
+ assert.equal(healerStats.estimated,false);
+ assert.deepEqual(Array.from(healerStats.otherHealers,p=>p.actorID),[3]);
+ assert.equal(healerStats.values.dispels,1);
+ assert.deepEqual({...healerStats.rankFor('dispels')},{place:1,count:4,lowerFirst:false,hue:130});
+ const otherDamage={actorID:5,className:'Warlock',specName:'Affliction',dps:200};
+ const damageEncounter={...encounter,players:[...encounter.players,otherDamage]};
+ const damageStats=View.fightPerformance(damageEncounter,dd,packet);
+ assert.equal(damageStats.role,'damage');
+ assert.equal(damageStats.estimated,true);
+ assert.equal(damageStats.values[damageStats.activeKey],25);
+ assert.deepEqual({...damageStats.rankFor('damage')},{place:1,count:2,lowerFirst:false,hue:130});
+ assert.deepEqual({...damageStats.rankFor('dps')},{place:1,count:2,lowerFirst:false,hue:130});
+ const lowerDamage=View.fightPerformance(damageEncounter,otherDamage,packet);
+ assert.deepEqual({...lowerDamage.rankFor('dps')},{place:2,count:2,lowerFirst:false,hue:0});
+ assert.equal(View.fightPerformance(encounter,dd,packet).rankFor('dps'),null);
+ assert.equal(View.fightPerformance(encounter,{...dd,dps:undefined}).rankFor('dps'),null);
+ assert.equal(View.fightPerformance(encounter,tank,{...packet,status:'partial'}).rankFor('damageTaken'),null);
 });
 test('Raid score color thresholds and selector route are independent of the fight raid',()=>{
  for(const [score,color] of [[0,'grey'],[25,'green'],[50,'blue'],[75,'purple'],[95,'orange'],[99,'pink'],[100,'pink']]){

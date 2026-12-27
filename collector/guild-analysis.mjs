@@ -9,6 +9,23 @@ export function guildRoleFor(player){
 }
 export function detailPlayers(value){const root=value?.data?.playerDetails??value?.playerDetails??value?.data??value;return Array.isArray(root)?root:Object.values(root??{}).flatMap(v=>Array.isArray(v)?v:[]);}
 const entries=value=>value?.data?.entries??[];
+export const fightPerformanceVersion=1;
+export const needsFightPerformance=(fight,now=Date.now())=>fight.performanceVersion!==fightPerformanceVersion&&(fight.performanceRetryAt??0)<=now;
+export const performanceTables='damage:table(fightIDs:[$fight],dataType:DamageDone) healing:table(fightIDs:[$fight],dataType:Healing)';
+export const performanceQuery='query($code:String!,$fight:Int!){reportData{report(code:$code){'+performanceTables+'}}}';
+export function applyFightPerformance(fight,data){
+ if(!Array.isArray(data?.damage?.data?.entries)||!Array.isArray(data?.healing?.data?.entries))return false;
+ const damage=new Map(entries(data.damage).map(row=>[row.id,row])),healing=new Map(entries(data.healing).map(row=>[row.id,row]));
+ const amount=value=>Number.isFinite(value)&&value>=0?value:null;
+ for(const player of fight.players){
+  const dealt=damage.get(player.actorID),healed=healing.get(player.actorID);
+  player.performance={damage:amount(dealt?.total),healing:amount(healed?.total),
+   damageActiveMs:amount(dealt?.activeTime),healingActiveMs:amount(healed?.activeTime),overheal:amount(healed?.overheal)};
+ }
+ fight.performanceVersion=fightPerformanceVersion;
+ delete fight.performanceRetryAt;
+ return true;
+}
 export function equipmentItemLevel(equipment){const items=Object.entries(equipment??{}).filter(([slot])=>!['shirt','tabard'].includes(slot)).flatMap(([,items])=>items).map(i=>Number(i.itemLevel)).filter(n=>Number.isFinite(n)&&n>0);return {itemLevel:items.length?Math.round(items.reduce((a,b)=>a+b,0)/items.length*10)/10:null,itemLevelSource:'equipment',itemLevelCount:items.length};}
 export function applyFightItemLevels(fight,source={}){for(const p of fight.players){const index=(source.friendlyPlayers??[]).indexOf(p.actorID),level=source.friendlyItemLevels?.[index];if(typeof level==='number'&&Number.isFinite(level)&&level>0)Object.assign(p,{itemLevel:level,itemLevelSource:'warcraftlogs'});else if(!Number.isFinite(p.itemLevel))Object.assign(p,equipmentItemLevel(p.equipment));}return fight;}
 export function applyFightRaid(fight,catalog){const matches=catalog.filter(z=>z.encounters?.some(e=>e.id===fight.encounterID||e.name===fight.name));if(matches.length===1){fight.zoneID=matches[0].id;fight.raidName=matches[0].name;}return fight;}
@@ -21,7 +38,7 @@ export function normalizeFight(report,fight,data){
   return {key:guildIdentity(a.name??p.name,server),actorID:id,name:a.name??p.name??`#${id}`,server,className:a.subType??p.type??'',specName:fight.friendlySpecs?.[index]??p.specs?.[0]?.spec??p.spec??'',equipment:normalizeGear(p.combatantInfo?.gear??p.gear)??{},gearAvailable:!!normalizeGear(p.combatantInfo?.gear??p.gear),build:{talents:p.combatantInfo?.talents??null,talentTree:p.combatantInfo?.talentTree??null},dps:damage.has(id)&&duration>0?Number(damage.get(id).total)*1000/duration:null,hps:healing.has(id)&&duration>0?Number(healing.get(id).total)*1000/duration:null};});
  const abilities=new Map((report.masterData?.abilities??[]).map(a=>[a.gameID,a.name]));
  const result={id:fight.id,key:`${report.code}:${fight.id}`,reportCode:report.code,name:fight.name,encounterID:fight.encounterID,difficulty:fight.difficulty,kill:fight.kill,startTime:fight.startTime,endTime:fight.endTime,date:report.startTime+fight.startTime,durationMs:duration,bossPercentage:fight.bossPercentage,wipeCalledTime:fight.wipeCalledTime,players,deathsComplete:Array.isArray(data.deaths?.data)&&!data.deaths?.nextPageTimestamp,deaths:(data.deaths?.data??[]).filter(e=>e.type==='death'&&ids.includes(e.targetID)).map(e=>({actorID:e.targetID,timeMs:e.timestamp-fight.startTime,ability:e.killingAbility?.name??e.ability?.name??abilities.get(e.killingAbilityGameID)??null,abilityID:e.killingAbilityGameID??e.killingAbility?.guid??e.ability?.guid??null}))};
- result.resurrections=(data.deaths?.data??[]).filter(e=>e.type==='resurrect'&&ids.includes(e.targetID)).map(e=>({actorID:e.targetID,timeMs:e.timestamp-fight.startTime}));result.deaths=classifyDeaths(result);return applyFightItemLevels(result,fight);
+ result.resurrections=(data.deaths?.data??[]).filter(e=>e.type==='resurrect'&&ids.includes(e.targetID)).map(e=>({actorID:e.targetID,timeMs:e.timestamp-fight.startTime}));result.deaths=classifyDeaths(result);applyFightPerformance(result,data);return applyFightItemLevels(result,fight);
 }
 export function classifyDeaths(fight,{minimumFightMs=60000,remainingMs=30000,clusterWindowMs=8000}={}){
  const deaths=[...(fight.deaths??[])].sort((a,b)=>a.timeMs-b.timeMs),duration=fight.durationMs;

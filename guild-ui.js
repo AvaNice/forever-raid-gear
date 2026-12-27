@@ -132,6 +132,12 @@ globalThis.GuildView=(()=>{
   }
   return summary;
  }
+ function profileRoleIcon(className,mainSpec){
+  const roles=new Set((mainSpec?[mainSpec]:specsByClass[className]??[]).map(specName=>parseRole({className,specName})));
+  if(roles.size!==1)return '';
+  const [role]=roles,label={tank:'Танк',healer:'Лекарь',damage:'DPS'}[role];
+  return `<span class="guild-role-icon" data-role="${role}" role="img" aria-label="${label}" title="${label}"></span>`;
+ }
  function rosterPlayers(legacy=legacyRosterHistory()){
   return (state.index?.players??[]).filter(player=>{
    if(!matchesPlayer(player,state.search))return false;
@@ -385,7 +391,7 @@ globalThis.GuildView=(()=>{
   const bosses=new Map(state.raid?raidFights.map(f=>[f.name,f.encounterID]):[]);
   if(complete&&state.boss&&!bosses.has(state.boss))state.boss='';
   const bossFights=state.raid&&state.boss?raidFights.filter(f=>f.name===state.boss):raidFights;
-  return {raids,bosses,weekFights:all,raidFights,bossFights};
+  return {raids,bosses,bossFights};
  }
  function historyCards(key,label,items){
   return `<div class="guild-history-cards" role="group" aria-label="${label}">
@@ -399,13 +405,13 @@ globalThis.GuildView=(()=>{
    const actor=fight.players.find(player=>player.key===state.selected)?.actorID;
    if(actor!=null)deaths+=(fight.deaths??[]).filter(death=>death.actorID===actor).length;
   }
-  return `<p class="guild-history-summary"><span>Убийства</span> - <strong>${number(kills)}</strong>, <span>Вайпы</span> - <strong>${number(fights.length-kills)}</strong>, <span>Смерти игрока</span> - <strong>${number(deaths)}</strong></p>`;
+  return `<p class="guild-history-summary"><span>Убийства</span> - <strong>${number(kills)}</strong>, <span>Вайпы</span> - <strong>${number(fights.length-kills)}</strong>, <span>Смерти игрока</span> - <strong${deaths>0?' class="guild-death-count"':''}>${number(deaths)}</strong></p>`;
  }
  function filterControls(context){
   const cdn='https://assets.rpglogs.com/img/warcraft/';
   const raidCards=raids.filter(raid=>context.raids.has(String(raid.zone))).map(raid=>[String(raid.zone),raid.name,cdn+(raid.zone===3001?'bosses/1084-icon.jpg':'zones/zone-'+raid.zone+'.png')]);
   const bossCards=[...context.bosses].map(([name,id])=>[name,name,Number.isSafeInteger(id)&&id>0?cdn+'bosses/'+(id>100000?id%10000:id)+'-icon.jpg':'']);
-  return `<div><h3>Рейд</h3>${historyCards('raid','Рейд',[['','Все рейды'],...raidCards])}${historyFilterSummary(context.raidFights)}</div>
+  return `<div><h3>Рейд</h3>${historyCards('raid','Рейд',[['','Все рейды'],...raidCards])}</div>
    ${state.raid?`<div><h3>Босс</h3>${historyCards('boss','Босс',[['','Все боссы'],...bossCards])}${historyFilterSummary(context.bossFights)}</div>`:''}`;
  }
  function defaultPlayerWeek(fights,now=Date.now()){
@@ -437,10 +443,130 @@ globalThis.GuildView=(()=>{
   const index=f.players.indexOf(p);
   if(index<0||!globalThis.AppRouter?.encode||!/^[a-zA-Z0-9]{16}$/.test(f.reportCode))return '';
   const route=AppRouter.encode({parts:['reports',f.reportCode],params:{aFight:f.id,aPlayer:index,b:f.reportCode,bFight:f.id,compare:'1'}});
-  return `<a class="guild-compare" href="${esc(route)}">Сравнить игрока</a>`;
+  return `<a class="guild-fight-action" href="${esc(route)}">Сравнить игрока</a>`;
+ }
+ const healerRankMetrics=new Set(['hps','healing']);
+ const damageRankMetrics=new Set(['dps','damage']);
+ function fightPerformance(f,p,packet=null){
+  const role=parseRole(p),healing=role==='healer',metric=healing?'hps':'dps';
+  const duration=f.durationMs,seconds=duration>0?duration/1000:null;
+  const rows=packet?.status==='available'?globalThis.CombatDetails?.summarize(packet,f):[];
+  const events=new Map((rows??[]).map(row=>[row.actorID,row]));
+  const deathCounts=new Map();
+  for(const death of f.deaths??[])deathCounts.set(death.actorID,(deathCounts.get(death.actorID)??0)+1);
+  const percent=(part,total)=>Number.isFinite(part)&&total>0?Math.min(100,part*100/total):null;
+  const total=(amount,rate)=>amount??(Number.isFinite(rate)&&seconds!==null?rate*seconds:null);
+  const parse=(player,key)=>{
+   const value=parseValue(player.parses?.Today?.[key]);
+   return Number.isFinite(value)&&value>=0&&value<=100?value:null;
+  };
+  function metrics(player){
+   const cached=player.performance??{},event=events.get(player.actorID);
+   const healingDone=total(cached.healing,player.hps),deaths=deathCounts.get(player.actorID)??0;
+   return {dps:player.dps,hps:player.hps,dpsParse:parse(player,'dps'),hpsParse:parse(player,'hps'),
+    damage:total(cached.damage,player.dps),healing:healingDone,
+    overhealAmount:cached.overheal,overheal:percent(cached.overheal,healingDone!==null&&cached.overheal!=null?healingDone+cached.overheal:null),
+    damageActive:percent(cached.damageActiveMs,duration),healingActive:percent(cached.healingActiveMs,duration),
+    damageEstimate:percent(event?.damageActivityMs,duration),healingEstimate:percent(event?.healingActivityMs,duration),
+    damageTaken:event?.damageTaken,receivedHealing:event?.receivedHealing,dispels:event?.dispels,interrupts:event?.interrupts,
+    deaths:f.deathsComplete||deaths>0?deaths:null};
+  }
+  const values=metrics(p),peers=f.players.filter(player=>player.actorID!==p.actorID).map(player=>({player,values:metrics(player)}));
+  const activePrefix=healing?'healing':'damage',loggedActive=activePrefix+'Active';
+  const activeKey=values[loggedActive]!==null?loggedActive:activePrefix+'Estimate';
+  const estimated=activeKey.endsWith('Estimate')&&values[activeKey]!==null;
+  const otherHealers=healing?peers.map(peer=>peer.player).filter(other=>healer(other)&&other.hps>0).sort((a,b)=>b.hps-a.hps):[];
+  function rankFor(key){
+   const value=values[key],isOverheal=key==='overheal'||key==='overhealAmount';
+   if(!Number.isFinite(value))return null;
+   const healerOnly=isOverheal||healerRankMetrics.has(key);
+   const damageOnly=role==='damage'&&damageRankMetrics.has(key);
+   const comparable=peers.filter(peer=>(!healerOnly||healer(peer.player))&&(!damageOnly||parseRole(peer.player)==='damage'))
+    .map(peer=>peer.values[key]).filter(Number.isFinite);
+   if(!comparable.length)return null;
+   const lowerFirst=isOverheal;
+   const ahead=comparable.filter(other=>lowerFirst?other<value:other>value).length;
+   const behind=comparable.filter(other=>lowerFirst?other>value:other<value).length;
+   const hue=ahead+behind?Math.round(130*behind/(ahead+behind)):null;
+   return {place:1+ahead,count:1+comparable.length,lowerFirst,hue};
+  }
+  return {role,metric,activeKey,estimated,otherHealers,values,rankFor};
+ }
+ function renderFightPerformance(f,p,packet=null,failed=false){
+  const stats=fightPerformance(f,p,packet),v=stats.values;
+  const pct=value=>Number.isFinite(value)?value.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:1})+'%':'—';
+  const read=value=>esc(number(value));
+  const activeLabel=stats.estimated?'Активность (оценка)':'Активность';
+  const roleLabels={tank:'Танк',healer:'Лекарь',damage:'Боец'};
+  const row=(label,key,format=read)=>{
+   const rank=stats.rankFor(key),value=format(v[key]);
+   const healerMetric=healerRankMetrics.has(key),damageMetric=damageRankMetrics.has(key);
+   const colored=stats.role!=='tank'&&(healerMetric||damageMetric)&&Number.isFinite(rank?.hue);
+   const rankText=healerMetric?'Место среди лекарей':stats.role==='damage'&&damageMetric?'Место среди бойцов':'Место в рейде';
+   return [label,colored?`<span class="guild-fight-ranked-value" style="--fight-rank-hue:${rank.hue}">${value}</span>`:value,rank,rankText];
+  };
+  const rows=[row(stats.metric.toUpperCase(),stats.metric),row('Parse %',stats.metric+'Parse',scorePercent)];
+  if(stats.role==='healer'){
+   rows.push(row('Эффективное лечение','healing'),row('Избыточное лечение','overheal',pct),
+    row('Объём избыточного лечения','overhealAmount'));
+  }else rows.push(row('Нанесено урона','damage'));
+  rows.push(row(activeLabel,stats.activeKey,pct),row('Получено урона','damageTaken'));
+  if(stats.role==='tank')rows.push(row('Получено лечения','receivedHealing'));
+  const deathCount=(v.deaths>0&&!f.deathsComplete?'≥':'')+read(v.deaths);
+  const deaths=v.deaths>(f.kill?0:1)?`<span class="guild-death-count">${deathCount}</span>`:deathCount;
+  rows.push(row('Диспелы','dispels'),row('Прерывания','interrupts'),['Смерти',deaths]);
+  const rankLabel=(rank,label)=>rank?`<small class="guild-fight-rank"${rank.lowerFirst?' title="Меньшее значение занимает более высокое место."':''}><span>${label}</span> #${read(rank.place)} / ${read(rank.count)}</small>`:'';
+  const notes=[];
+  if(failed)notes.push('Не удалось загрузить события боя.');
+  else if(!f.timeline?.file)notes.push('Для этого боя ещё нет событий.');
+  else if(!packet)notes.push('Загружаются события боя…');
+  else if(packet.status!=='available')notes.push('События боя загружены частично.');
+  if(stats.estimated)notes.push('Оценка активности рассчитана по событиям игрока.');
+  if(stats.role==='healer'&&v.overhealAmount==null)notes.push('Избыточное лечение зависит от данных таблицы Warcraft Logs.');
+  return `<div class="guild-fight-performance-heading"><h3>Показатели боя</h3><span>${roleLabels[stats.role]}</span></div>
+   <dl class="guild-fight-performance-metrics">${rows.map(([label,value,rank,rankText])=>`<div><dt>${label}</dt><dd>${value}${rankLabel(rank,rankText)}</dd></div>`).join('')}</dl>
+   ${stats.otherHealers.length?`<p class="description guild-fight-healer-peers"><strong>Другие лекари:</strong> ${stats.otherHealers.map(peer=>`${esc(peer.name)} (${read(peer.hps)} HPS)`).join(', ')}</p>`:''}
+   ${notes.map(note=>`<p class="description">${note}</p>`).join('')}`;
+ }
+ function renderFightDeathReview(f,p,packet=null,failed=false){
+  const recaps=globalThis.CombatDetails?.deathRecaps(packet,f,p.actorID)??[];
+  if(!recaps.length)return '';
+  const names=new Map((packet?.actors??[]).map(actor=>[actor.id,actor.name]));
+  const abilities=new Map((packet?.abilities??[]).map(ability=>[ability.gameID,ability.name]));
+  const abilityName=id=>abilities.get(id)??(id===1?'Ближний бой':id?'Способность #'+id:'Неизвестная способность');
+  const seconds=value=>value.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:2});
+  return `<h3>Разбор смертей</h3><p class="description">Полученный урон за 4 секунды до каждой смерти.</p>
+   ${recaps.map(({death,hits})=>{
+    const killingBlow=death.ability||(death.abilityID?abilityName(death.abilityID):'');
+    const note=failed?'Не удалось загрузить события боя.':!f.timeline?.file?'Для этого боя ещё нет событий.':!packet?'Загружаются события боя…':'В доступных событиях урон за этот интервал не зарегистрирован.';
+    return `<div class="guild-death-recap"><strong>${time(death.timeMs)}${death.status&&labels[death.status]?' · '+labels[death.status]:''}</strong>
+     ${killingBlow?`<span class="guild-death-blow"><span>Смертельный удар:</span> ${esc(killingBlow)}</span>`:''}
+     ${hits.length?`<ul>${hits.map(hit=>{
+      const source=names.get(hit.sourceID),skill=abilityName(hit.abilityID);
+      return `<li><span>−${seconds((death.timeMs-hit.time)/1000)} s</span><span>${esc(skill)}${source?' · '+esc(source):''}</span><strong>${number(hit.amount)}</strong></li>`;
+     }).join('')}</ul>`:`<p class="description">${note}</p>`}</div>`;
+   }).join('')}
+   ${packet&&packet.status!=='available'?'<p class="description">События боя загружены частично.</p>':''}`;
+ }
+ function loadFightPerformance(f,p){
+  const section=host.querySelector('.guild-fight-performance');
+  if(!section||!f?.timeline?.file||!globalThis.BattleTimeline)return;
+  const deathReview=host.querySelector('.guild-fight-death-review');
+  function update(packet,failed=false){
+   if(!section.isConnected)return;
+   section.innerHTML=renderFightPerformance(f,p,packet,failed);
+   if(deathReview){
+    const html=renderFightDeathReview(f,p,packet,failed);
+    deathReview.innerHTML=html;
+    deathReview.hidden=!html;
+   }
+  }
+  BattleTimeline.load(f).then(packet=>update(packet)).catch(()=>update(null,true));
  }
  function detail(f,p){
-  const currentDeaths=f.deaths.filter(d=>d.actorID===p.actorID),earlier=history().filter(x=>x.date<f.date).sort((a,b)=>b.date-a.date)[0]?.players.find(x=>x.key===p.key);
+  const raidFight=globalThis.AppRouter?.encode({parts:['guild','fights',f.reportCode,f.id],params:{lockout:GuildLockouts.id(f.date),panels:'results'}});
+  const deathReview=renderFightDeathReview(f,p);
+  const earlier=history().filter(x=>x.date<f.date).sort((a,b)=>b.date-a.date)[0]?.players.find(x=>x.key===p.key);
   const slots=Object.entries(p.equipment??{});
   const enchantDataAvailable=slots.some(([,items])=>items.some(item=>Array.isArray(item.enchants)));
   const equipment=slots.map(([slot,items])=>`<div class="guild-slot"><small>${esc(slotNames[slot]??slot)}</small>
@@ -458,7 +584,7 @@ globalThis.GuildView=(()=>{
     const attrs=`class="guild-gear ${qualityClass(item)} ${changed?'changed':''}" tabindex="0" data-tooltip-item="${Number(item.itemID)}" data-tooltip-enchants="${esc(JSON.stringify(enchants))}"`;
     return typeof ItemLinks!=='undefined'?ItemLinks.render(item,body,attrs):`<span ${attrs}>${body}</span>`;
    }).join('')||'—'}</div>`).join('');
-  return `<section class="guild-fight" data-guild-fight-key="${esc(f.key)}"><div class="section-heading"><div><h2>${esc(f.name)} · ${esc(fightHeadingDate(f.date))}</h2><p>${f.kill?'Убийство':'Вайп'} · ${time(f.durationMs)} · ${esc(specName(p.specName))} · DPS ${number(p.dps)} · HPS ${number(p.hps)} · <span title="${p.itemLevelSource==='equipment'?'Среднее по '+p.itemLevelCount+' предметам без рубашки и накидки':'Уровень экипировки из WCL'}">${p.itemLevelSource==='equipment'?'Средний ilvl':'ilvl'} ${level(p)}</span></p></div><div class="guild-fight-links">${compareLink(f,p)}<a href="${url(f)}" target="_blank" rel="noopener">Открыть лог ↗</a></div></div>${typeof GuildBattle!=='undefined'?GuildBattle.mechanics(f,p.actorID):''}${review(state.reports.get(f.reportCode))}<div class="guild-death-list">${currentDeaths.length?currentDeaths.map(d=>`<p class="guild-death ${d.status}"><strong>${time(d.timeMs)} · ${labels[d.status]}</strong> · смерть №${d.order} в рейде · до конца попытки ${time(d.remainingMs)}${d.ability?' · '+esc(d.ability):d.abilityID?' · способность #'+Number(d.abilityID):''}</p>`).join(''):'<p class="description">Смерти игрока не зарегистрированы'+(f.deathsComplete?'.':' в доступной части событий.')+'</p>'}</div><details data-guild-panel="gear" open><summary>Экипировка из этого боя</summary>${p.gearAvailable?`${enchantDataAvailable?'':'<p class="description">Данные о чарах в этом бою недоступны.</p>'}<div class="guild-equipment">${equipment}</div>`:'<p class="description">Экипировка не получена.</p>'}</details><details data-guild-panel="talents"><summary>Таланты из этого боя</summary><div id="guildTalents">${globalThis.TalentView?.renderAll(p)||'<p class="description">Таланты для этого боя не получены.</p>'}</div></details>${typeof ConsumeView!=='undefined'?ConsumeView.player({...p,rank:1}):''}</section>`;
+  return `<section class="guild-fight" data-guild-fight-key="${esc(f.key)}"><div class="section-heading"><div><h2>${esc(f.name)} · ${esc(fightHeadingDate(f.date))}</h2></div><div class="guild-fight-links">${raidFight?`<a class="guild-fight-action" href="${esc(raidFight)}">Посмотреть бой рейда</a>`:''}${compareLink(f,p)}<a href="${url(f)}" target="_blank" rel="noopener">Открыть лог ↗</a></div></div><section class="guild-fight-performance">${renderFightPerformance(f,p)}</section><section class="guild-fight-death-review" ${deathReview?'':'hidden'}>${deathReview}</section>${typeof GuildBattle!=='undefined'?GuildBattle.mechanics(f,p.actorID):''}${review(state.reports.get(f.reportCode))}<details data-guild-panel="gear" open><summary>Экипировка из этого боя</summary>${p.gearAvailable?`${enchantDataAvailable?'':'<p class="description">Данные о чарах в этом бою недоступны.</p>'}<div class="guild-equipment">${equipment}</div>`:'<p class="description">Экипировка не получена.</p>'}</details><details data-guild-panel="talents"><summary>Таланты из этого боя</summary><div id="guildTalents">${globalThis.TalentView?.renderAll(p)||'<p class="description">Таланты для этого боя не получены.</p>'}</div></details>${typeof ConsumeView!=='undefined'?ConsumeView.player({...p,rank:1}):''}</section>`;
  }
  function heading(){
   const q=state.index.queue??{};return `<div class="guild-heading"><h2>I SHO <small>EU · PvP</small></h2><a href="https://forever.warcraftlogs.com/guild/eu/pvp/i%20sho" target="_blank" rel="noopener">Гильдия в Warcraft Logs ↗</a></div><p class="description">${state.index.players.length} участников в загруженных логах · ${state.index.reports.length} отчётов${q.pendingFights?' · ещё '+q.pendingFights+' боёв в очереди':''}${q.pendingConsumables?' · химия догружается':''}</p><div class="guild-view-modes" role="group" aria-label="Анализ гильдии"><button id="guildPlayersMode" class="${state.mode==='players'?'active':''}" aria-pressed="${state.mode==='players'}">Игроки</button><button id="guildFightsMode" class="${state.mode==='fights'?'active':''}" aria-pressed="${state.mode==='fights'}">Бои</button></div>`;}
@@ -642,7 +768,7 @@ globalThis.GuildView=(()=>{
    return `<option value="${esc(f.key)}" data-result="${f.kill?'kill':'wipe'}" ${f===selected?'selected':''}>${latest}${historyDate(f.date)}, ${start} • ${esc(f.name)} • ${result} • ${time(f.durationMs)}</option>`;
   }).join('');
   return `<div class="guild-history-filters">
-   <div>${historyWeekControl()}${historyFilterSummary(context.weekFights)}</div>
+   ${historyWeekControl()}
    ${filterControls(context)}
    <div class="guild-history-fight">
     <div><h3>Отдельный бой</h3><label><input id="guildKillsOnly" type="checkbox" ${state.result==='kill'?'checked':''}> Только убийства</label></div>
@@ -674,10 +800,11 @@ globalThis.GuildView=(()=>{
    history:()=>renderPlayerHistory(context,fights,selected,p),
    improve:()=>typeof GuildMechanicView!=='undefined'?GuildMechanicView.playerSummary(fullHistory,state.selected):''
   };
-  host.innerHTML=heading()+`<div class="guild-layout"><aside class="guild-roster"><label for="guildSearch">Поиск игрока</label><input id="guildSearch" type="search" placeholder="Имя или класс" value="${esc(state.search)}"><div class="guild-roster-filter-buttons"><button type="button" id="guildRosterFilters" aria-haspopup="dialog">Фильтры</button>${state.rosterClass||state.role?'<button type="button" id="guildClearRosterFilters" aria-label="Сбросить фильтры" title="Сбросить фильтры"><span aria-hidden="true">×</span></button>':''}</div><div id="guildPlayers"></div></aside><div class="guild-profile">${profile?`<div class="guild-profile-heading"><div class="guild-identity"><div class="guild-profile-avatar">${playerImage(profile,profileSummary,96)}</div><div><h2>${esc(profile.name)}</h2><p class="guild-profile-details">${esc([profile.className,profileSummary.main&&specName(profileSummary.main),'ilvl '+level(profileSummary)].filter(Boolean).join(' · '))}</p><div class="guild-profile-professions">${profileProfessions(profile)}</div>${state.pending.size?'<p class="description">Загружается история…</p>':''}</div></div>${profileBestAverages(fullHistory)}</div>${renderProfileTabs(sections[state.profileTab]())}`:'<div class="empty-state">Игроки появятся после обработки первых гильдейских отчётов.</div>'}</div></div>`;
+  host.innerHTML=heading()+`<div class="guild-layout"><aside class="guild-roster"><label for="guildSearch">Поиск игрока</label><input id="guildSearch" type="search" placeholder="Имя или класс" value="${esc(state.search)}"><div class="guild-roster-filter-buttons"><button type="button" id="guildRosterFilters" aria-haspopup="dialog">Фильтры</button>${state.rosterClass||state.role?'<button type="button" id="guildClearRosterFilters" aria-label="Сбросить фильтры" title="Сбросить фильтры"><span aria-hidden="true">×</span></button>':''}</div><div id="guildPlayers"></div></aside><div class="guild-profile">${profile?`<div class="guild-profile-heading"><div class="guild-identity"><div class="guild-profile-avatar">${playerImage(profile,profileSummary,96)}</div><div><h2>${esc(profile.name)}</h2><p class="guild-profile-details">${profileRoleIcon(profile.className,profileSummary.main)}<span>${esc([profile.className,profileSummary.main&&specName(profileSummary.main),'ilvl '+level(profileSummary)].filter(Boolean).join(' · '))}</span></p><div class="guild-profile-professions">${profileProfessions(profile)}</div>${state.pending.size?'<p class="description">Загружается история…</p>':''}</div></div>${profileBestAverages(fullHistory)}</div>${renderProfileTabs(sections[state.profileTab]())}`:'<div class="empty-state">Игроки появятся после обработки первых гильдейских отчётов.</div>'}</div></div>`;
   bindPlayerImages(host);
   bindProfileTabs(focusedTab);
   bindArmoryModel();
+  loadFightPerformance(selected,p);
   const scoreSelect=host.querySelector('#guildScoreRaid');
   if(scoreSelect)scoreSelect.onchange=()=>{
    const raid=raids.find(option=>String(option.zone)===scoreSelect.value);
@@ -751,5 +878,5 @@ globalThis.GuildView=(()=>{
   if(parts[1]==='fights'&&state.battleFight&&typeof CombatDetails!=='undefined')CombatDetails.restore(state.battleFight,p);
   if(state.index){render();loadReports();}
  }
- return {specName,captureRoute,applyRoute,mount(element){host=element;if(typeof window!=='undefined')loadRosterArmory();if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,raidScoreStats,currentRaidSummary,scorePercent,chart,resultsChart,deathChart,overview,review,qualityClass,filterControls,filterContext,defaultPlayerWeek,historyWeekControl,periodHistory,lockoutControls,matchesPlayer,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
+ return {specName,captureRoute,applyRoute,mount(element){host=element;if(typeof window!=='undefined')loadRosterArmory();if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,fightPerformance,raidScoreStats,currentRaidSummary,scorePercent,chart,resultsChart,deathChart,overview,review,qualityClass,filterControls,filterContext,defaultPlayerWeek,historyWeekControl,periodHistory,lockoutControls,matchesPlayer,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
 })();

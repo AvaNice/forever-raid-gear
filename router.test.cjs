@@ -41,8 +41,9 @@ test('Planner links restore durations, selection, individual attempts and exclud
 
 test('A populated guild profile renders and retains a deep-linked fight',()=>{
  const f=fixture('#/guild/players/name?realm=pvp&fight=abc:7');const host=f.elements.get('guildView');host.querySelector=selector=>selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
- f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1,gearAvailable:true,equipment:{weapon:[{name:'Fight weapon',itemID:83,enchants:[{kind:'permanent',id:2504,name:'+30 Spell Power'}]}]}};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.match(host.innerHTML,/<h2>Boss · \d{1,2} (?:January|December), \d{4}, \d{2}:\d{2}<\/h2>/);assert.match(host.innerHTML,/class="guild-fight-enchant">\+30 Spell Power/);assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.doesNotMatch(host.innerHTML,/Parse % и ilvl|guild-period-stats|Смерти по попыткам|Ранние смерти · все рейды/);assert.match(host.innerHTML,/id="guildKillsOnly"/);assert.match(host.innerHTML,/data-result="kill" selected>01-Jan-70, \d{2}:\d{2} • Boss • Килл • 2:00<\/option>/);
+ f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1,gearAvailable:true,equipment:{weapon:[{name:'Fight weapon',itemID:83,enchants:[{kind:'permanent',id:2504,name:'+30 Spell Power'}]}]}};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.match(host.innerHTML,/class="guild-fight-action" href="#\/guild\/fights\/abc\/7\?lockout=[^"]+&amp;panels=results"/);assert.match(host.innerHTML,/<h2>Boss · \d{1,2} (?:January|December), \d{4}, \d{2}:\d{2}<\/h2><\/div><div class="guild-fight-links">/);assert.match(host.innerHTML,/class="guild-fight-enchant">\+30 Spell Power/);assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.doesNotMatch(host.innerHTML,/Parse % и ilvl|guild-period-stats|Смерти по попыткам|Ранние смерти · все рейды/);assert.match(host.innerHTML,/id="guildKillsOnly"/);assert.match(host.innerHTML,/data-result="kill" selected>01-Jan-70, \d{2}:\d{2} • Boss • Килл • 2:00<\/option>/);
  f.run(source('guild-battle.js'));
+ f.run(source('combat-details.js'));
  f.run(source('talents-ui.js'));
  f.run("TalentView.configure({Hunter:['Beast Mastery','Marksmanship','Survival'].map((name,id)=>({name,nodes:[{definitionID:id+1,name:'Recorded talent '+id,maxPoints:5,row:0,col:0}]}))});member.buildView={status:'complete',trees:[{name:'Beast Mastery',points:1,ranks:{1:1}},{name:'Marksmanship',points:5,ranks:{2:5}},{name:'Survival',points:0}]};");
  f.run("GuildView.state.reports.get('abc').fights.push({...savedFight,id:8,key:'abc:8',date:20000,kill:false,bossPercentage:12.5});GuildView.mount($('guildView'));");
@@ -52,6 +53,17 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  assert.doesNotMatch(talents,/data-build-tree|blizzard-talent-/);
  assert.equal((host.innerHTML.match(/\(Последний\)/g)??[]).length,1);
  assert.match(host.innerHTML,/value="abc:8" data-result="wipe"[^>]*>\(Последний\) [^<]+ • Вайп \(12[.,]5% HP\) • 2:00<\/option>/);
+ f.run("const playerDeath={actorID:1,timeMs:1000,remainingMs:119000,order:1,status:'review'};savedFight.deaths=[playerDeath];GuildView.mount($('guildView'));");
+ assert.match(host.innerHTML,/<dt>Смерти<\/dt><dd><span class="guild-death-count">1<\/span><\/dd>/);
+ assert.match(host.innerHTML,/<section class="guild-fight-death-review" ><h3>Разбор смертей<\/h3>/);
+ f.run("const wipe=GuildView.state.reports.get('abc').fights[1];wipe.deaths=[playerDeath];GuildView.state.fight='abc:8';GuildView.mount($('guildView'));");
+ assert.doesNotMatch(host.innerHTML,/class="guild-death-count"/);
+ f.run("wipe.deaths.push({...playerDeath,timeMs:2000});GuildView.mount($('guildView'));");
+ assert.match(host.innerHTML,/<dt>Смерти<\/dt><dd><span class="guild-death-count">2<\/span><\/dd>/);
+ f.run("member.dps=800;wipe.players.push({actorID:2,key:'peer',className:'Mage',specName:'Fire',dps:600});GuildView.mount($('guildView'));");
+ assert.match(host.innerHTML,/<dt>DPS<\/dt><dd><span class="guild-fight-ranked-value" style="--fight-rank-hue:130">800/);
+ f.run("member.className='Warrior';member.specName='Protection';GuildView.mount($('guildView'));");
+ assert.doesNotMatch(host.innerHTML,/class="guild-fight-ranked-value"/);
 });
 
 test('A click render waits until bubbling ends before committing its history entry',()=>{

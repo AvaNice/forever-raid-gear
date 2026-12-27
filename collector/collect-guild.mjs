@@ -3,7 +3,7 @@ import {intakePending,intakeUpdate} from './import-queue.mjs';
 import {createAPI,QuotaPause,waitingForReset,rememberQuotaWindow,diagnostics,stageBudget} from './api.mjs';
 import {readJSON,writeJSON} from './dataset.mjs';
 import {loadGuild,saveGuild,guildConfig} from './guild-store.mjs';
-import {normalizeFight} from './guild-analysis.mjs';
+import {normalizeFight,applyFightPerformance,needsFightPerformance,performanceQuery,performanceTables} from './guild-analysis.mjs';
 import {backfillFightEnchants,fightEnchantVersion} from './guild-enchants.mjs';
 import {consumableIndex,extractConsumables} from './consumables.mjs';
 import {needsParses,applyParses,parseQuery,parseVersion,dueParseFights} from './guild-parses.mjs';
@@ -36,7 +36,7 @@ try{
   if(!r.fightCatalog||r.catalogVersion!==2){const data=await api.query('query($code:String!){reportData{report(code:$code){title startTime endTime visibility masterData{actors{id name type subType server} abilities{gameID name}} fights{id encounterID name startTime endTime kill difficulty friendlyPlayers friendlySpecs friendlyItemLevels bossPercentage wipeCalledTime}}}}',{code:r.code},2);
    const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}Object.assign(r,{title:report.title,startTime:report.startTime,endTime:report.endTime,visibility:report.visibility});r.masterData=report.masterData;r.fightCatalog=report.fights.filter(RaidScope.isRaidFight);r.catalogVersion=2;await checkpoint();}
   for(const f of r.fightCatalog??[]){if(r.fights.some(s=>s.id===f.id&&s.endTime===f.endTime&&s.kill===f.kill))continue;
-   const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true) damage:table(fightIDs:[$fight],dataType:DamageDone) healing:table(fightIDs:[$fight],dataType:Healing) deaths:events(fightIDs:[$fight],dataType:Deaths,limit:10000){data nextPageTimestamp}}}}',{code:r.code,fight:f.id},6);
+   const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true) '+performanceTables+' deaths:events(fightIDs:[$fight],dataType:Deaths,limit:10000){data nextPageTimestamp}}}}',{code:r.code,fight:f.id},6);
    const fight=normalizeFight(r,f,result.reportData.report);fight.gearEnchantVersion=fightEnchantVersion;if(imported)fight.source='imports';r.fights=r.fights.filter(s=>s.id!==f.id);r.fights.push(fight);await checkpoint();
   }
   }catch(error){if(error instanceof QuotaPause)throw error;r.retryAt=Date.now()+3600000;r.error=error.message;console.warn(`Guild report ${r.code} deferred: ${error.message}`);}
@@ -61,6 +61,22 @@ try{
    }
    f.mechanicReview=analyzeMechanics(r,f,plan);delete f.mechanicsRetryAt;delete f.mechanicsError;await checkpoint();
   }catch(error){if(error instanceof QuotaPause)throw error;f.mechanicsRetryAt=Date.now()+3600000;f.mechanicsError=error.message;console.warn('Guild mechanics deferred: '+error.message);await checkpoint();}
+ }
+ // Fill table metrics for previously cached fights in small batches.
+ let performanceRequests=0;
+ performancePass:for(const r of [...guild.reports].sort((a,b)=>b.startTime-a.startTime))for(const f of [...(r.fights??[])].sort((a,b)=>b.date-a.date)){
+  if(r.inaccessible||!needsFightPerformance(f))continue;
+  if(performanceRequests>=12)break performancePass;
+  performanceRequests++;
+  try{
+   const result=await api.query(performanceQuery,{code:r.code,fight:f.id},3);
+   if(!applyFightPerformance(f,result.reportData?.report))f.performanceRetryAt=Date.now()+6*3600000;
+  }catch(error){
+   if(error instanceof QuotaPause)throw error;
+   f.performanceRetryAt=Date.now()+3600000;
+   console.warn('Guild fight performance deferred:',error.message);
+  }
+  await checkpoint();
  }
  // A bounded timeline pass keeps new event data moving without monopolizing
  // the existing chemistry/target queue. Pages resume from durable cursors.

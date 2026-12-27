@@ -174,3 +174,78 @@ test('Guild roster spec uses the current lockout and includes off-spec on reques
   assert.equal(View.captureRoute().params.offSpec,'1');
  }finally{Object.assign(View.state,saved);}
 });
+
+test('Personal raid scores count unique recorded kills and average boss-level parse summaries',()=>{
+ const raid={zone:3003,bosses:['Boss','Second Boss',"Del’lynar Songwood",'Unkilled']};
+ function kill(date,{name='Boss',metric='dps',parse,rate=125,durationMs=45000,zoneID=3003,kill=true}={}){
+  const f={...fight(date,'report'+date),zoneID,name,durationMs,kill};
+  const p=f.players[0];
+  if(metric==='hps')Object.assign(p,{className:'Priest',specName:'Holy'});
+  p[metric]=rate;
+  if(parse!==undefined)p.parses={Today:{[metric]:{compare:'Parses',timeframe:'Today',version:6,value:parse}}};
+  return f;
+ }
+ const first=kill(1000,{parse:40}),dupe=kill(2000,{parse:40});
+ const fights=[first,dupe,kill(30000,{parse:80,rate:620}),kill(60000,{metric:'hps',rate:750,durationMs:31000}),
+  kill(90000,{name:'Second Boss',parse:0}),kill(120000,{name:"Del'lynar Songwood",parse:100}),
+  kill(150000,{name:'Unkilled',parse:99,kill:false}),kill(180000,{zoneID:3002,parse:99}),kill(210000,{parse:99})];
+ fights.at(-1).players.shift();
+ const score=View.raidScoreStats(View.canonicalFights(fights),raid,'one');
+ assert.equal(score.kills,5);
+ assert.equal(score.bossesKilled,3);
+ assert.equal(score.rows.length,4);
+ assert.equal(score.bestAverage,60);
+ assert.equal(score.medianAverage,160/3);
+ const {metrics,...boss}=score.rows[0];
+ assert.deepEqual(boss,{name:'Boss',kills:3,dps:620,hps:750,fastest:31000,best:80,median:60});
+ assert.deepEqual({...metrics.dps},{best:80,median:60});
+ assert.equal(score.rows[1].best,0);
+ assert.equal(score.rows[3].best,null);
+});
+test('Current raid best averages use one best per boss and keep healer DPS out',()=>{
+ const current=[{zone:3002,bosses:['A','B']},{zone:3001,bosses:['C']}];
+ function ranked(zoneID,name,specName,dps,hps,kill=true){
+  const f={...fight(1000),name,zoneID,kill};
+  f.players[0]={key:'one',className:'Priest',specName,parses:{Today:Object.fromEntries(
+   Object.entries({dps,hps}).map(([metric,value])=>[metric,{compare:'Parses',timeframe:'Today',version:6,value}])
+  )}};
+  return f;
+ }
+ const records=[ranked(3002,'A','Shadow',50,100),ranked(3002,'A','Shadow',70,100),ranked(3002,'A','Holy',100,80),
+  ranked(3002,'B','Discipline',100,70),ranked(3001,'C','Shadow',90,100),ranked(3001,'C','Holy',100,90),
+  ranked(3003,'D','Shadow',100,100),ranked(3001,'C','Shadow',100,100,false),ranked(3001,'C','Holy',100,99,false)];
+ const {averages,bossesKilled,totalBosses}=View.currentRaidSummary(records,current,'one');
+ assert.equal(bossesKilled,3);
+ assert.equal(totalBosses,3);
+ const extra=ranked(3002,'Unlisted', 'Shadow',null,null);
+ const partial=View.currentRaidSummary([records[0],records[1],extra,records.at(-1)],current,'one');
+ assert.equal(partial.bossesKilled,1);
+ assert.equal(partial.totalBosses,3);
+ assert.deepEqual({...averages.dps},{best:80,median:75});
+ assert.deepEqual({...averages.hps},{best:80,median:80});
+ const {averages:healer}=View.currentRaidSummary(records.slice(2,4),current,'one');
+ assert.deepEqual({...healer.dps},{best:null,median:null});
+ assert.deepEqual({...healer.hps},{best:75,median:75});
+});
+test('Raid score color thresholds and selector route are independent of the fight raid',()=>{
+ for(const [score,color] of [[0,'grey'],[25,'green'],[50,'blue'],[75,'purple'],[95,'orange'],[99,'pink'],[100,'pink']]){
+  assert.match(View.scorePercent(score),new RegExp('data-parse-color="'+color+'"'));
+ }
+ assert.equal(View.scorePercent(null),'—');
+ View.applyRoute({parts:['guild','players','Player'],params:{raid:'3002',scoreRaid:'3001'}});
+ assert.equal(View.captureRoute().params.raid,'3002');
+ assert.equal(View.captureRoute().params.scoreRaid,'3001');
+});
+
+test('Guild profiles preserve their selected tab and open old fight links in Raid History',()=>{
+ const parts=['guild','players','one'];
+ View.applyRoute({parts,params:{}});
+ assert.equal(View.captureRoute().params.profileTab,'character');
+ View.applyRoute({parts,params:{fight:'abc:1'}});
+ assert.equal(View.captureRoute().params.profileTab,'history');
+ View.applyRoute({parts,params:{fight:'abc:1',profileTab:'character'}});
+ assert.equal(View.captureRoute().params.profileTab,'character');
+ assert.equal(View.captureRoute().params.fight,'abc:1');
+ View.applyRoute({parts,params:{profileTab:'constructor'}});
+ assert.equal(View.captureRoute().params.profileTab,'character');
+});

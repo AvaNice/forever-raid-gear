@@ -1,9 +1,11 @@
 {
   "name": "forever-logs-helper",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "WoW Forever public log analysis and comparison",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
     "test": "node scripts/check.mjs",

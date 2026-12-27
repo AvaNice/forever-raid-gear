@@ -9,6 +9,8 @@ export async function siteFiles(source){
  }
  async function walk(folder){if((await lstat(join(source,folder))).isSymbolicLink())throw Error('Symlink in public assets');for(const name of await readdir(join(source,folder))){const file=folder+'/'+name,info=await lstat(join(source,file));if(info.isSymbolicLink())throw Error('Symlink in public assets');if(info.isDirectory())await walk(file);else files.add(file);}}
  for(const folder of ['locales','LICENSES'])await walk(folder);
+ const assets=await lstat(join(source,'assets')).catch(error=>{if(error.code!=='ENOENT')throw error;});
+ if(assets)await walk('assets');
  return [...files].sort();
 }
 export const safeDataPath=path=>/^data\/(live\.json|snapshots\/[0-9-]+\.json|(guild|imports)\/((index|[a-zA-Z0-9]+)\.json|timelines\/[a-zA-Z0-9]+-\d+\.json))$/.test(path);

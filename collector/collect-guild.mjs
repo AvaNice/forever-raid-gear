@@ -4,6 +4,7 @@ import {createAPI,QuotaPause,waitingForReset,rememberQuotaWindow,diagnostics,sta
 import {readJSON,writeJSON} from './dataset.mjs';
 import {loadGuild,saveGuild,guildConfig} from './guild-store.mjs';
 import {normalizeFight} from './guild-analysis.mjs';
+import {backfillFightEnchants,fightEnchantVersion} from './guild-enchants.mjs';
 import {consumableIndex,extractConsumables} from './consumables.mjs';
 import {needsParses,applyParses,parseQuery,parseVersion,dueParseFights} from './guild-parses.mjs';
 import {needsTargetDamage,applyTargetCatalog,applyTargetDamage,finishTargetDamage,targetCatalogQuery,targetDamageQuery} from './guild-targets.mjs';
@@ -36,10 +37,12 @@ try{
    const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}Object.assign(r,{title:report.title,startTime:report.startTime,endTime:report.endTime,visibility:report.visibility});r.masterData=report.masterData;r.fightCatalog=report.fights.filter(RaidScope.isRaidFight);r.catalogVersion=2;await checkpoint();}
   for(const f of r.fightCatalog??[]){if(r.fights.some(s=>s.id===f.id&&s.endTime===f.endTime&&s.kill===f.kill))continue;
    const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true) damage:table(fightIDs:[$fight],dataType:DamageDone) healing:table(fightIDs:[$fight],dataType:Healing) deaths:events(fightIDs:[$fight],dataType:Deaths,limit:10000){data nextPageTimestamp}}}}',{code:r.code,fight:f.id},6);
-   const fight=normalizeFight(r,f,result.reportData.report);if(imported)fight.source='imports';r.fights=r.fights.filter(s=>s.id!==f.id);r.fights.push(fight);await checkpoint();
+   const fight=normalizeFight(r,f,result.reportData.report);fight.gearEnchantVersion=fightEnchantVersion;if(imported)fight.source='imports';r.fights=r.fights.filter(s=>s.id!==f.id);r.fights.push(fight);await checkpoint();
   }
   }catch(error){if(error instanceof QuotaPause)throw error;r.retryAt=Date.now()+3600000;r.error=error.message;console.warn(`Guild report ${r.code} deferred: ${error.message}`);}
  }
+ // Refresh a small batch of older equipment records using the same quota gate.
+ await backfillFightEnchants(guild.reports,api,checkpoint);
  // Complete the small per-fight Parse pass before entering per-player chemistry.
  parsePass:for(const {r,f} of dueParseFights(guild.reports)){
   try{const result=await api.query(parseQuery,{code:r.code,fight:f.id},12,10);const matched=applyParses(f,result.reportData.report);console.log(`Guild Parse ${r.code}:${f.id}: ${matched} values stored (Parses, Today).`);}

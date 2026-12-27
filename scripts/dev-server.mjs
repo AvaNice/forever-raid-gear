@@ -14,7 +14,7 @@ export async function createHandler({root=resolve('.'),fetchPublic=fetch}={}){
  res.setHeader('Cache-Control','no-store');
  if(!exists&&data){const remote=await fetchPublic('https://avanice.github.io/forever-raid-gear/'+path,{redirect:'error',signal:AbortSignal.timeout(60000)});res.writeHead(remote.status,{'Content-Type':'application/json'});if(req.method==='HEAD'||!remote.body){res.end();return;}Readable.fromWeb(remote.body).pipe(res);return;}
  if(!exists){res.writeHead(404);res.end();return;}
- res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':path.endsWith('.js')?'text/javascript; charset=utf-8':path.endsWith('.css')?'text/css; charset=utf-8':path.endsWith('.json')?'application/json':'text/plain; charset=utf-8');
+ res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':path.endsWith('.js')?'text/javascript; charset=utf-8':path.endsWith('.css')?'text/css; charset=utf-8':path.endsWith('.json')?'application/json':path.endsWith('.png')?'image/png':'text/plain; charset=utf-8');
  if(req.method==='HEAD'){res.end();return;}if(path==='index.html'){res.end((await readFile(join(root,path),'utf8')).replaceAll('@@BUILD@@','development'));return;}createReadStream(join(root,path)).pipe(res);
  }catch{if(!res.headersSent)res.writeHead(502);res.end('Preview request failed');}
 };}

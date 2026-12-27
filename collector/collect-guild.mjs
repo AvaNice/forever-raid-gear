@@ -1,3 +1,4 @@
+import RaidScope from '../raid-scope.js';
 import {intakePending,intakeUpdate} from './import-queue.mjs';
 import {createAPI,QuotaPause,waitingForReset,rememberQuotaWindow,diagnostics,stageBudget} from './api.mjs';
 import {readJSON,writeJSON} from './dataset.mjs';
@@ -15,7 +16,7 @@ const imported=process.env.COLLECT_IMPORTS==='true',folder=imported?'imports':'g
 const state=await readJSON('.queue/state.json',{jobs:{}}),guild=await loadGuild(folder);
 if(imported){const pending=await intakePending(),cache=await loadGuild();for(const item of pending){if(!guild.reports.some(r=>r.code===item.code)){const saved=cache.reports.find(r=>r.code===item.code&&r.visibility==='public'&&!r.inaccessible);if(saved){const copy=structuredClone(saved);for(const f of copy.fights??[]){f.source='imports';if(f.timeline)f.timeline.store='guild';}guild.reports.push(copy);}else guild.reports.push({code:item.code,title:item.code,startTime:0,endTime:0,fights:[]});}} await writeJSON('.queue/import-pending.json',{codes:pending.map(r=>r.code)});}
 const work=()=>guildWork(guild,imported?{guild:{listedAt:Date.now(),page:1}}:state);
-if(imported)await saveGuild(guild,folder);
+await saveGuild(guild,folder);
 if(waitingForReset(state)){console.log('Guild waits for shared API reset.');process.exit(0);}
 if(!work().ready){if(imported)for(const r of guild.reports)await intakeUpdate(r.code,r.inaccessible?'unavailable':r.catalogVersion===2&&!r.fightCatalog.length?'empty':'available');console.log('Report history is current; no API calls required.');process.exit(0);}
 const api=await createAPI(config,{state,bucket:'logs',save:()=>writeJSON('.queue/state.json',state)});api.gate.stage(stageBudget('consumables',config,api.gate.quota));
@@ -32,7 +33,7 @@ try{
   if((r.retryAt??0)>Date.now())continue;
   try{
   if(!r.fightCatalog||r.catalogVersion!==2){const data=await api.query('query($code:String!){reportData{report(code:$code){title startTime endTime visibility masterData{actors{id name type subType server} abilities{gameID name}} fights{id encounterID name startTime endTime kill difficulty friendlyPlayers friendlySpecs friendlyItemLevels bossPercentage wipeCalledTime}}}}',{code:r.code},2);
-   const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}Object.assign(r,{title:report.title,startTime:report.startTime,endTime:report.endTime,visibility:report.visibility});r.masterData=report.masterData;r.fightCatalog=report.fights.filter(f=>f.encounterID>0);r.catalogVersion=2;await checkpoint();}
+   const report=data.reportData?.report;if(report?.visibility!=='public'){r.inaccessible=true;continue;}Object.assign(r,{title:report.title,startTime:report.startTime,endTime:report.endTime,visibility:report.visibility});r.masterData=report.masterData;r.fightCatalog=report.fights.filter(RaidScope.isRaidFight);r.catalogVersion=2;await checkpoint();}
   for(const f of r.fightCatalog??[]){if(r.fights.some(s=>s.id===f.id&&s.endTime===f.endTime&&s.kill===f.kill))continue;
    const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true) damage:table(fightIDs:[$fight],dataType:DamageDone) healing:table(fightIDs:[$fight],dataType:Healing) deaths:events(fightIDs:[$fight],dataType:Deaths,limit:10000){data nextPageTimestamp}}}}',{code:r.code,fight:f.id},6);
    const fight=normalizeFight(r,f,result.reportData.report);if(imported)fight.source='imports';r.fights=r.fights.filter(s=>s.id!==f.id);r.fights.push(fight);await checkpoint();

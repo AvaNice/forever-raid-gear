@@ -1,6 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 function fixture(extra={}){const restore=[],context=vm.createContext({URL,URLSearchParams,setInterval:()=>1,fetch:()=>new Promise(()=>{}),AppRouter:{refresh(){}},BattleTimeline:{capture:()=>({tlPlayers:'1',tlFrom:1000,tlTo:5000}),restore:(...args)=>restore.push(args),mount(){}},PlayerActions:{capture:()=>({actionPlayer:'2'}),restore:(...args)=>restore.push(args),mount(){}},GuildBattle:{render:f=>'RESULT-'+f.name,raidSummary:()=>'',mechanics:f=>'MECHANICS-'+f.name,targetPanel:f=>'TARGETS-'+f.name},TalentView:{render:()=>''},ConsumeView:{player:()=>''},...extra});vm.runInContext(fs.readFileSync(__dirname+'/report-view.js','utf8'),context);return {view:context.ReportView,restore};}
 const codeA='WtxBJ8gw1K6GHVP9',codeB='v8qrDdP2YbKNFQkC';
+test('A cached dungeon report displays no raid fights and never triggers another import',async()=>{
+ const calls=[],report={code:codeA,title:'Dungeons',catalogVersion:2,fightCatalog:[{id:1,encounterID:999}],fights:[{id:1,encounterID:999,players:[]}]};
+ const {view}=fixture({RaidScope:require('./raid-scope.js'),fetch:async(url)=>{calls.push(url);return {ok:true,json:async()=>report};}});
+ await view.openURL('a','https://forever.warcraftlogs.com/reports/'+codeA);assert.equal(view.state.a.report.fights.length,0);assert.match(view.state.a.status,/нет рейдовых боёв/);assert.equal(calls.length,1);assert.ok(calls[0].startsWith('./data/'));
+});
 test('Already collected reports open without queue requests; repeat opens reuse memory and links select their fight',async()=>{
  const calls=[],report={code:codeA,title:'Cached report',catalogVersion:2,fightCatalog:[{id:4}],fights:[{id:4,name:'Boss',players:[]}]};
  const {view}=fixture({fetch:async(url,options)=>{calls.push({url,method:options?.method});if(url.startsWith('./data/imports/'))return {ok:false};if(url.startsWith('./data/guild/'))return {ok:true,json:async()=>report};throw Error('Queue must not be used');}});

@@ -1,5 +1,19 @@
 export const slotNames = ['head','neck','shoulders','shirt','chest','waist','legs','feet','wrists','hands','rings','rings','trinkets','trinkets','back','weapon','offhand','relic','tabard'];
 export const groups = [...new Set(slotNames.filter(Boolean))];
+function itemEnchants(item){
+  const enchants=[];
+  let observed=false;
+  for(const [key,kind] of [['permanentEnchant','permanent'],['temporaryEnchant','temporary'],['onUseEnchant','on-use']]){
+    const raw=item[key];
+    const id=typeof raw==='number'||typeof raw==='string'&&/^\d+$/.test(raw)?Number(raw):null;
+    const name=typeof item[key+'Name']==='string'?item[key+'Name'].trim():'';
+    const known=Number.isSafeInteger(id)&&id>=0;
+    if(known||name)observed=true;
+    if(known&&id>0||name)enchants.push({kind,id:known&&id>0?id:null,name:name||null});
+  }
+  return observed?enchants:undefined;
+}
+
 export function normalizeGear(gear) {
   if (!Array.isArray(gear)) return null;
   const equipment = Object.fromEntries(groups.map(slot => [slot, []]));
@@ -12,7 +26,8 @@ export function normalizeGear(gear) {
     const iconURL=iconName?`https://wow.zamimg.com/images/wow/icons/large/${iconName.toLowerCase()}.jpg`:null;
     const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];
     const quality=Number.isInteger(raw.quality)?qualities[raw.quality]:qualities.includes(raw.quality)?raw.quality:null;
-    equipment[slot].push({id:String(id),itemID:id,slot,variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null,quality:quality??null,iconURL});
+    const enchants=itemEnchants(raw);
+    equipment[slot].push({id:String(id),itemID:id,slot,inventorySlot:Number(raw.slot),variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null,quality:quality??null,iconURL,...(enchants===undefined?{}:{enchants})});
   }
   return Object.values(equipment).some(items => items.length) ? equipment : null;
 }

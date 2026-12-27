@@ -1,7 +1,7 @@
 'use strict';
 // Styled listbox with icons over native selects. The select stays the source of truth: it keeps its value and fires change.
 (()=>{
- if(typeof HTMLElement==='undefined'||!('popover' in HTMLElement.prototype))return;
+
  const wow=name=>'https://wow.zamimg.com/images/wow/icons/large/'+name+'.jpg';
  const rpg=path=>'https://assets.rpglogs.com/img/warcraft/'+path;
  const classKeys=['paladin','warrior','hunter','rogue','priest','shaman','mage','warlock','druid'];
@@ -17,6 +17,21 @@
   ['spell_shadow_deathcoil','spell_shadow_metamorphosis','spell_shadow_rainoffire'],
   ['spell_nature_starfall','ability_druid_catform','ability_racial_bearform','spell_nature_healingtouch']
  ];
+ const specKeys=[
+  ['Protection','Holy','Retribution'],['Arms','Fury','Protection'],
+  ['BeastMastery','Marksmanship','Survival'],['Assassination','Combat','Subtlety'],
+  ['Discipline','Holy','Shadow'],['Elemental','Enhancement','Restoration'],
+  ['Arcane','Fire','Frost'],['Affliction','Demonology','Destruction'],
+  ['Balance','Feral','Guardian','Restoration']
+ ];
+ const classSpecIcon=(className,specName)=>{
+  const classIndex=classKeys.indexOf(className.toLowerCase());
+  const specIndex=specKeys[classIndex]?.indexOf(specName.replace(/\s/g,''));
+  const icon=specIcons[classIndex]?.[specIndex];
+  return icon?wow(icon):'';
+ };
+ globalThis.GuildSpecIcon=classSpecIcon;
+ if(typeof HTMLElement==='undefined'||!('popover' in HTMLElement.prototype))return;
  const catalog=()=>(typeof liveDataset!=='undefined'&&liveDataset?.catalog)||[];
  const zoneIcon=id=>Number(id)>0?rpg('zones/zone-'+Number(id)+'.png'):'';
  function bossIcon(name){
@@ -30,6 +45,12 @@
   switch(select.id){
    case 'classSelect':return wow('classicon_'+classKeys[value]);
    case 'specSelect':return wow(specIcons[state.classIndex][value]);
+   case 'guildRosterClass':return classKeys.includes(value.toLowerCase())?wow('classicon_'+value.toLowerCase()):'';
+   case 'guildRole':return ['tank','healer','damage'].includes(value)?'role:'+value:'';
+   case 'guildRosterSpec':{
+    const className=select.form?.querySelector('#guildRosterClass')?.value??'';
+    return classSpecIcon(className,value)||wow('inv_misc_questionmark');
+   }
    case 'raidSelect':return zoneIcon(raids[value]?.zone);
    case 'bossSelect':return bossIcon(bosses[value]);
    case 'guildRaid':case 'battleRaid':return zoneIcon(value);
@@ -38,6 +59,13 @@
   return select.dataset.reportBoss?bossIcon(value):'';
  }
  const image=src=>{
+  if(src.startsWith('role:')){
+   const badge=document.createElement('i');
+   badge.className='guild-role-icon';
+   badge.dataset.role=src.slice(5);
+   badge.setAttribute('aria-hidden','true');
+   return badge;
+  }
   const el=document.createElement(src?'img':'i');
   if(src){el.src=src;el.alt='';el.referrerPolicy='no-referrer';el.onerror=()=>{el.style.visibility='hidden';};}
   return el;
@@ -72,7 +100,8 @@
    const title=document.createElement('small');title.textContent=parent.label;
    return [title,item];
   }));
-  if(!menu.isConnected)document.body.append(menu);
+  const parent=select.closest('dialog')??document.body;
+  if(menu.parentElement!==parent)parent.append(menu);
   menu.showPopover();
   const box=button.getBoundingClientRect(),below=innerHeight-box.bottom-12,above=box.top-12;
   const up=below<Math.min(menu.scrollHeight,280)&&above>below;

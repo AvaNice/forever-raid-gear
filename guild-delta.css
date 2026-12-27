@@ -43,11 +43,22 @@
 .guild-player small {font-size:11px;color:var(--muted);margin:0;line-height:1.35}
 .guild-class-icon {display:block;border-radius:5px;box-shadow:0 0 0 1px var(--line);flex:none}
 .guild-player .guild-class-icon {grid-row:1/3;width:32px;height:32px}
+.guild-player-portrait {object-fit:cover}
 .guild-identity,.guild-profile-actions,.guild-fight-links,.guild-scope-heading {display:flex;align-items:center;gap:12px}
 .guild-profile-heading {align-items:center}
-.guild-identity img {width:48px;height:48px}
+.guild-profile-heading .guild-identity {gap:16px}
+.guild-profile-avatar {flex:0 0 96px;width:96px;height:96px}
+.guild-profile-avatar img {width:100%;height:100%;object-fit:cover;border-radius:10px}
+.guild-profile-heading .guild-identity h2 {
+  font-size:clamp(26px,3vw,36px);
+  line-height:1.15;
+}
+.guild-profile-details {
+  color:var(--muted);
+  font:600 16px/1.4 system-ui,sans-serif;
+}
 .guild-identity p {margin:3px 0 0}
-.guild-profile-actions {align-items:end;flex-wrap:wrap}
+.guild-profile-actions {justify-content:flex-end;align-items:end;flex-wrap:wrap;margin:16px 0}
 .guild-profile-actions button {min-height:38px}
 .guild-period-stats {
   margin:18px 0 24px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;
@@ -138,3 +149,250 @@
   .guild-scope-heading {flex-wrap:wrap}
   .guild-fight,.guild-graphs section {padding:10px}
 }
+
+/* Frosted surfaces on the guild roster and player profile. */
+.guild-layout :is(.guild-roster,.guild-armory,.guild-profile-talents,.guild-graphs section,.guild-fight,.guild-auto-review,.player-mechanics-summary,.guild-period-stats) {
+  background:linear-gradient(145deg,#d9eaff0d,transparent 64%),#1b222680;
+  border-color:#c4d6e232;
+  border-radius:9px;
+  box-shadow:0 3px 12px #0003,inset 0 1px #ffffff0c;
+}
+
+.guild-layout .guild-period-stats>div {
+  background:transparent;
+  box-shadow:inset 0 0 0 1px #d4e8ff0a;
+}
+
+.guild-layout .guild-roster {
+  backdrop-filter:blur(6px);
+}
+
+#guildView .guild-roster input[type=search],
+.guild-roster-filter-buttons button,
+.guild-roster-filter-type label span {
+  background:linear-gradient(160deg,#c7d9e615,transparent 80%),#0d121778;
+  border-color:#bedaeb40;
+  box-shadow:inset 0 1px #ffffff0c;
+}
+
+.guild-roster-dialog :is(select,.dd) {
+  min-height:44px;
+  padding:6px 10px;
+  background-color:#151b2088;
+  color:var(--text);
+  font:500 14px/1.35 system-ui,sans-serif;
+  border:1px solid #bedaeb40;
+  border-radius:6px;
+  box-shadow:inset 0 1px #ffffff0c;
+}
+
+.guild-roster-dialog .dd span {
+  margin-inline-end:20px;
+}
+
+.guild-roster-dialog .guild-roster-filter-fields label {
+  color:var(--text);
+  font:600 14px/1.35 system-ui,sans-serif;
+}
+
+.guild-roster-dialog .guild-roster-offspec {
+  color:var(--text);
+  font:500 16px/1.4 system-ui,sans-serif;
+}
+
+.guild-roster-offspec input {
+  width:16px;
+  height:16px;
+  flex:none;
+  margin:0;
+}
+
+
+.guild-roster-filter-buttons button:hover,
+.guild-roster-dialog :is(select,.dd):not(:disabled):hover,
+.guild-roster-filter-type label:hover span {
+  border-color:var(--accent);
+}
+
+.guild-roster-filter-type input:checked + span {
+  background:color-mix(in srgb,var(--accent) 13%,#1920259c);
+  border-color:var(--accent);
+}
+
+.guild-roster-dialog {
+  background:linear-gradient(150deg,#e7f2ff16,transparent 70%),#192127a8;
+  border-color:#c4d6e254;
+  box-shadow:0 10px 30px #0005,inset 0 1px #ffffff18;
+  backdrop-filter:blur(10px);
+}
+
+.guild-roster-dialog::backdrop {
+  background:#080b103b;
+  backdrop-filter:blur(7px);
+}
+
+.guild-armory {
+  margin:18px 0 24px;
+  padding:16px;
+  border:1px solid var(--line);
+}
+
+.guild-armory-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:8px 16px;
+  flex-wrap:wrap;
+}
+
+.guild-armory-heading h3 {margin:0;color:var(--text);font:650 18px/1.35 system-ui,sans-serif}
+.guild-armory-heading a {font-size:13px}
+
+.guild-armory {container-type:inline-size}
+
+.guild-armory-layout {
+  display:grid;
+  grid-template-areas:"left model right" "weapons weapons weapons";
+  grid-template-columns:minmax(0,1fr) minmax(120px,1.05fr) minmax(0,1fr);
+  align-items:start;
+  gap:12px;
+  margin-top:12px;
+}
+
+.guild-armory-model {
+  grid-area:model;
+  position:relative;
+  display:grid;
+  place-items:center;
+  align-self:stretch;
+  min-width:0;
+  min-height:280px;
+  margin:0;
+  padding:8px;
+  border-radius:8px;
+  text-align:center;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 50% 43%,#a2b9cf17,transparent 71%);
+}
+
+.guild-armory-model img {
+  display:block;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  transform:scale(1.22);
+}
+
+.guild-armory-items {display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.guild-armory-left {grid-area:left}
+.guild-armory-right {grid-area:right}
+.guild-armory-weapons {
+  grid-area:weapons;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  padding-top:8px;
+  border-top:1px solid var(--line);
+}
+
+.guild-armory-item {
+  display:grid;
+  grid-template-columns:36px minmax(0,1fr);
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  min-height:43px;
+  padding:3px 0;
+}
+
+.guild-armory-right .guild-armory-item {
+  grid-template-columns:minmax(0,1fr) 36px;
+  text-align:right;
+}
+
+.guild-armory-right .item-icon {grid-column:2;grid-row:1}
+.guild-armory-right .item-icon+* {grid-column:1;grid-row:1}
+.guild-armory-item .item-icon {position:relative;width:36px;height:36px;border-color:var(--item-quality,var(--line))}
+.guild-armory-item .item-icon img {width:100%;height:100%;object-fit:cover}
+.guild-armory-ilvl {position:absolute;bottom:0;right:0;padding:0 2px;background:#090d12e6;color:#fff;font:650 10px/1.2 system-ui,sans-serif}
+.guild-armory-item small,.guild-armory-item-name {display:block;overflow-wrap:anywhere}
+.guild-armory-item small {color:var(--muted)}
+.guild-armory-item-name {color:var(--item-quality,var(--text));font-weight:650;text-decoration:none}
+.guild-armory-item-name:is(:hover,:focus-visible) {text-decoration:underline}
+.guild-armory-item .guild-armory-enchant {color:#b8cf9e}
+.guild-armory-empty .item-icon {opacity:.55}
+
+@container (max-width:600px) {
+  .guild-armory-layout {
+    grid-template-areas:"model model" "left right" "weapons weapons";
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .guild-armory-model {min-height:280px}
+  .guild-armory-model img {transform:scale(1.6)}
+}
+
+@container (max-width:370px) {
+  .guild-armory-weapons {grid-template-columns:minmax(0,1fr)}
+}
+
+.guild-profile-talents {margin:0 0 100px;padding:16px;border:1px solid var(--line)}
+.guild-profile-talents h3 {margin:0 0 10px;color:var(--text);font:650 18px/1.35 system-ui,sans-serif}
+.guild-profile-talent-tabs {display:flex;flex-wrap:wrap;gap:6px}
+.guild-profile-talent-tabs button {padding:7px 14px;border-radius:5px;color:var(--text)}
+.guild-profile-talent-tabs [aria-selected=true] {border-color:var(--accent);color:var(--accent);background:var(--raised)}
+.guild-profile-talent-trees {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+  gap:12px;
+}
+.guild-profile-talent-tree {min-width:0}
+.guild-profile-talent-tree h4 {display:flex;justify-content:space-between;gap:8px;margin:0;font-size:14px}
+.guild-profile-talent-tree h4 span {color:var(--accent)}
+.guild-profile-talent-tree .talent-tree {padding:14px 8px;border-radius:6px;overflow:auto}
+.guild-profile-talent-tree .talent-grid {zoom:.8}
+
+.guild-armory-item .guild-armory-missing-enchant,.tt-missing-enchant {color:#ff8181}
+.wow-tooltip.wow-detail-tooltip {
+  width:278px;
+  padding:9px 10px;
+  border:1px solid #8491a2;
+  background:#0c1018f7;
+  font-size:13px;
+  line-height:1.36;
+}
+.wow-detail-tooltip .tt-name {font-size:15px}
+.wow-detail-tooltip .tt-effect {color:#83db84}
+.tt-talent-description {margin:6px 0 0;white-space:pre-line}
+.tt-coin-0 {color:#f4ca6a}
+.tt-coin-1 {color:#d2d9e3}
+.tt-coin-2 {color:#e1a57d}
+
+.guild-profile-professions:empty {display:none}
+.guild-profile-professions ul {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin:8px 0 0;
+  padding:0;
+  list-style:none;
+}
+
+.guild-profile-professions li {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 7px;
+  border:1px solid var(--line);
+  border-radius:5px;
+  background:var(--panel);
+  color:var(--text);
+  font-size:13px;
+}
+
+.guild-profile-professions img {border-radius:4px;flex:none}
+.guild-profile-professions small {color:var(--muted)}
+
+.guild-gear-details {display:grid;flex:1;gap:2px;min-width:0}
+.guild-gear .guild-fight-enchant {color:#b8cf9e;font-size:11px;overflow-wrap:anywhere}
+.guild-gear.changed .guild-gear-change {color:var(--accent)}

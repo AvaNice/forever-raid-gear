@@ -110,13 +110,13 @@ test('Opening the guild section afresh chooses the current lockout',()=>{
 });
 
 test('Roster role filtering combines search with the selected lockout and retains players who switched roles',()=>{
- const saved={index:View.state.index,role:View.state.role,search:View.state.search,lockout:View.state.lockout};try{
- const old=Date.parse('2026-12-15T20:00:00Z'),now=Date.parse('2026-12-22T20:00:00Z');View.state.index={players:[{name:'Hybrid',className:'Paladin',roleHistory:[[old,'damage'],[now,'tank'],[now+1000,'healer']]},{name:'Mage',className:'Mage',roleHistory:[[now,'damage']]},{name:'Unknown',className:'Druid'}]};View.state.search='';View.state.role='tank';View.state.lockout='2026-12-16';assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.name),['Hybrid']);View.state.role='healer';assert.equal(View.rosterPlayers()[0].name,'Hybrid');View.state.role='damage';assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.name),['Mage']);View.state.lockout='all';assert.equal(View.rosterPlayers().length,2);View.state.search='паладин';assert.equal(View.rosterPlayers()[0].name,'Hybrid');View.state.lockout='2026-12-16';assert.equal(View.rosterPlayers().length,0);View.state.search='';View.state.role='';assert.equal(View.rosterPlayers().length,3);
+ const saved={index:View.state.index,role:View.state.role,search:View.state.search,lockout:View.state.lockout,includeOffSpec:View.state.includeOffSpec};try{
+ const old=Date.parse('2026-12-15T20:00:00Z'),now=Date.parse('2026-12-22T20:00:00Z');View.state.index={players:[{name:'Hybrid',className:'Paladin',roleHistory:[[old,'damage'],[now,'tank'],[now+1000,'healer']]},{name:'Mage',className:'Mage',roleHistory:[[now,'damage']]},{name:'Unknown',className:'Druid'}]};View.state.search='';View.state.includeOffSpec=true;View.state.role='tank';View.state.lockout='2026-12-16';assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.name),['Hybrid']);View.state.includeOffSpec=false;assert.equal(View.rosterPlayers().length,0);View.state.includeOffSpec=true;View.state.role='healer';assert.equal(View.rosterPlayers()[0].name,'Hybrid');View.state.role='damage';assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.name),['Mage']);View.state.lockout='all';assert.equal(View.rosterPlayers().length,2);View.state.search='паладин';assert.equal(View.rosterPlayers()[0].name,'Hybrid');View.state.lockout='2026-12-16';assert.equal(View.rosterPlayers().length,0);View.state.search='';View.state.role='';assert.equal(View.rosterPlayers().length,3);
  }finally{Object.assign(View.state,saved);}
 });
 
 test('Player role filters survive shared routes and reject unsupported roles',()=>{
- for(const role of ['tank','healer','damage']){View.applyRoute({parts:['guild','players','player'],params:{role}});assert.equal(View.captureRoute().params.role,role);}View.applyRoute({parts:['guild','players','player'],params:{role:'invalid'}});assert.equal(View.captureRoute().params.role,undefined);
+ for(const role of ['tank','healer','damage']){View.applyRoute({parts:['guild','players','player'],params:{role,offSpec:'1',rosterClass:'Warlock',rosterSpec:'Affliction'}});const route=View.captureRoute().params;assert.equal(route.role,role);assert.equal(route.offSpec,'1');assert.equal(route.rosterSpec,undefined);assert.equal(route.rosterClass,undefined);}View.applyRoute({parts:['guild','players','player'],params:{role:'invalid'}});assert.equal(View.captureRoute().params.role,undefined);
 });
 
 test('Parse history keeps tank and damage DPS Parses in separate curves and healer HPS in a third curve',()=>{
@@ -145,4 +145,32 @@ test('Unified fight view retains summary chemistry and all five detail panels; m
  elements.get('attempt:abc:1').onclick();for(const panel of ['results','timeline','actions','mechanics','targets'])assert.match(host.innerHTML,new RegExp('data-battle-panel="'+panel+'"'));assert.equal(timeline.at(-1),a);assert.equal(actions.at(-1),a);
  elements.get('#battleMechanic').onchange({target:{value:JSON.stringify(['Boss','One'])}});assert.equal(V.state.battleFight,'abc:1');assert.equal(timeline.at(-1),a);assert.equal(actions.at(-1),a);assert.equal(mechanics.at(-1).mechanicReview.rules.length,1);assert.equal(a.mechanicReview.rules.length,2);
  elements.get('attempt:').onclick();assert.equal(V.state.battleOverview,true);assert.match(host.innerHTML,/Результаты рейда/);assert.doesNotMatch(host.innerHTML,/data-battle-panel="timeline"/);
+});
+
+
+test('Guild roster spec uses the current lockout and includes off-spec on request',()=>{
+ const saved={...View.state};
+ try{
+  const recent=Date.parse('2026-12-22T20:00:00Z');
+  const older=recent-7*86400000;
+  const report={code:'legacy',startTime:recent,endTime:recent+3000};
+  const players=[
+   {key:'main',className:'Warlock',specHistory:[[recent,'Affliction'],[recent+1000,'Affliction'],[recent+2000,'Destruction']]},
+   {key:'off',className:'Warlock',reports:['legacy']},
+   {key:'older',className:'Warlock',specHistory:[[older,'Affliction']]},
+   {key:'other-class',className:'Mage',specHistory:[[recent,'Affliction']]}
+  ];
+  View.state.index=null;
+  View.applyRoute({parts:['guild','players'],params:{rosterClass:'Warlock',rosterSpec:'Affliction',lockout:'2026-12-16'}});
+  View.state.index={players,reports:[report]};
+  View.state.reports=new Map([['legacy',{fights:['Destruction','Destruction','Affliction'].map((specName,i)=>({
+   date:recent+i*1000,players:[{key:'off',specName}]
+  }))}]]);
+  assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.key),['main']);
+  View.state.index=null;
+  View.applyRoute({parts:['guild','players'],params:{rosterClass:'Warlock',rosterSpec:'Affliction',offSpec:'1',lockout:'2026-12-16'}});
+  View.state.index={players,reports:[report]};
+  assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.key),['main','off']);
+  assert.equal(View.captureRoute().params.offSpec,'1');
+ }finally{Object.assign(View.state,saved);}
 });

@@ -110,6 +110,7 @@ jobs:
           if [ -f data/live.json ]; then
             node collector/enrich.mjs
             node collector/enrich-talents.mjs
+            node collector/enrich-talent-tooltips.mjs
           fi
       - name: Collect observed consumables
         if: ${{ (steps.release.outputs.refresh == 'true') && steps.guild_priority.outputs.priority != 'true' }}
@@ -124,6 +125,12 @@ jobs:
       - name: Add verified consumable planning metadata
         if: ${{ steps.release.outputs.refresh == 'true' }}
         run: node collector/enrich-consumable-catalog.mjs
+      - name: Refresh Blizzard Armory equipment
+        if: ${{ steps.release.outputs.refresh == 'true' }}
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: node collector/enrich-guild-portraits.mjs
       - name: Split snapshots and persist queue
         if: ${{ steps.release.outputs.refresh == 'true' }}
         run: |

@@ -1,6 +1,7 @@
 'use strict';
 globalThis.ItemTooltips=(()=>{
   let catalog={},box=null,anchor=null,timer=null,pointer=null;
+  let talentDescriptions={},descriptionsRequested=false;
   const esc=value=>String(globalThis.I18n?.text(value)??value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];
   const quality=id=>qualities.includes(catalog[id]?.quality)?catalog[id].quality:'unknown';
@@ -9,14 +10,57 @@ globalThis.ItemTooltips=(()=>{
   const binding={'Binds when equipped':'Становится персональным при надевании','Binds when picked up':'Становится персональным при получении','Soulbound':'Персональный предмет'};
   const subtypes={Plate:'Латы',Mail:'Кольчуга',Leather:'Кожа',Cloth:'Ткань',Sword:'Меч',Bow:'Лук',Crossbow:'Арбалет',Gun:'Огнестрельное',Shield:'Щит',Axe:'Топор',Mace:'Дробящее',Staff:'Посох',Dagger:'Кинжал',Polearm:'Древковое',Wand:'Жезл'};
   function safeLink(value){try{const u=new URL(value);return u.protocol==='https:'&&((u.hostname==='thewowdb.com'&&u.pathname.startsWith('/wow-forever/item/'))||(u.hostname==='github.com'&&u.pathname==='/wowsims/forever'))?u.href:null;}catch{return null;}}
+  function armoryHtml(item,q){
+    const details=item.tooltip??{},base=catalog[item.itemID];
+    const level=item.itemLevel??base?.itemLevel;
+    const lines=[`<div class="tt-name q-${q}">${esc(item.name)}</div>`];
+    if(level!=null)lines.push(`<div class="tt-gold">Уровень предмета ${esc(level)}</div>`);
+    if(details.binding)lines.push(`<div>${esc(binding[details.binding]??details.binding)}</div>`);
+    lines.push(`<div class="tt-split"><span>${esc(item.slot)}</span><span>${esc(subtypes[details.subtype]??details.subtype)}</span></div>`);
+    if(details.weapon?.damage||details.weapon?.speed)lines.push(`<div class="tt-split"><span>${esc(details.weapon.damage)}</span><span>${esc(details.weapon.speed)}</span></div>`);
+    if(details.weapon?.dps)lines.push(`<div>${esc(details.weapon.dps)}</div>`);
+    if(details.armor!=null)lines.push(`<div>Броня: ${esc(details.armor)}</div>`);
+    for(const stat of details.stats??[])lines.push(`<div>${esc(stat)}</div>`);
+    for(const effect of details.effects??[])lines.push(`<div class="tt-effect">${esc(effect)}</div>`);
+    for(const enchant of item.enchantments??[])lines.push(`<div class="tt-effect">${esc(enchant)}</div>`);
+    if(item.missingEnchant)lines.push('<div class="tt-missing-enchant">Нет чар</div>');
+    if(details.durability)lines.push(`<div>${esc(details.durability)}</div>`);
+    if(details.requiredLevel)lines.push(`<div>${esc(details.requiredLevel)}</div>`);
+    if(details.sellPrice){
+      const values=[Math.floor(details.sellPrice/10000),Math.floor(details.sellPrice/100)%100,details.sellPrice%100];
+      const price=values.map((value,i)=>value?`<span class="tt-coin tt-coin-${i}">${value}${['g','s','c'][i]}</span>`:'').filter(Boolean).join(' ');
+      lines.push(`<div>Цена продажи: ${price}</div>`);
+    }
+    return lines.join('');
+  }
+  async function loadTalentDescriptions(){
+    if(descriptionsRequested||typeof window==='undefined')return;
+    descriptionsRequested=true;
+    try{
+      const response=await fetch('./data/guild/talenttips.json',{cache:'no-cache'});
+      if(!response.ok)return;
+      talentDescriptions=(await response.json()).spells??{};
+      if(anchor?.isConnected&&catalog[anchor.dataset.tooltipItem]?.kind==='talent')show(anchor);
+    }catch{}
+  }
+  function talentHtml(meta,rank){
+    const entry=talentDescriptions[meta.spellID];
+    const description=meta.description||entry?.ranks?.[Math.max(1,rank)-1]||entry?.description;
+    const variableNote=description?.includes('…')?'<div class="tt-note">Некоторые значения зависят от персонажа.</div>':'';
+    const level=rank===0&&entry?.ranks?.[0]?'<div class="tt-note">Эффект 1-го ранга</div>':'';
+    return `<div class="tt-name">${esc(meta.name)}</div><div>${esc(meta.tree)}</div><div class="tt-gold">Вложено очков: ${esc(rank)} / ${esc(meta.maxPoints)}</div>${level}${description?`<p class="tt-talent-description">${esc(description)}</p>${variableNote}`:'<p class="tt-note">Описание таланта пока недоступно.</p>'}`;
+  }
   function html(id,fallback={}){
     const meta=catalog[id],q=quality(id);
     const title=meta?.name??fallback.name??`Предмет #${id}`;
-    if(meta?.kind==='talent')return `<div class="tt-name">${esc(meta.name)}</div><div>${esc(meta.tree)}</div><div class="tt-gold">Вложено очков: ${esc(fallback.rank??0)} / ${esc(meta.maxPoints)}</div><p class="tt-note">Ранг из выбранного боя. Билд доступен только для просмотра.</p>`;
+    if(meta?.kind==='talent')return talentHtml(meta,fallback.rank??0);
+    if(meta?.kind==='armory')return armoryHtml(meta,q);
     const lines=[`<div class="tt-name q-${q}">${esc(title)}</div>`];
     const level=fallback.level||meta?.itemLevel;
     if(level)lines.push(`<div class="tt-gold">Уровень предмета ${esc(level)}${fallback.level?' · в логе':''}</div>`);
+    const fightEnchants=(fallback.enchants??[]).map(enchant=>`<div class="tt-effect">${esc(enchant)}</div>`);
     if(!meta){
+      lines.push(...fightEnchants);
       lines.push(`<p class="tt-note">Характеристики ещё не загружены из базы.</p>`);
       if(/^\d+$/.test(String(id)))lines.push(`<div class="tt-note">ID ${esc(id)}</div>`);
       return lines.join('');
@@ -33,6 +77,7 @@ globalThis.ItemTooltips=(()=>{
       if(stat.equip)lines.push(`<div class="tt-effect">${esc(stat.equip)}</div>`);
       else lines.push(`<div>${stat.value>=0?'+':''}${esc(stat.value)} ${labels[stat.name]?'к '+esc(labels[stat.name]):esc(stat.name)}</div>`);
     }
+    lines.push(...fightEnchants);
     if(meta.requiredLevel!=null)lines.push(`<div>Требуется уровень ${esc(meta.requiredLevel)}</div>`);
     if(meta.classes?.length)lines.push(`<div>Классы: ${esc(meta.classes.join(', '))}</div>`);
     for(const effect of meta.effects??[])lines.push(`<div class="tt-effect">${esc(effect)}</div>`);
@@ -59,7 +104,14 @@ globalThis.ItemTooltips=(()=>{
   function show(element,event){
     clearTimeout(timer);if(anchor&&anchor!==element)anchor.removeAttribute('aria-describedby');
     anchor=element;pointer=event&&event.type.startsWith('pointer')?{x:event.clientX,y:event.clientY}:null;
-    box.innerHTML=html(element.dataset.tooltipItem,{name:element.dataset.tooltipName,level:Number(element.dataset.tooltipLevel)||null,slot:element.dataset.tooltipSlot,rank:Number(element.dataset.tooltipRank)||0});
+    const kind=catalog[element.dataset.tooltipItem]?.kind;
+    box.classList.toggle('wow-detail-tooltip',kind==='armory'||kind==='talent');
+    if(kind==='talent')loadTalentDescriptions();
+    let enchants=[];
+    if(element.dataset.tooltipEnchants){
+      try{const data=JSON.parse(element.dataset.tooltipEnchants);if(Array.isArray(data))enchants=data.filter(line=>typeof line==='string');}catch{}
+    }
+    box.innerHTML=html(element.dataset.tooltipItem,{enchants,name:element.dataset.tooltipName,level:Number(element.dataset.tooltipLevel)||null,slot:element.dataset.tooltipSlot,rank:Number(element.dataset.tooltipRank)||0});
     box.hidden=false;element.setAttribute('aria-describedby','item-tooltip');position();
   }
   function target(event){if(event.target.closest?.('.item-row .item-arrow'))return null;return event.target.closest?.('button[data-tooltip-item]')??event.target.closest?.('[data-tooltip-item]')??event.target.closest?.('button')?.querySelector('[data-tooltip-item]');}

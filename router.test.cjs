@@ -43,6 +43,7 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  const f=fixture('#/guild/players/name?realm=pvp&fight=abc:7');const host=f.elements.get('guildView');host.querySelector=selector=>selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
  f.run("const member={key:'[\"name\",\"pvp\"]',name:'Name',className:'Hunter',specName:'Marksmanship',actorID:1,gearAvailable:true,equipment:{weapon:[{name:'Fight weapon',itemID:83,enchants:[{kind:'permanent',id:2504,name:'+30 Spell Power'}]}]}};const savedFight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',difficulty:3,date:10000,durationMs:120000,kill:true,players:[member],deaths:[],deathsComplete:true};GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}],queue:{}};GuildView.state.reports.set('abc',{code:'abc',title:'Report',fights:[savedFight]});GuildView.mount($('guildView'));");f.flush();assert.match(host.innerHTML,/<h2>Name<\/h2>/);assert.match(host.innerHTML,/class="guild-fight-action" href="#\/guild\/fights\/abc\/7\?lockout=[^"]+&amp;panels=results"/);assert.match(host.innerHTML,/<h2>Boss · \d{1,2} (?:January|December), \d{4}, \d{2}:\d{2}<\/h2><\/div><div class="guild-fight-links">/);assert.match(host.innerHTML,/class="guild-fight-enchant">\+30 Spell Power/);assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.doesNotMatch(host.innerHTML,/Parse % и ilvl|guild-period-stats|Смерти по попыткам|Ранние смерти · все рейды/);assert.match(host.innerHTML,/id="guildKillsOnly"/);assert.match(host.innerHTML,/data-result="kill" selected>01-Jan-70, \d{2}:\d{2} • Boss • Килл • 2:00<\/option>/);
  f.run(source('guild-battle.js'));
+ f.run(source('guild-mechanic-view.js'));
  f.run(source('combat-details.js'));
  f.run(source('talents-ui.js'));
  f.run("TalentView.configure({Hunter:['Beast Mastery','Marksmanship','Survival'].map((name,id)=>({name,nodes:[{definitionID:id+1,name:'Recorded talent '+id,maxPoints:5,row:0,col:0}]}))});member.buildView={status:'complete',trees:[{name:'Beast Mastery',points:1,ranks:{1:1}},{name:'Marksmanship',points:5,ranks:{2:5}},{name:'Survival',points:0}]};");
@@ -60,10 +61,19 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  assert.doesNotMatch(host.innerHTML,/class="guild-death-count"/);
  f.run("wipe.deaths.push({...playerDeath,timeMs:2000});GuildView.mount($('guildView'));");
  assert.match(host.innerHTML,/<dt>Смерти<\/dt><dd><span class="guild-death-count">2<\/span><\/dd>/);
- f.run("member.dps=800;wipe.players.push({actorID:2,key:'peer',className:'Mage',specName:'Fire',dps:600});GuildView.mount($('guildView'));");
+ f.run("member.dps=800;wipe.players.push({actorID:2,key:'peer',name:'Peer',server:'PvP',className:'Mage',specName:'Fire',dps:600});GuildView.mount($('guildView'));");
  assert.match(host.innerHTML,/<dt>DPS<\/dt><dd><span class="guild-fight-ranked-value" style="--fight-rank-hue:130">800/);
+ const outputTable=()=>host.innerHTML.match(/<table class="battle-table guild-output-table">([\s\S]*?)<\/table>/)?.[1]??'';
+ assert.match(host.innerHTML,/<\/section><section class="guild-output" aria-labelledby="guildOutputTitle">/);
+ assert.match(outputTable(),/aria-sort="descending">DPS/);
+ assert.match(outputTable(),/aria-current="page">[^]*<span>Name<\/span>[^]*57[.,]1%[^]*href="#\/guild\/players\/peer\?realm=pvp[^"]+fight=abc%3A8[^"]+profileTab=history/);
  f.run("member.className='Warrior';member.specName='Protection';GuildView.mount($('guildView'));");
  assert.doesNotMatch(host.innerHTML,/class="guild-fight-ranked-value"/);
+ assert.equal(outputTable(),'');
+ f.run("Object.assign(member,{className:'Priest',specName:'Holy',hps:300});Object.assign(wipe.players[1],{className:'Druid',specName:'Restoration',hps:500,performance:{healing:60000}});wipe.players.push({actorID:3,key:'mage',name:'Off Role',className:'Mage',specName:'Fire',hps:900});GuildView.mount($('guildView'));");
+ assert.match(outputTable(),/aria-sort="descending">HPS/);
+ assert.match(outputTable(),/<span>Peer<\/span>[^]*62[.,]5%[^]*<span>Name<\/span>/);
+ assert.doesNotMatch(outputTable(),/Off Role/);
 });
 
 test('A click render waits until bubbling ends before committing its history entry',()=>{

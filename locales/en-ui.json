@@ -772,7 +772,7 @@
   "Сброс EU: среда, 04:00 UTC (05:00 CET).": "EU reset: Wednesday, 04:00 UTC (05:00 CET).",
   "За выбранное КД отчётов пока нет.": "No reports for this lockout yet.",
   "История за выбранное КД": "History for the selected lockout",
-  "Что улучшить": "What to Improve",
+  "Что улучшить": "Improvements",
   "Данные за два последних КД: текущее и предыдущее.": "Based on the two latest raid lockouts (current and previous).",
   "Проверено боёв:": "Fights checked:",
   "Все": "All",
@@ -933,5 +933,14 @@
   "Ментор": "Mentor",
   "Чары: нет данных": "Enchants: no data",
   "Временное усиление: ": "Temporary enchant: ",
-  "Чары: ": "Enchant: "
+  "Чары: ": "Enchant: ",
+  "Выбрать класс": "Select class",
+  "Выбрать специализацию": "Select specialization",
+  "Выбрать игрока": "Select player",
+  "Выбери класс, специализацию и игрока.": "Select a class, specialization and player.",
+  "Выбери специализацию.": "Select a specialization.",
+  "Выбери игрока.": "Select a player.",
+  "Для этой специализации разбор пока недоступен.": "Analysis is not yet available for this specialization.",
+  "Как считается": "How it works",
+  "Приоритет способностей": "Ability priority"
 }

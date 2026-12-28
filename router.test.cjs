@@ -13,6 +13,9 @@ test('Routes safely roundtrip Unicode, reserved characters and empty planner sel
  const f=fixture(),router=f.context.AppRouter,route={parts:['guild','players','Øne ßutton /?'],params:{realm:'PvP',boss:'Boss & One',bosses:''}};
  const encoded=router.encode(route),decoded=router.decode(encoded);assert.equal(decoded.parts[2],route.parts[2]);assert.equal(decoded.params.boss,route.params.boss);assert.equal(decoded.params.bosses,'');assert.equal(router.decode('#/%ZZ'),null);
 });
+test('Mentor is a shared-shell route with independent class, spec and player parameters',()=>{
+ const f=fixture();f.run("globalThis.MentorView={route:{parts:['mentor'],params:{}},captureRoute(){return this.route;},applyRoute(r){this.route=r;},mount(){}};AppRoutes.apply({parts:['mentor'],params:{class:'Paladin',spec:'Retribution',player:'A',period:'current',tab:'enchants'}})");f.flush();assert.equal(f.run('state.tab'),'mentor');assert.match(f.location.hash,/#\/mentor\?/);assert.match(f.location.hash,/spec=Retribution/);assert.match(f.location.hash,/tab=enchants/);
+});
 test('Top deep links restore class, specialization, boss, sample, slot and talents after real data loads',()=>{
  const f=fixture('#/top/players?class=hunter&spec=marksmanship&raid=3001&boss=Onyxia&top=17&slot=weapon&player=2&panel=talents&tree=1');
  assert.equal(f.run('state.classIndex'),2);assert.equal(f.run('state.specIndex'),1);assert.equal(f.run('raids[state.raid].zone'),3001);assert.equal(f.run('state.sampleSize'),17);assert.equal(f.run('state.playerPanel'),'talents');

@@ -2,6 +2,7 @@ import {createAPI,QuotaPause,stageBudget,waitingForReset,rememberQuotaWindow,dia
 import {readJSON,writeJSON,loadDataset} from './dataset.mjs';
 import {makeTargets,dueTargets,collectTarget,targetKey,migrateMetrics,coverageSummary} from './queue.mjs';
 import {directGear,detailsPlayer,detailsGear} from './normalize.mjs';
+import {mergeGearEnchants,backfillTopEnchants} from './top-enchants.mjs';
 import {prefetchReports} from './report-batch.mjs';
 const config=await readJSON('collector/config.json'),dataset=await loadDataset();
 const state=await readJSON('.queue/state.json',{version:1,jobs:{}});
@@ -33,7 +34,7 @@ while(true){
     const cacheKey=`${ref.code}:${ref.fightID}`;let data=reports[cacheKey]?.data;
     if(!data){const result=await api.query('query($code:String!,$fight:Int!){reportData{report(code:$code){playerDetails(fightIDs:[$fight],includeCombatantInfo:true)}}}',{code:ref.code,fight:ref.fightID},2);data=result.reportData?.report?.playerDetails;reports[cacheKey]={savedAt:Date.now(),data};}
     const player=detailsPlayer(data,row);if(!player)throw Error('Player not uniquely matched in report');
-    const equipment=directGear(row)??detailsGear(data,row);
+    const equipment=mergeGearEnchants(directGear(row)??detailsGear(data,row),detailsGear(data,row));
     return {equipment,gearAvailable:!!equipment,actorID:Number.isInteger(player.id)?player.id:null,build:{talents:player.combatantInfo?.talents??row.talents??null,talentTree:player.combatantInfo?.talentTree??null}};
    }
   });
@@ -41,6 +42,7 @@ while(true){
  }catch(error){if(error instanceof QuotaPause){paused=error.message;retryUntil=error.retryAt??0;break;}job.error=error.message;job.retryAt=Date.now()+3600000;console.warn(`Deferred ${key}: ${error.message}`);}
  finally{await checkpoint();}
 }
+if(!paused)await backfillTopEnchants([...snapshots.values()],reports,api,checkpoint);
 dataset.catalog=catalog;dataset.snapshots=[...snapshots.values()];dataset.targets=targets;dataset.generatedAt=new Date().toISOString();dataset.limits={equipment:config.limit,consumables:config.consumableLimit};
 const progress=coverageSummary(targets,dataset.snapshots,config.limit,config.batchSize);
 dataset.collection={total:targets.length,completed:progress.coverage[config.limit],pending:targets.length-progress.coverage[config.limit],...progress,visited:dataset.snapshots.length,updatedThisRun:completed,paused,checkedAt:dataset.generatedAt,applicationSpent:api.gate.spent,quota:api.gate.quota};

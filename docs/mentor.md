@@ -6,7 +6,7 @@
 
 | Класс и специализация | Текущие отдельные проверки | Источник |
 | --- | --- | --- |
-| Воин · Неистовство | Разрывы «Боевого крика» | [Method 2026-12-26](https://www.method.gg/wow-forever/class-guides/fury-warrior/rotation-and-playstyle) |
+| Воин · Неистовство | Атаки без «Боевого крика», полный пропуск основных атак, младшие ранги | [Method 2026-12-26](https://www.method.gg/wow-forever/class-guides/fury-warrior/rotation-and-playstyle) |
 | Воин · Оружие | Разрывы «Кровопускания»; Разрывы «Боевого крика» | [Method 2026-12-26](https://www.method.gg/wow-forever/class-guides/arms-warrior/rotation-and-playstyle) |
 | Друид · Баланс | Разрывы «Лунного огня»; Разрывы «Роя насекомых» | [Method 2026-12-23](https://www.method.gg/wow-forever/class-guides/balance-druid/rotation-and-playstyle) |
 | Друид · Сила зверя | Разрывы «Глубокой раны»; Разрывы «Разорвать» | [Method 2026-12-02](https://www.method.gg/wow-forever/class-guides/feral-dps-druid/rotation-and-playstyle) |
@@ -59,3 +59,5 @@
 Валидация первого слоя: 68 готовых пакетов боёв, 14 специализаций в локальном наборе. Survival, Beast Mastery, Combat, Assassination, Demonology и Destruction не представлены в этом наборе: для них пока проверены сценарии обработки, а не точность на живых гильдейских примерах. Не следует объявлять эти профили полностью откалиброванными.
 
 Для нового правила нужны источник именно Forever, условия для варианта билда, положительный пример и примеры исключений: неполный пакет, чужой источник, другой экземпляр NPC, смерть, помощь группе и смена цели. Запустить node scripts/check.mjs. Локальные lab/ и доказательные файлы не публикуются.
+
+Подробные условия первого базового набора фури и проверенные примеры I SHO: [mentor-fury.md](mentor-fury.md).

@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
+require('./mentor-fury-rules.js');
 const specs=require('./mentor-spec-rules.js'),analysis=require('./mentor-spec-analysis.js'),core=require('./mentor-retri-core.js');
 const names={1:{en:'Melee'},10:{en:'Slice and Dice'},11:{en:'Sinister Strike'},12:{en:'Backstab'},13:{en:'Flash Heal'},14:{en:'Fingers of Frost'},15:{en:'Missile Barrage'},16:{en:'Arcane Blast'},17:{en:'Arcane Missiles'},18:{en:'Auto Shot'},19:{en:'Arcane Shot'},20:{en:'Multi-Shot'}};
 const fight={id:1,reportCode:'TestReport',durationMs:40000,endTime:40000,name:'Boss',masterData:{actors:[{id:2,type:'NPC',subType:'Boss',name:'Boss'},{id:3,type:'NPC',subType:'Boss',name:'Boss'},{id:4,type:'Player',name:'Other'}]}};
@@ -14,7 +15,7 @@ test('All 20 DPS specs have separate Forever profiles, explicit limits and no ta
  assert.notDeepEqual(specs.get('Hunter','Survival').rules,specs.get('Hunter','Marksmanship').rules);
  assert.notDeepEqual(specs.get('Druid','Balance').rules,specs.get('Druid','Feral').rules);
 });
-for(const profile of specs.profiles)for(const rule of profile.rules)test(profile.className+'/'+profile.specName+' independently handles '+rule.id,()=>{
+for(const profile of specs.profiles.filter(p=>!p.specialized))for(const rule of profile.rules)test(profile.className+'/'+profile.specName+' independently handles '+rule.id,()=>{
  const p={actorID:1,className:profile.className,specName:profile.specName},n={100:{en:rule.effect},101:{en:profile.attacks[0]}};
  const filler=[[2000,'cast',1,2,101],[4500,'cast',1,2,101],[7000,'cast',1,2,101]];
  const events=rule.type==='aura-gap'?[[1000,rule.self?'removebuff':'removedebuff',1,rule.self?1:2,100],...filler,[9000,rule.self?'applybuff':'applydebuff',1,rule.self?1:2,100]]:rule.type==='proc-expired'?[[1000,'applybuff',1,1,100],...filler,[9000,'removebuff',1,1,100]]:[[1000,'damage',1,2,100,50],[3000,'cast',1,2,101],[6000,'cast',1,2,101],[9000,'cast',1,2,101],[12000,'damage',1,2,100,50]];

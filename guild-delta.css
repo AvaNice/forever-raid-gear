@@ -75,10 +75,13 @@
   line-height:1.15;
 }
 .guild-profile-details {
-  display:flex;align-items:center;gap:7px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;
   color:var(--muted);
   font:600 16px/1.4 system-ui,sans-serif;
 }
+.guild-profile-details > span {display:inline-flex;align-items:center;gap:5px}
+.guild-profile-details img {border-radius:4px;flex:none}
+.guild-profile-off-spec {font-size:.85em;font-weight:400}
 .guild-identity p {margin:3px 0 0}
 .guild-profile-actions {justify-content:flex-end;align-items:end;flex-wrap:wrap;margin:16px 0}
 .guild-profile-actions button {min-height:38px}
@@ -117,10 +120,10 @@
 .guild-fight .guild-fight-action {display:inline-flex;align-items:center;min-height:38px;text-decoration:none}
 .guild-fight summary,.guild-gear.changed>small,.guild-method summary,.raid-performance-attempts>summary {color:var(--accent)}
 .guild-fight-links {flex-wrap:wrap}
+.guild-fight-role {display:flex;align-items:center;gap:6px;margin:5px 0 0;color:var(--muted);font-weight:600}
 .guild-fight-performance,.guild-fight-death-review,.guild-output,.guild-fight > .player-consumables {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
-.guild-fight-performance-heading {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.guild-fight-performance-heading {margin-bottom:10px}
 .guild-fight-performance-heading h3 {margin:0;font:650 16px/1.35 system-ui,sans-serif}
-.guild-fight-performance-heading>span {color:var(--muted);font-size:12px}
 .guild-fight-performance-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px;margin:0}
 .guild-fight-performance-metrics>div {padding:7px 9px;border-radius:4px;background:var(--raised)}
 .guild-fight-performance-metrics dt {color:var(--muted);font-size:12px}
@@ -157,7 +160,7 @@
 .guild-death-recap .guild-death-healing>span:nth-child(2),.guild-death-recap .guild-death-healing>strong {color:#81d891}
 .guild-fight-ranked-value {color:hsl(var(--fight-rank-hue) 72% 68%)}
 .guild-fight-rank {display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:500}
-:is(.guild-fight-performance,.guild-history-summary) .guild-death-count {color:#ff8181}
+:is(.guild-fight-performance,.guild-history-summary,.guild-improve-card) .guild-death-count {color:#ff8181}
 .guild-fight details {padding:10px;border:1px solid var(--line);border-radius:5px}
 .guild-fight {scroll-margin-top:20px}
 .guild-profile .player-mechanic-group,.player-mechanics-summary .mechanic-kpis>div {border-color:var(--line);background:var(--raised);border-radius:5px}
@@ -313,10 +316,47 @@
 .guild-profile-tabs button {padding:8px 14px;border-radius:6px;color:var(--text);font-size:13px}
 .guild-profile-tabs button[aria-selected=true] {border-color:var(--accent);color:var(--accent);background:var(--raised)}
 .guild-profile-panel[hidden] {display:none}
+.guild-improve {display:grid;gap:14px}
+.guild-improve > .description {margin:0}
+.guild-improve-card,.guild-improve > .player-mechanics-summary {margin:0;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.guild-improve-card h3,.guild-improve > .player-mechanics-summary h3 {margin:0 0 8px;color:var(--text);font:650 16px/1.35 system-ui,sans-serif}
+.guild-improve-death-totals {display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0 16px}
+.guild-improve-death-totals dt {font-size:14px;color:var(--muted)}
+.guild-improve-death-totals dd {margin:2px 0 0;font-size:30px;line-height:1.1;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.guild-improve-entry {margin-top:7px;border:1px solid var(--line);border-radius:5px;background:var(--raised)}
+.guild-improve-entry summary {padding:8px 10px;cursor:pointer}
+.guild-improve-outcome {font-weight:650}
+.guild-improve-outcome.kill {color:#81d891}
+.guild-improve-outcome.wipe {color:#ff8181}
+.guild-improve-entry > div {padding:0 10px 10px}
+.guild-improve-entry p,.guild-improve-entry ul {margin:5px 0 8px}
+.guild-improve-entry a {text-underline-offset:2px}
+.guild-improve-enchant-items {grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));align-items:start;margin-top:10px}
+.guild-improve-card h4 {margin:8px 0 4px;font-size:13px}
+.guild-improve-parse-band {margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-inline-start:3px solid var(--parse-band-color);border-radius:5px}
+.guild-improve-parse-band[data-band=red] {--parse-band-color:#ff8181}
+.guild-improve-parse-band[data-band=orange] {--parse-band-color:#ff9a45}
+.guild-improve-parse-band[data-band=yellow] {--parse-band-color:#f2ce54}
+.guild-improve-parse-band > h4 {margin:0;color:var(--parse-band-color)}
+.guild-improve-parse-band > .description {margin:6px 0 0}
+.guild-improve-parse-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px;margin-top:10px}
+.guild-improve-parse {margin:0;padding:10px 12px;overflow-wrap:anywhere}
+.guild-improve-parse h4 {margin:0;font-size:14px}
+.guild-improve-parse-metric {font-size:28px;line-height:1.15;white-space:nowrap}
+.guild-improve-parse-metric .guild-score-percent {font-weight:inherit}
+.guild-improve-card .player-consume-missing > li {border:1px solid var(--line);border-radius:5px;background:var(--raised);padding:5px 8px}
+.guild-improve-card :is(.player-consume-fight-count,.player-consume-replacement) {display:block;margin:3px 0 0 28px;font-size:11px}
+.guild-improve-card .player-consume-fight-count {color:var(--muted)}
+.guild-improve-card .player-consume-replacement {color:#ffac60}
+.guild-improve-fights {margin-top:12px}
+.guild-improve-fights > summary {width:fit-content;padding:6px 10px;border:1px solid var(--line);border-radius:5px;background:var(--raised);cursor:pointer}
+.guild-improve-fights > summary span {color:var(--muted)}
 .guild-raid-scores {margin:0 0 16px;padding:16px;border:1px solid var(--line)}
 .guild-score-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .guild-score-heading h3 {margin:0;color:var(--text);font:650 18px/1.35 system-ui,sans-serif}
-.guild-score-heading label {min-width:min(100%,180px);margin:0}
+.guild-score-selectors {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;width:min(100%,300px);margin-inline-start:auto}
+.guild-score-selectors label {display:grid;gap:5px;min-width:0;margin:0}
+.guild-score-selectors select {width:100%;min-width:0;margin:0}
 .guild-score-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin:14px 0}
 .guild-score-summary div {padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--raised)}
 .guild-score-summary dt {color:var(--muted);font-size:12px}
@@ -327,7 +367,6 @@
 .guild-score-table th[scope=row] {background:none;color:var(--text);white-space:normal;font-weight:600}
 :is(.guild-score-table,.guild-output-table) tbody tr:hover > :is(th,td) {background:#2c3437}
 .guild-score-table :is(td,th):not(:first-child) {text-align:right}
-.guild-score-rates span {display:block;white-space:nowrap}
 .guild-score-percent {font-weight:650}
 .guild-score-percent[data-parse-color=grey] {color:#b1b1b1}
 .guild-score-percent[data-parse-color=green] {color:#53d357}
@@ -427,6 +466,8 @@
 .guild-armory-item-name {color:var(--item-quality,var(--text));font-weight:650;text-decoration:none}
 .guild-armory-item-name:is(:hover,:focus-visible) {text-decoration:underline}
 .guild-armory-item .guild-armory-enchant {color:#b8cf9e}
+.guild-armory-item .guild-armory-enchant-upgrade {color:#ffac60}
+.guild-armory-enchant-tooltip {text-decoration:underline dotted;text-underline-offset:2px;cursor:help}
 .guild-armory-empty .item-icon {opacity:.55}
 
 @container (max-width:600px) {

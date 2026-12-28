@@ -82,6 +82,7 @@ globalThis.ConsumeView=(()=>{
   if(!catalog)return upgrades;
   const items=new Map(catalog.items.map(item=>[item.itemID,item]));
   const logged=effects.map(effect=>items.get(effect.itemID)).filter(Boolean);
+  const spec=catalog.specs[p.className]?.[String(p.specName??'').replace(/\s/g,'')];
   for(const choice of Object.values(catalog.choices)){
    const preferred=items.get(choice.preferred);
    if(!preferred||(p.level>0&&preferred.requiredLevel>p.level))continue;
@@ -95,12 +96,23 @@ globalThis.ConsumeView=(()=>{
     if(!overlaps||sharedGain)upgrades.set(id,preferred);
    }
   }
+  for(const key of spec?.extras??[]){
+   const choice=catalog.choices[key];
+   const preferred=items.get(choice?.preferred);
+   if(!preferred||(p.level>0&&preferred.requiredLevel>p.level)||logged.some(item=>item.itemID===preferred.itemID))continue;
+   for(const id of choice.preferredOver??[])upgrades.set(id,preferred);
+  }
   return upgrades;
  }
- function missingConsumables(p,{zoneID,packet}){
+ function strongerOption(effect,upgrades){
+  if(effect.itemID)return upgrades.get(effect.itemID);
+  const candidates=effect.candidates??[],common=upgrades.get(candidates[0]?.id);
+  return common&&candidates.every(candidate=>upgrades.get(candidate.id)===common)?common:null;
+ }
+ function consumableReview(p,{zoneID,packet}={}){
   const catalog=globalThis.RaidConsumables;
   const spec=catalog?.specs[p.className]?.[String(p.specName??'').replace(/\s/g,'')];
-  if(!spec)return '';
+  if(!spec||p.consumables?.status!=='available')return null;
   const tank=p.role==='tank'&&spec.tankProfile;
   const profile=catalog.profiles[tank?spec.tankProfile:spec.profile];
   const roleLabel={tank:'Танк',healer:'Лекарь',damage:'Боец'}[tank?'tank':spec.role];
@@ -112,7 +124,7 @@ globalThis.ConsumeView=(()=>{
    if(!spells.has(id))spells.set(id,[]);
    spells.get(id).push(item);
   }
-  const effects=p.consumables.effects??[];
+  const effects=[...(p.consumables.effects??[]),...weaponCoatingsFromGear(p)];
   const covered=new Set(),used=new Set();
   for(const effect of effects){
    if(!effect.observedBuff&&!effect.activeAtStart&&!(effect.casts>0))continue;
@@ -155,10 +167,27 @@ globalThis.ConsumeView=(()=>{
     if(item)combat.push(item);
    }
   }
-  const line=(title,items)=>items.length?'<p><strong>'+title+'</strong></p><ul class="player-consume-missing">'+items.map(item=>
-   '<li>'+playerConsumableLink(item,consumableIcon(item)+'<span>'+esc(item.name)+'</span>','class="player-consume-suggestion"')+'</li>').join('')+'</ul>':'';
+  const upgrades=consumableUpgrades(p,effects);
+  const better=effects.flatMap(effect=>{
+   if(!effect.observedBuff&&!effect.activeAtStart&&!(effect.casts>0))return [];
+   const item=strongerOption(effect,upgrades);
+   return item?[{name:effect.name,item}]:[];
+  });
+  return {prep,combat,better,roleLabel,specLabel,incomplete:p.consumables.castsAvailable!==true||p.consumables.buffsAvailable===false};
+ }
+ function suggestionCards(entries){
+  if(!entries.length)return '';
+  return '<ul class="player-consume-missing">'+entries.map(({item,fights,replaces})=>
+   '<li>'+playerConsumableLink(item,consumableIcon(item)+'<span>'+esc(item.name)+'</span>','class="player-consume-suggestion"')+
+    (replaces?'<small class="player-consume-replacement">'+esc(replaces)+'</small>':'')+
+    (fights===undefined?'':'<small class="player-consume-fight-count"><span>Бои:</span> '+fights+'</small>')+'</li>').join('')+'</ul>';
+ }
+ function missingConsumables(p,context){
+  const review=consumableReview(p,context);
+  if(!review)return '';
+  const {prep,combat,roleLabel,specLabel,incomplete}=review;
+  const line=(title,items)=>items.length?'<p><strong>'+title+'</strong></p>'+suggestionCards(items.map(item=>({item}))):'';
   const lines=line('Перед боем',prep)+line('Во время боя',combat);
-  const incomplete=p.consumables.castsAvailable!==true||p.consumables.buffsAvailable===false;
   if(!lines&&!incomplete)return '';
   return '<div class="player-consume-hint"><h4>Рекомендуемые расходники, которых нет в логе</h4>'+
    '<p class="player-consume-context"><span>Рекомендации для</span> <span>'+roleLabel+'</span> · <span>'+esc(p.className)+'</span> · <span>'+esc(specLabel)+'</span></p>'+lines+
@@ -179,18 +208,15 @@ globalThis.ConsumeView=(()=>{
   }
   return found;
  }
- function player(p,limit=20,context={}){
-  const heading='<h3>Расходники игрока</h3>';
+ function recordedConsumables(p,limit=20,{showUpgrades=true}={}){
   const available=p.consumables?.status==='available';
   const effects=available?p.consumables.effects??[]:[];
   const coatings=weaponCoatingsFromGear(p);
-  const upgrades=consumableUpgrades(p,[...effects,...coatings]);
+  const upgrades=showUpgrades?consumableUpgrades(p,[...effects,...coatings]):null;
   function group(title,rows,{during=false,columns=false}={}){
    if(!rows.length)return '';
    const content=rows.map(e=>{
-    const candidates=e.candidates??[];
-    const common=upgrades.get(candidates[0]?.id);
-    const stronger=e.itemID?upgrades.get(e.itemID):common&&candidates.every(candidate=>upgrades.get(candidate.id)===common)?common:null;
+    const stronger=upgrades&&strongerOption(e,upgrades);
     const upgrade=stronger?'<small class="player-consume-upgrade"><span>Более сильная замена</span> · '+playerConsumableLink(stronger,esc(stronger.name))+'</small>':'';
     const meta=e.hand?'<small>'+esc(e.hand)+'</small>':!e.itemID?'<small>Точный предмет не определён</small>':'';
     const count=during?'<span class="player-consume-count">×'+(Number(e.casts)||1)+'</span>':'';
@@ -205,8 +231,10 @@ globalThis.ConsumeView=(()=>{
   const columns=atPull||during?`<div class="player-consume-columns">${atPull}${during}</div>`:'';
   const body=columns+group('Эффекты в бою',effects.filter(e=>e.observedBuff&&!e.activeAtStart&&!e.casts))+group('Покрытия оружия из экипировки боя',coatings,{columns:true});
   const note=!available?`<p class="description">${p.rank>limit?'Расходники собираются для топ‑'+limit+'.':'Расходники ещё не загружены.'}</p>`:!body?'<p class="description">Распознанные расходники в логе не найдены.</p>':'';
-  const hint=available?missingConsumables({...p,consumables:{...p.consumables,effects:[...effects,...coatings]}},context):'';
-  return `<section class="player-consumables">${heading}${body}${note}${hint}</section>`;
+  return body+note;
  }
- return {render,aggregate,player,withFightConsumables};
+ function player(p,limit=20,context={}){
+  return `<section class="player-consumables"><h3>Расходники игрока</h3>${recordedConsumables(p,limit)}${missingConsumables(p,context)}</section>`;
+ }
+ return {render,aggregate,player,withFightConsumables,consumableReview,suggestionCards,recordedConsumables};
 })();

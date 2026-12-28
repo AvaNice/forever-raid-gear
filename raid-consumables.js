@@ -742,6 +742,7 @@ const RaidConsumables = {
   "healthstone": {"preferred":9421},
   "thistleTea": {"preferred":7676},
   "alcohol": {"preferred":21151,"lower":[21114,20709],"situational":[18284,18269]},
+  "restorationDruidAlcohol": {"preferred":18284,"situational":[21151,18269,21114,20709,17048],"preferredOver":[21151,18269,21114,20709,17048],"note":"Spirit for Restoration Druid mana sustain. Stamina drinks remain useful when extra health is needed."},
   "blastedLands": {"preferred":8411,"situational":[8410,8412,8423,8424]},
   "chili": {"preferred":12217},
   "sapper": {"preferred":10646,"note":"Requires Engineering."}
@@ -763,7 +764,7 @@ const RaidConsumables = {
   "Shaman": {"Elemental":{"role":"damage","profile":"caster","elixirs":["nature"]},"Enhancement":{"role":"damage","profile":"hybrid","elixirs":["nature"]},"Restoration":{"role":"healer","profile":"healer"}},
   "Mage": {"Arcane":{"role":"damage","profile":"caster"},"Fire":{"role":"damage","profile":"caster","elixirs":["fire"]},"Frost":{"role":"damage","profile":"caster","elixirs":["frost"]}},
   "Warlock": {"Affliction":{"role":"damage","profile":"caster","elixirs":["shadow"],"extras":["healthstone"]},"Demonology":{"role":"damage","profile":"caster","elixirs":["shadow"],"extras":["healthstone"]},"Destruction":{"role":"damage","profile":"caster","elixirs":["shadow","fire"],"extras":["healthstone"]}},
-  "Druid": {"Balance":{"role":"damage","profile":"caster","elixirs":["nature"]},"Feral":{"role":"damage","profile":"melee","elixirs":["manaRegen"],"extras":["manaPotion","manaRune"],"tankProfile":"tank"},"Guardian":{"role":"tank","profile":"tank"},"Restoration":{"role":"healer","profile":"healer"}}
+  "Druid": {"Balance":{"role":"damage","profile":"caster","elixirs":["nature"]},"Feral":{"role":"damage","profile":"melee","elixirs":["manaRegen"],"extras":["manaPotion","manaRune"],"tankProfile":"tank"},"Guardian":{"role":"tank","profile":"tank"},"Restoration":{"role":"healer","profile":"healer","extras":["restorationDruidAlcohol"]}}
  }
 };
 

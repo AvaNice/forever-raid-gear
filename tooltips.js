@@ -55,6 +55,7 @@ globalThis.ItemTooltips=(()=>{
     const title=meta?.name??fallback.name??`Предмет #${id}`;
     if(meta?.kind==='talent')return talentHtml(meta,fallback.rank??0);
     if(meta?.kind==='armory')return armoryHtml(meta,q);
+    if(meta?.kind==='enchant')return `<div class="tt-name">${esc(title)}</div><p class="tt-consumable-description tt-effect">${esc(meta.description)}</p>`;
     if(meta?.kind==='consumable'){
       const level=meta.requiredLevel?'<div>Требуется уровень '+esc(meta.requiredLevel)+'</div>':'';
       const description=meta.description?'<p class="tt-consumable-description tt-effect">'+esc(meta.description)+'</p>':
@@ -111,7 +112,7 @@ globalThis.ItemTooltips=(()=>{
     clearTimeout(timer);if(anchor&&anchor!==element)anchor.removeAttribute('aria-describedby');
     anchor=element;pointer=event&&event.type.startsWith('pointer')?{x:event.clientX,y:event.clientY}:null;
     const kind=catalog[element.dataset.tooltipItem]?.kind;
-    box.classList.toggle('wow-detail-tooltip',kind==='armory'||kind==='talent'||kind==='consumable');
+    box.classList.toggle('wow-detail-tooltip',kind==='armory'||kind==='talent'||kind==='consumable'||kind==='enchant');
     if(kind==='talent')loadTalentDescriptions();
     let enchants=[];
     if(element.dataset.tooltipEnchants){

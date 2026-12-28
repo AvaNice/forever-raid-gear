@@ -1,7 +1,107 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;vm.runInContext("const raids=[{zone:3002,name:'Hyjal Summit'},{zone:3003,name:'Barrow Deeps'},{zone:3001,name:'Onyxia'}]",context);
+const context=vm.createContext({URLSearchParams});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;vm.runInContext("const raids=[{zone:3002,name:'Hyjal Summit'},{zone:3003,name:'Barrow Deeps'},{zone:3001,name:'Onyxia'}]",context);
 test.beforeEach(()=>{View.state.lockout='all';});
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
+
+vm.runInContext(fs.readFileSync(__dirname+'/raid-consumables.js','utf8'),context);
+
+test('Missing enchants reuse Blizzard Armory items and choose enchants for the active spec and weapon type',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/tooltips.js','utf8'),context);
+ const player={key:'one',name:'Player',className:'Druid'};
+ const armory={talents:{main:{trees:[{name:'Balance',points:11},{name:'Restoration',points:40}]}},gear:[
+  {slot:'BACK',itemID:44,name:'Unenchanted cloak',itemLevel:62,hasPermanentEnchant:false},
+  {slot:'MAIN_HAND',itemID:55,name:'Unenchanted staff',hasPermanentEnchant:false,tooltip:{subtype:'Staff'}},
+  {slot:'CHEST',itemID:66,name:'Enchanted robe',hasPermanentEnchant:true},
+  {slot:'WRIST',itemID:68,name:'Lower rank bracers',hasPermanentEnchant:true,enchantments:['Enchanted: Healing Spells +15']},
+  {slot:'RANGED',itemID:77,name:'Idol',hasPermanentEnchant:false,tooltip:{subtype:'Idol'}}
+ ]};
+ const html=View.renderImprovementEnchants(player,'Balance',armory);
+ assert.match(html,/guild-armory-item.*data-tooltip-item="armory-BACK-44".*Unenchanted cloak.*class="guild-armory-missing-enchant"/s);
+ assert.match(html,/Enchant Cloak - Greater Resistance/);
+ assert.match(html,/Enchant 2H Weapon - Mighty Healing Power/);
+ assert.doesNotMatch(html,/Enchant 2H Weapon - Spellblasting|Enchanted robe|Idol|Lower rank bracers/);
+ assert.match(html,/tabindex="0" data-tooltip-item="enchant-Enchant Cloak - Greater Resistance"/);
+ assert.match(context.ItemTooltips.html('enchant-Enchant Cloak - Greater Resistance'),/\+5 All Resistances/);
+ const overview=View.renderArmory(player,'Balance',armory);
+ assert.match(overview,/Lower rank bracers[\s\S]*guild-armory-enchant-upgrade[\s\S]*Enchant Bracer - Healing Power/);
+ assert.match(overview,/data-tooltip-item="enchant-Enchant Bracer - Healing Power"/);
+ const rogue=View.renderImprovementEnchants({key:'two',className:'Rogue'},'Combat',{gear:[{slot:'NECK',itemID:88,name:'Necklace',hasPermanentEnchant:false}]});
+ assert.match(rogue,/Enchant Necklace - Agility/);
+});
+
+test('What to Improve shows kill deaths and excludes deaths in the final 15 seconds of a wipe',()=>{
+ for(const file of ['consumables-ui.js','combat-details.js','guild-mechanic-view.js'])
+  vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),context);
+ const now=Date.parse('2026-12-27T12:00:00Z');
+ const old=fight(Date.parse('2026-12-16T03:59:59Z'),'old');
+ old.players[0].equipment={head:[{name:'Old item',enchants:[]}]};
+ const wipe=fight(Date.parse('2026-12-20T12:00:00Z'),'wipe');
+ Object.assign(wipe,{kill:false,startTime:5000,wipeCalledTime:105000,deathsComplete:true,deaths:[
+  {actorID:1,timeMs:84999,ability:'Early wipe death'},{actorID:1,timeMs:104999,ability:'Just before final 15 seconds'},
+  {actorID:1,timeMs:105000,ability:'At last-15 boundary'},{actorID:1,timeMs:119000,ability:'End of wipe'},
+  {actorID:2,timeMs:90000,ability:'Other player'}
+ ]});
+ const healer=wipe.players[0];
+ Object.assign(healer,{className:'Druid',specName:'Restoration',equipment:{
+  head:[{name:'Missing chant',enchants:[]}],chest:[{name:'Unknown chant'}],
+  weapon:[{name:'Already enchanted',enchants:[{kind:'permanent',id:5}]}]
+ },consumables:{status:'available',castsAvailable:true,effects:[
+  {name:"Cleric's Elixir",itemID:250332,category:'elixir',observedBuff:true}
+ ]}});
+ const kill=fight(Date.parse('2026-12-26T12:00:00Z'),'kill');
+ const rank=value=>({compare:'Parses',version:6,timeframe:'Today',value});
+ kill.players[0]={...healer,parses:{Today:{hps:rank(52),dps:rank(1)}}};
+ kill.deaths=[{actorID:1,timeMs:40000,ability:'Early death on kill'},{actorID:1,timeMs:119000,ability:'Late death on kill'}];
+ const fallback=fight(Date.parse('2026-12-26T13:00:00Z'),'fallback');
+ Object.assign(fallback,{kill:false,deathsComplete:true,deaths:[{actorID:1,timeMs:100000,ability:'Wipe without a call'}]});
+ const otherBoss={...wipe,key:'other:1',reportCode:'other',name:'Other boss',encounterID:999,deaths:[]};
+ const html=View.renderImprovement([old,wipe,kill,fallback,otherBoss],'one',now);
+ assert.match(html,/Недостающие чары.*Снаряжение Blizzard пока недоступно/s);
+ assert.doesNotMatch(html,/Old item|Missing chant|Unknown chant|Already enchanted/);
+ const [summary,fightDetails,deathDetails]=html.split('<details class="guild-improve-fights">');
+ assert.match(summary,/Более сильные варианты.*Greater Cleric&#39;s Elixir<\/span><\/span><small class="player-consume-replacement">.*Cleric&#39;s Elixir<\/small><small class="player-consume-fight-count"><span>Бои:<\/span> 3/s);
+ assert.match(summary,/data-tooltip-item="consumable-item-250333"/);
+ assert.match(context.ItemTooltips.html('consumable-item-250333'),/healing done by spells and effects by up to 40/);
+ assert.match(html,/<details class="guild-improve-fights"><summary>Показать бои <span>\(3\)<\/span>/);
+ assert.match(fightDetails,/<span class="guild-improve-outcome kill">Килл<\/span>/);
+ assert.match(fightDetails,/<span class="guild-improve-outcome wipe">Вайп<\/span>/);
+ assert.match(fightDetails,/<h4>Использованные расходники<\/h4>[\s\S]+?consumable-item-250332[\s\S]+?Рекомендуемые расходники, которых нет в логе[\s\S]+?Более сильные варианты/);
+ assert.match(html,/<dt>Смертей для разбора<\/dt><dd class="guild-death-count">5<\/dd>/);
+ assert.match(fightDetails,/<dt>Всего вайпов<\/dt><dd>3<\/dd>/);
+ assert.match(deathDetails,/^<summary>Показать бои <span>\(3\)<\/span><\/summary>/);
+ assert.doesNotMatch(fightDetails,/data-improve-deaths/);
+ assert.equal([...deathDetails.matchAll(/data-improve-deaths=/g)].length,3);
+ for(const name of ['Early wipe death','Just before final 15 seconds','Wipe without a call','Early death on kill','Late death on kill'])assert.ok(html.includes(name),name);
+ assert.doesNotMatch(html,/At last-15 boundary|End of wipe|Other player/);
+ assert.match(html,/fight=wipe%3A1&amp;profileTab=history/);
+ assert.match(html,/Разбор механик/);
+ const parses=html.split('<div class="guild-improve-parse-grid">')[1];
+ assert.match(parses,/<h4>[^<·]+<\/h4><p>26 [^<]*2026[^<]*<\/p><p class="guild-improve-parse-metric">HPS <span class="guild-score-percent" data-parse-color="blue">52%<\/span><\/p>.*?Открыть в истории рейдов<\/a><\/article><\/div>/);
+ assert.doesNotMatch(parses,/guild-improve-outcome|DPS <span[^>]*>1%/);
+
+ const rankedFights=[49,50,69,70,79,80].map(value=>({
+  ...fight(kill.date,'parse-'+value),kill:true,name:'Parse '+value,
+  players:[{...healer,consumables:undefined,parses:{Today:{hps:rank(value)}}}]
+ }));
+ const ranked=View.renderImprovement(rankedFights,'one',now).split('<h3>Парсы</h3>')[1];
+ const [,red,orange,yellow]=ranked.split(/<section class="guild-improve-parse-band" data-band="(?:red|orange|yellow)">/);
+ assert.match(red,/<h4>Ниже 50%<\/h4>.*Parse 49/);
+ assert.match(orange,/<h4>От 50% до 70%<\/h4>.*Parse 50.*Parse 69/);
+ assert.match(yellow,/<h4>От 70% до 80%<\/h4>.*Parse 70.*Parse 79/);
+ assert.doesNotMatch(red,/Parse (?:50|69|70|79)/);
+ assert.doesNotMatch(orange,/Parse (?:49|70|79)/);
+ assert.doesNotMatch(yellow,/Parse (?:49|50|69)/);
+ assert.doesNotMatch(ranked,/Parse 80/);
+
+ const tankFight={...fight(now,'tank'),name:'Tank parse',players:[
+  {key:'one',className:'Warrior',specName:'Protection',parses:{Today:{dps:rank(30)}}}
+ ]};
+ assert.doesNotMatch(View.renderImprovement([tankFight],'one',now,'tank'),/<h3>Парсы<\/h3>/);
+ const mixed=View.renderImprovement([tankFight,...rankedFights],'one',now,'tank').split('<h3>Парсы</h3>')[1];
+ assert.match(mixed,/Parse 49/);
+ assert.doesNotMatch(mixed,/Tank parse/);
+});
+
 test('Raid overview routes retain report, filters and ranking order and restore individual fight mode',()=>{
  View.applyRoute({parts:['guild','review','abc'],params:{raid:'3002',boss:'Boss',result:'wipe',reviewSort:'damage'}});let route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','fights','abc']);assert.equal(route.params.reviewSort,'damage');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
  View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battleOverview,false);assert.equal(View.state.battleFight,'abc:2');
@@ -212,6 +312,33 @@ test('Guild roster spec uses the current lockout and includes off-spec on reques
  }finally{Object.assign(View.state,saved);}
 });
 
+test('The player header ranks specs by recorded role usage across lockouts and labels off-specs',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/dropdown.js','utf8'),context);
+ const previous=View.state.lockout;
+ View.state.lockout='current';
+ try{
+  const className='Priest';
+  const specHistory=['Holy','Holy','Discipline','Discipline','Shadow','Shadow','Shadow']
+   .map((spec,index)=>[Date.UTC(2026,11,10)+index*1000,spec,56+index]);
+  const player={key:'one',className,specHistory};
+  const summary=View.characterSpecSummary(player,[]);
+  assert.equal(summary.role,'healer');
+  assert.equal(summary.main,'Discipline');
+  assert.deepEqual([...summary.offSpecs],['Shadow','Holy']);
+  assert.equal(summary.itemLevel,62);
+  const html=View.renderProfileDetails(player,summary);
+  assert.match(html,/<span>Priest<\/span>.*spell_holy_wordfortitude\.jpg.*Послушание.*spell_shadow_shadowwordpain\.jpg.*Тьма.*\(вторичная специализация\).*ilvl 62/);
+  assert.doesNotMatch(html,/guild-role-icon/);
+  assert.equal([...html.matchAll(/class="guild-profile-off-spec"/g)].length,2);
+  const druid={key:'one',className:'Druid'};
+  const logged=fight(Date.UTC(2026,11,11));
+  Object.assign(logged.players[0],{className:'Druid',specName:'Balance',itemLevel:60});
+  const fallback=View.characterSpecSummary(druid,[logged]);
+  assert.equal(fallback.main,'Balance');
+  assert.equal(fallback.offSpecs.length,0);
+  assert.equal(fallback.itemLevel,60);
+ }finally{View.state.lockout=previous;}
+});
 test('Personal raid scores count unique recorded kills and average boss-level parse summaries',()=>{
  const raid={zone:3003,bosses:['Boss','Second Boss',"Del’lynar Songwood",'Unkilled']};
  function kill(date,{name='Boss',metric='dps',parse,rate=125,durationMs=45000,zoneID=3003,kill=true}={}){
@@ -239,7 +366,31 @@ test('Personal raid scores count unique recorded kills and average boss-level pa
  assert.equal(score.rows[1].best,0);
  assert.equal(score.rows[3].best,null);
 });
-test('Current raid best averages use one best per boss and keep healer DPS out',()=>{
+test('Character Overview defaults to the most-played role and filters raid scores by metric',()=>{
+ const raid={zone:3002,bosses:['Boss']};
+ const records=[
+  {className:'Paladin',specName:'Protection',dps:400,hps:15},
+  {className:'Paladin',specName:'Holy',dps:40,hps:900},
+  {className:'Paladin',specName:'Holy',dps:60,hps:950}
+ ].map((player,index)=>{
+  const f={...fight(index+1,'role'+index),zoneID:raid.zone,durationMs:45000+index*1000};
+  Object.assign(f.players[0],player,{parses:{Today:Object.fromEntries(
+   ['dps','hps'].map(metric=>[metric,{compare:'Parses',timeframe:'Today',version:6,value:30+index*10}])
+  )}});
+  return f;
+ });
+ const html=View.profileRaidScores(records,raid,'one');
+ assert.match(html,/id="guildScoreRaid"[\s\S]*<select id="guildScoreMetric">[\s\S]*<option value="hps" selected>HPS<\/option>/);
+ assert.match(html,/Макс\. HPS.*<td>950<\/td><td>2<\/td><td>0:46<\/td>/s);
+ const damage=View.profileRaidScores(records,raid,'one','dps');
+ assert.match(damage,/<option value="dps" selected>DPS<\/option>/);
+ assert.match(damage,/Макс\. DPS.*<td>400<\/td><td>1<\/td><td>0:45<\/td>/s);
+ const onlyTank=View.profileRaidScores(records.slice(0,1),raid,'one','hps');
+ assert.match(onlyTank,/<select id="guildScoreMetric" disabled>\s*<option value="dps" selected>DPS<\/option>/);
+ const onlyHealers=View.profileRaidScores(records.slice(1),raid,'one');
+ assert.match(onlyHealers,/<select id="guildScoreMetric" disabled>\s*<option value="hps" selected>HPS<\/option>/);
+});
+test('Current raid best averages exclude healer and tank DPS and preserve eligible off-spec scores',()=>{
  const current=[{zone:3002,bosses:['A','B']},{zone:3001,bosses:['C']}];
  function ranked(zoneID,name,specName,dps,hps,kill=true){
   const f={...fight(1000),name,zoneID,kill};
@@ -251,7 +402,9 @@ test('Current raid best averages use one best per boss and keep healer DPS out',
  const records=[ranked(3002,'A','Shadow',50,100),ranked(3002,'A','Shadow',70,100),ranked(3002,'A','Holy',100,80),
   ranked(3002,'B','Discipline',100,70),ranked(3001,'C','Shadow',90,100),ranked(3001,'C','Holy',100,90),
   ranked(3003,'D','Shadow',100,100),ranked(3001,'C','Shadow',100,100,false),ranked(3001,'C','Holy',100,99,false)];
- const {averages,bossesKilled,totalBosses}=View.currentRaidSummary(records,current,'one');
+ const tank=ranked(3002,'A','Protection',100,100);
+ tank.players[0].className='Warrior';
+ const {averages,bossesKilled,totalBosses}=View.currentRaidSummary([...records,tank],current,'one');
  assert.equal(bossesKilled,3);
  assert.equal(totalBosses,3);
  const extra=ranked(3002,'Unlisted', 'Shadow',null,null);
@@ -263,6 +416,13 @@ test('Current raid best averages use one best per boss and keep healer DPS out',
  const {averages:healer}=View.currentRaidSummary(records.slice(2,4),current,'one');
  assert.deepEqual({...healer.dps},{best:null,median:null});
  assert.deepEqual({...healer.hps},{best:75,median:75});
+ assert.equal(View.currentRaidSummary([tank],current,'one').bossesKilled,1);
+ const tankCard=View.profileBestAverages([tank],current,'one','tank');
+ assert.match(tankCard,/<strong>TANK<\/strong>[\s\S]*<progress [^>]*value="1" max="3">/);
+ assert.doesNotMatch(tankCard,/<table/);
+ const mixedCard=View.profileBestAverages([...records,tank],current,'one','tank');
+ assert.match(mixedCard,/<th scope="row">DPS<\/th>.*80%/);
+ assert.match(mixedCard,/<th scope="row">HPS<\/th>/);
 });
 test('Death recap shows damage and healing received in the eight seconds before death',()=>{
  vm.runInContext(fs.readFileSync(__dirname+'/battle-timeline.js','utf8'),context);

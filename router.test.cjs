@@ -45,6 +45,7 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  f.run(source('guild-battle.js'));
  f.run(source('guild-mechanic-view.js'));
  f.run(source('combat-details.js'));
+ f.run(source('consumables-ui.js'));
  f.run(source('talents-ui.js'));
  f.run("TalentView.configure({Hunter:['Beast Mastery','Marksmanship','Survival'].map((name,id)=>({name,nodes:[{definitionID:id+1,name:'Recorded talent '+id,maxPoints:5,row:0,col:0}]}))});member.buildView={status:'complete',trees:[{name:'Beast Mastery',points:1,ranks:{1:1}},{name:'Marksmanship',points:5,ranks:{2:5}},{name:'Survival',points:0}]};");
  f.run("GuildView.state.reports.get('abc').fights.push({...savedFight,id:8,key:'abc:8',date:20000,kill:false,bossPercentage:12.5});GuildView.mount($('guildView'));");
@@ -65,13 +66,16 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  assert.match(host.innerHTML,/<dt>DPS<\/dt><dd><span class="guild-fight-ranked-value" style="--fight-rank-hue:130">800/);
  const outputTable=()=>host.innerHTML.match(/<table class="battle-table guild-output-table">([\s\S]*?)<\/table>/)?.[1]??'';
  assert.match(host.innerHTML,/<\/section><section class="guild-output" aria-labelledby="guildOutputTitle">/);
+ const consumablesFollowOutput=()=>assert.match(host.innerHTML,/<\/table>\s*<\/div>\s*<\/section><section class="player-consumables">/);
  assert.match(outputTable(),/aria-sort="descending">DPS/);
+ consumablesFollowOutput();
  assert.match(outputTable(),/aria-current="page">[^]*<span>Name<\/span>[^]*57[.,]1%[^]*href="#\/guild\/players\/peer\?realm=pvp[^"]+fight=abc%3A8[^"]+profileTab=history/);
  f.run("member.className='Warrior';member.specName='Protection';GuildView.mount($('guildView'));");
  assert.doesNotMatch(host.innerHTML,/class="guild-fight-ranked-value"/);
  assert.equal(outputTable(),'');
  f.run("Object.assign(member,{className:'Priest',specName:'Holy',hps:300});Object.assign(wipe.players[1],{className:'Druid',specName:'Restoration',hps:500,performance:{healing:60000}});wipe.players.push({actorID:3,key:'mage',name:'Off Role',className:'Mage',specName:'Fire',hps:900});GuildView.mount($('guildView'));");
  assert.match(outputTable(),/aria-sort="descending">HPS/);
+ consumablesFollowOutput();
  assert.match(outputTable(),/<span>Peer<\/span>[^]*62[.,]5%[^]*<span>Name<\/span>/);
  assert.doesNotMatch(outputTable(),/Off Role/);
 });

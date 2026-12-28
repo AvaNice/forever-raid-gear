@@ -117,7 +117,7 @@
 .guild-fight .guild-fight-action {display:inline-flex;align-items:center;min-height:38px;text-decoration:none}
 .guild-fight summary,.guild-gear.changed>small,.guild-method summary,.raid-performance-attempts>summary {color:var(--accent)}
 .guild-fight-links {flex-wrap:wrap}
-.guild-fight-performance,.guild-fight-death-review,.guild-output {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.guild-fight-performance,.guild-fight-death-review,.guild-output,.guild-fight > .player-consumables {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .guild-fight-performance-heading {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .guild-fight-performance-heading h3 {margin:0;font:650 16px/1.35 system-ui,sans-serif}
 .guild-fight-performance-heading>span {color:var(--muted);font-size:12px}
@@ -126,7 +126,7 @@
 .guild-fight-performance-metrics dt {color:var(--muted);font-size:12px}
 .guild-fight-performance-metrics dd {margin:2px 0 0;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
 .guild-fight-performance .description {margin:8px 0 0}
-.guild-output h3 {margin:0 0 10px;font:650 16px/1.35 system-ui,sans-serif}
+.guild-output h3,.guild-fight > .player-consumables h3 {margin:0 0 10px;font:650 16px/1.35 system-ui,sans-serif;letter-spacing:normal}
 .guild-output-table {min-width:390px;font-size:13px;font-variant-numeric:tabular-nums}
 .guild-output-table th[scope=row] {background:transparent;font-weight:600}
 .guild-output-table td:nth-last-child(-n+2),.guild-output-table thead th:nth-last-child(-n+2) {text-align:right;white-space:nowrap}
@@ -325,6 +325,7 @@
 .guild-score-table thead th {background:var(--raised);color:var(--text)}
 .guild-score-table :is(th,td) {padding:8px 10px;border-color:var(--line)}
 .guild-score-table th[scope=row] {background:none;color:var(--text);white-space:normal;font-weight:600}
+:is(.guild-score-table,.guild-output-table) tbody tr:hover > :is(th,td) {background:#2c3437}
 .guild-score-table :is(td,th):not(:first-child) {text-align:right}
 .guild-score-rates span {display:block;white-space:nowrap}
 .guild-score-percent {font-weight:650}
@@ -469,7 +470,7 @@
 }
 .wow-detail-tooltip .tt-name {font-size:15px}
 .wow-detail-tooltip .tt-effect {color:#83db84}
-.tt-talent-description {margin:6px 0 0;white-space:pre-line}
+.tt-talent-description,.tt-consumable-description {margin:6px 0 0;white-space:pre-line}
 .tt-coin-0 {color:#f4ca6a}
 .tt-coin-1 {color:#d2d9e3}
 .tt-coin-2 {color:#e1a57d}

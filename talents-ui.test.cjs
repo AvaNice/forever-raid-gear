@@ -69,6 +69,23 @@ test('The consumable hint uses compatible choices and respects recorded buffs an
 });
 
 
+
+test('Restoration Druids prefer Kreeg’s for Spirit and either logged drink covers the alcohol slot',()=>{
+ const makePlayer=(className,specName,effects=[])=>({className,specName,consumables:{status:'available',castsAvailable:true,effects}});
+ const review=player=>context.ConsumeView.consumableReview(player);
+ const kreeg={name:"Kreeg's Stout Beatdown",itemID:18284,spellID:22790,category:'other',observedBuff:true,activeAtStart:true};
+ const rum={name:'Rumsey Rum Black Label',itemID:21151,spellID:25804,category:'food',observedBuff:true,activeAtStart:true};
+ const resto=effects=>review(makePlayer('Druid','Restoration',effects));
+ assert.ok(resto().prep.some(item=>item.itemID===18284));
+ assert.ok(!resto().prep.some(item=>item.itemID===21151));
+ assert.ok(!resto([kreeg]).prep.some(item=>item.groups.includes('alcohol')));
+ assert.ok(!resto([rum]).prep.some(item=>item.groups.includes('alcohol')));
+ assert.deepEqual(Array.from(resto([rum]).better,entry=>[entry.name,entry.item.itemID]),[[rum.name,18284]]);
+ assert.equal(resto([kreeg,rum]).better.length,0);
+ assert.match(context.ConsumeView.player(makePlayer('Druid','Restoration',[kreeg])),/Kreeg&#39;s Stout Beatdown/);
+ assert.ok(review(makePlayer('Druid','Balance')).prep.some(item=>item.itemID===21151));
+});
+
 test('Temporary weapon oils in fight gear are shown without inventing a cast or recommending the same coating',()=>{
  const player={className:'Druid',specName:'Restoration',rank:1,
   equipment:{weapon:[{enchants:[{kind:'temporary',id:2625}]}],offhand:[{enchants:[{kind:'permanent',id:2627,name:'Wizard Oil'}]}]},

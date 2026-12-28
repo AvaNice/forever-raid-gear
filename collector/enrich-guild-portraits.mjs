@@ -42,6 +42,7 @@ export function normalizeArmoryGear(equipment,publicGear){
   const enchantments=(item.enchantments??[]).map(enchant=>enchant.display_string?.replace(/\|A:[^|]*\|a/g,'').trim()||enchant.source_item?.name||enchant.spell?.spell?.name).filter(Boolean);
   return [{
    itemID,name:item.name,slot:item.slot.type,slotName:item.slot.name??item.slot.type,
+   ...(item.inventory_type?.type?{inventoryType:item.inventory_type.type}:{}),
    quality:item.quality?.type?.toLowerCase(),iconURL:itemIcon(item)||icons.get(itemID)||'',
    itemLevel:Number.isFinite(item.level?.value)?item.level.value:null,enchantments,
    hasPermanentEnchant:(item.enchantments??[]).some(enchant=>enchant.enchantment_slot?.type!=='TEMPORARY'),

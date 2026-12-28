@@ -109,3 +109,7 @@ Interface contributors don’t need any of these secrets. Keep them out of brows
 Warcraft Logs Forever provides public reports and rankings. [wowsims/forever](https://github.com/wowsims/forever) supplies client-side data for items, talents, and consumables. Talent tables come from wago.tools, and TheWoWDB provides fallback item information. Icons and links point to the corresponding game resources. The project retains the wowsims MIT license notice in [LICENSES/wowsims-MIT.txt](LICENSES/wowsims-MIT.txt).
 
 The ForeverMyBIS addon inspired the visual design. This project is developed independently.
+
+## Retribution mentor
+
+The header links to `mentor.html`, an experimental rules-based review for guild Retribution Paladins. Select a player and EU lockout; only complete Unsealed Wrath builds use the current rotation rules. Holy Shock requires separate rules. Data comes from the existing public cache without WCL API calls. Enchant comparisons distinguish observed effects from unknown data and compare one same-variant Top 20 sample. The Method 1.60.1 guide is preliminary; delays and popular enchants do not establish lost DPS or universal upgrades. The mentor interface currently uses Russian. Local `lab/` experiments and evidence files are not shipped.

@@ -1,7 +1,7 @@
 import {readFile,readdir,lstat} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 export async function siteFiles(source){
- const html=await readFile(join(source,'index.html'),'utf8'),files=new Set(['index.html']);
+ const files=new Set(['index.html']);let html=await readFile(join(source,'index.html'),'utf8');try{html+='\n'+await readFile(join(source,'mentor.html'),'utf8');files.add('mentor.html');}catch(e){if(e.code!=='ENOENT')throw e;}
  for(const match of html.matchAll(/(?:src|href)="([^"?#]+)(?:[^\"]*)"/g)){
   const file=match[1];if(!/\.(js|css)$/.test(file))continue;
   if(!/^[a-zA-Z0-9-]+\.(js|css)$/.test(file))throw Error('Only local root-level scripts and styles can be published');

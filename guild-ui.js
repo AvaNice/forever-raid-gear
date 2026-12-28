@@ -435,10 +435,7 @@ globalThis.GuildView=(()=>{
     const changed=earlier?.gearAvailable&&!earlier.equipment?.[slot]?.some(old=>old.itemID===item.itemID);
     const image=item.iconURL&&/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(item.iconURL)
      ?`<img src="${esc(item.iconURL)}" alt="">`:'';
-    const enchants=(item.enchants??[]).map(enchant=>{
-     const name=enchant.name||`Чары #${enchant.id}`;
-     return enchant.kind==='temporary'?'Временные чары: '+name:enchant.kind==='on-use'?'Чары при использовании: '+name:name;
-    });
+    const enchants=globalThis.EnchantDisplay?EnchantDisplay.lines(item):(item.enchants??[]).map(e=>e.kind==='temporary'?'Временные чары: '+(e.name??'#'+e.id):e.name??'#'+e.id);
     const descriptions=enchants.map(enchant=>`<small class="guild-fight-enchant">${esc(enchant)}</small>`).join('');
     const body=`<span class="item-icon">${image}</span><span class="guild-gear-details"><span class="guild-gear-name">${esc(item.name)}</span>
      ${descriptions}${changed?'<small class="guild-gear-change">Изменилось</small>':''}</span>`;

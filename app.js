@@ -54,8 +54,8 @@ function slotLabel(slot){return slot==='relic'&&![0,5,8].includes(state.classInd
 function svg(slot){const path=slots.find(s=>s[0]===slot)[2];return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;}
 function itemMetadata(item){return liveDataset?.items?.[String(item.itemID??item.id)];}
 function qualityClass(item){const q=itemMetadata(item)?.quality;return ['poor','common','uncommon','rare','epic','legendary','artifact'].includes(q)?'q-'+q:'';}
-function tooltipAttrs(item){return `data-tooltip-item="${escapeHTML(item.itemID??item.id)}" data-tooltip-name="${item.name}" data-tooltip-level="${Number(item.itemLevel)||''}" data-tooltip-slot="${slotLabel(item.slot)}"`;}
-function icon(item){const meta=itemMetadata(item);const url=meta?.iconURL??item.iconURL;const safeURL=typeof url==='string'&&/^https:\/\/(thewowdb\.com|render\.worldofwarcraft\.com|wow\.zamimg\.com)\//.test(url)?url:null;return `<span class="item-icon variant-${item.variant} ${qualityClass(item)}" ${tooltipAttrs(item)}>${svg(item.slot)}${safeURL?'<img src="'+escapeHTML(safeURL)+'" alt="" decoding="async" referrerpolicy="no-referrer">':''}</span>`;}
+function tooltipAttrs(item,withEnchants=false){return `data-tooltip-item="${escapeHTML(item.itemID??item.id)}" data-tooltip-name="${item.name}" data-tooltip-level="${Number(item.itemLevel)||''}" data-tooltip-slot="${slotLabel(item.slot)}" data-tooltip-enchants="${escapeHTML(JSON.stringify(withEnchants?(globalThis.EnchantDisplay?.lines??(()=>[]))(item):[]))}"`;}
+function icon(item,withEnchants=false){const meta=itemMetadata(item);const url=meta?.iconURL??item.iconURL;const safeURL=typeof url==='string'&&/^https:\/\/(thewowdb\.com|render\.worldofwarcraft\.com|wow\.zamimg\.com)\//.test(url)?url:null;return `<span class="item-icon variant-${item.variant} ${qualityClass(item)}" ${tooltipAttrs(item,withEnchants)}>${svg(item.slot)}${safeURL?'<img src="'+escapeHTML(safeURL)+'" alt="" decoding="async" referrerpolicy="no-referrer">':''}</span>`;}
 function generate(){
   if(liveDataset){
     const snapshot=realSnapshot();
@@ -244,7 +244,7 @@ function compareGear(player){
   const others=roster.filter(p=>p.rank!==player.rank);
   const peer=others.find(p=>p.rank===state.peer)??others[0];
   if(!peer)return '<p class="description">Для сравнения нужно минимум два игрока в выборке.</p>';
-  const items=list=>list.map(item=>ItemLinks.render(item,`${icon(item)}<span>${item.name}</span>`,`class="gear-link ${qualityClass(item)}" ${tooltipAttrs(item)}`)).join('')||'—';
+  const items=list=>list.map(item=>ItemLinks.render(item,`${icon(item,true)}<span>${item.name}${(globalThis.EnchantDisplay?.html??(()=>''))(item)}</span>`,`class="gear-link ${qualityClass(item)}" ${tooltipAttrs(item,true)}`)).join('')||'—';
   const ids=list=>list.map(item=>item.itemID??item.id).sort().join(',');
   const picker=(side,p,options)=>`<label>Игрок ${side}<select data-top-player="${side}">${options.map(o=>`<option value="${o.rank}" ${o===p?'selected':''}>#${o.rank} · ${o.name}</option>`).join('')}</select></label>`;
   const pairs=slots.filter(([slot])=>player.equipment[slot]?.length||peer.equipment[slot]?.length);
@@ -288,7 +288,7 @@ function paperdoll(p){
   const rows=slots.map(([slot])=>{
     const list=p.equipment[slot],label=slotLabel(slot);
     const buttons=list.map(item=>{
-      const attrs=`class="paper-link ${qualityClass(item)}" ${tooltipAttrs(item)}`,body=`${icon(item)}<span>${item.name}</span>`;
+      const attrs=`class="paper-link ${qualityClass(item)}" ${tooltipAttrs(item,true)}`,body=`${icon(item,true)}<span>${item.name}${(globalThis.EnchantDisplay?.html??(()=>''))(item)}</span>`;
       return typeof ItemLinks!=='undefined'?ItemLinks.render(item,body,attrs):`<span ${attrs}>${body}</span>`;
     }).join('');
     return `<div class="top-slot ${state.slot===slot?'current':''}">

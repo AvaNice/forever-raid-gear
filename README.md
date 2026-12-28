@@ -110,8 +110,10 @@ Warcraft Logs Forever provides public reports and rankings. [wowsims/forever](ht
 
 The ForeverMyBIS addon inspired the visual design. This project is developed independently.
 
-## Retribution mentor
+## DPS mentor
 
-The shared header opens `#/mentor`. Select a class, specialization, player and EU lockout; no character is selected on first use. Unsupported specializations show an explicit unavailable state. The old `mentor.html` URL redirects to the shared shell; only complete Unsealed Wrath builds use the current rotation rules. Holy Shock requires separate rules. Data comes from the existing public cache without WCL API calls. Enchant comparisons distinguish observed effects from unknown data and compare one same-variant Top 20 sample. The Method 1.60.1 guide is preliminary; delays and popular enchants do not establish lost DPS or universal upgrades. The mentor interface currently uses Russian. Local `lab/` experiments and evidence files are not shipped.
+The shared header opens `#/mentor`. Select a class, DPS specialization, player and EU lockout; no character is selected on first use. All 20 DPS specializations have separate initial Forever profiles, sorted by Russian class/spec labels. This is partial coverage, not a complete rotation auditor: observed effect gaps and proc expiry do not establish resource readiness or lost DPS. Unsealed Wrath retains its detailed seal, priority and enchant checks; Holy Shock does not inherit them. See [rule coverage, sources, limitations and contribution requirements](docs/mentor.md).
+
+Build and consumable comparisons use the selected specialization's cached Top 20. Talent samples are deduplicated and common choices use similar builds. Enchant data stays unknown when missing; Retri-specific recommendations never apply to other classes. The interface hides empty finding sections and has no manual feedback buttons. Data comes from the existing public cache without WCL API calls or quota changes. The mentor interface currently uses Russian. Local `lab/` experiments and evidence files are not shipped.
 
 Top equipment enchants are merged from the exact fight details, matching actor, item and inventory slot. Historical snapshots are enriched from existing report cache first, then up to four additional report references per collector run within the Top 20 quota bucket. Missing fields remain unknown.

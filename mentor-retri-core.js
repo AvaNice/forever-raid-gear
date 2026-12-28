@@ -46,7 +46,7 @@ globalThis.RetriAudit=(()=>{
    if(sealKnown&&!seals.size&&e.source===p.actorID&&e.ability===1&&['damage','miss'].includes(e.type))unsealedSwings.push(e.time);
   }
   const totalDamage=[...abilities.values()].reduce((s,a)=>s+a.damage,0);
-  return {complete:packet.status==='available',alive,aliveMs,aliveFraction:aliveMs===null?null:aliveMs/fight.durationMs,abilities:[...abilities.values()],families,totalDamage,offense:offense.sort((a,b)=>a-b),events,guide:{sealObserved,unsealedSwings},sealAudit:globalThis.SealRules?.analyze(packet,fight,p,spellNames)??null};
+  return {complete:packet.status==='available',alive,aliveMs,aliveFraction:aliveMs===null?null:aliveMs/fight.durationMs,abilities:[...abilities.values()],families,totalDamage,offense:offense.sort((a,b)=>a-b),events,guide:{sealObserved,unsealedSwings},sealAudit:ret(p)?globalThis.SealRules?.analyze(packet,fight,p,spellNames)??null:null};
  }
  function gaps(metrics,fight,p,threshold=8000){
   if(metrics?.pauses)return metrics.pauses;

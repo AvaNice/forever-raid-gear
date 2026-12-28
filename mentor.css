@@ -22,9 +22,6 @@
 #mentorView h3{font-size:17px;margin:0 0 10px}
 #mentorView p{font-size:13px;line-height:1.6;margin:8px 0 12px}
 #mentorView .tag{font-size:11px;color:var(--muted);border:0;background:transparent;padding:0;display:block;margin-bottom:10px}
-#mentorView .feedback{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
-#mentorView .feedback button{font-size:12px;padding:7px 10px}
-#mentorView .feedback button.active{color:var(--bg);background:var(--accent)}
 #mentorView .evidence{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
 #mentorView .evidence small{display:block;color:var(--muted);margin-top:5px}
 #mentorView .table-scroll{overflow:auto}

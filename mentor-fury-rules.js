@@ -12,9 +12,9 @@ globalThis.FuryRules=(()=>{
  // rage cost between ranks, are checked. Execute/utility downranking is excluded.
  const ladders=[{name:'Bloodthirst',ids:[23881,23892,23893,23894]},{name:'Heroic Strike',ids:[78,284,285,1608,11564,11565,11566,11567]},{name:'Overpower',ids:[7384,7887,11584,11585]}];
  const normalize=s=>String(s??'').replace(/\s*\(Rank \d+\)$/i,'').trim().toLowerCase();
- function analyze(packet,fight,p,names={}){
+ function analyze(packet,fight,p,names={},options={}){
   const out={version:VERSION,profile:'fury-warrior',source,complete:false,rules:definitions.map(d=>({...d,opportunities:0,incidents:[]})),idle:[],limits:['Текущая ярость, GCD и доступность цели не восстановлены. Проверки отдельных задержек и приоритета выключены.','Отсутствие баффа подтверждается на персонаже; ответственный за его поддержание не устанавливается.'],coverage:{shoutObserved:false,coreEligible:false,rankEligible:false}};
-  if(p.className!=='Warrior'||p.specName!=='Fury'||packet?.status!=='available'||!Array.isArray(packet.events)||!Number.isFinite(p.actorID))return out;
+  if(p.className!=='Warrior'||!(p.specName==='Fury'||options.shoutOnly&&p.specName==='Arms')||packet?.status!=='available'||!Array.isArray(packet.events)||!Number.isFinite(p.actorID))return out;
   if(packet.fightID!==undefined&&packet.fightID!==fight.id||packet.reportCode&&fight.reportCode&&packet.reportCode!==fight.reportCode||packet.endTime!==undefined&&fight.endTime!==undefined&&packet.endTime!==fight.endTime)return out;
   const rules=new Map(out.rules.map(r=>[r.id,r])),labels=new Map([...(fight.masterData?.abilities??[]),...(packet.abilities??[])].map(a=>[a.gameID,a.name]));
   const name=id=>normalize(names[id]?.en??labels.get(id)),actors=new Map([...(fight.masterData?.actors??[]),...(packet.actors??[])].map(a=>[a.id,a]));
@@ -45,6 +45,7 @@ globalThis.FuryRules=(()=>{
   }
   // A non-boss swing breaks a cluster, but is never evidence for a raid boss.
   if(missing)closeShout(fight.durationMs);
+  if(options.shoutOnly){out.rules=[shout];out.complete=true;return out;}
   const full=p.buildView?.status==='complete'&&!p.buildView.unresolved?.length;
   const ranks=Object.assign({},...(p.buildView?.trees??[]).map(t=>t.ranks??{}));
   const tanking=casts.some(e=>['taunt','mocking blow','challenging shout','defensive stance','shield block'].includes(name(e.abilityID)))||(packet.initialAuras??[]).some(a=>a.actorID===p.actorID&&a.abilityID===71);
@@ -69,6 +70,7 @@ globalThis.FuryRules=(()=>{
   }
   out.complete=true;return out;
  }
- return {VERSION,source,definitions,ladders,analyze};
+ const analyzeBattleShout=(packet,fight,p,names={})=>analyze(packet,fight,p,names,{shoutOnly:true});
+ return {VERSION,source,definitions,ladders,analyze,analyzeBattleShout};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.FuryRules;

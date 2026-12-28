@@ -1,12 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 require('./mentor-fury-rules.js');
+require('./mentor-arms-rules.js');
 const specs=require('./mentor-spec-rules.js'),analysis=require('./mentor-spec-analysis.js'),core=require('./mentor-retri-core.js');
 const names={1:{en:'Melee'},10:{en:'Slice and Dice'},11:{en:'Sinister Strike'},12:{en:'Backstab'},13:{en:'Flash Heal'},14:{en:'Fingers of Frost'},15:{en:'Missile Barrage'},16:{en:'Arcane Blast'},17:{en:'Arcane Missiles'},18:{en:'Auto Shot'},19:{en:'Arcane Shot'},20:{en:'Multi-Shot'}};
 const fight={id:1,reportCode:'TestReport',durationMs:40000,endTime:40000,name:'Boss',masterData:{actors:[{id:2,type:'NPC',subType:'Boss',name:'Boss'},{id:3,type:'NPC',subType:'Boss',name:'Boss'},{id:4,type:'Player',name:'Other'}]}};
 const player={actorID:1,className:'Rogue',specName:'Combat'};
 const packet=events=>({status:'available',events});
 const gapEvents=()=>[[1000,'removebuff',1,1,10],[2000,'cast',1,2,11],[4000,'damage',1,2,1,10],[6500,'cast',1,2,11],[9000,'applybuff',1,1,10]];
-const incidents=(events,p=player)=>analysis.analyze(packet(events),fight,p,names).rules.flatMap(r=>r.incidents);
+const incidents=(events,p=player)=>{const profile=specs.get(p.className,p.specName);return analysis.analyze(packet(events),fight,p,names,{...profile,rules:profile.rules.map(r=>({...r,sustained:false,minMs:r.type==='aura-gap'?6000:r.minMs}))}).rules.flatMap(r=>r.incidents);};
 
 test('All 20 DPS specs have separate Forever profiles, explicit limits and no tank/healer profile',()=>{
  assert.equal(specs.profiles.length,20);assert.equal(new Set(specs.profiles.map(p=>p.className+':'+p.specName)).size,20);
@@ -16,11 +17,13 @@ test('All 20 DPS specs have separate Forever profiles, explicit limits and no ta
  assert.notDeepEqual(specs.get('Druid','Balance').rules,specs.get('Druid','Feral').rules);
 });
 for(const profile of specs.profiles.filter(p=>!p.specialized))for(const rule of profile.rules)test(profile.className+'/'+profile.specName+' independently handles '+rule.id,()=>{
- const p={actorID:1,className:profile.className,specName:profile.specName},n={100:{en:rule.effect},101:{en:profile.attacks[0]}};
- const filler=[[2000,'cast',1,2,101],[4500,'cast',1,2,101],[7000,'cast',1,2,101]];
- const events=rule.type==='aura-gap'?[[1000,rule.self?'removebuff':'removedebuff',1,rule.self?1:2,100],...filler,[9000,rule.self?'applybuff':'applydebuff',1,rule.self?1:2,100]]:rule.type==='proc-expired'?[[1000,'applybuff',1,1,100],...filler,[9000,'removebuff',1,1,100]]:[[1000,'damage',1,2,100,50],[3000,'cast',1,2,101],[6000,'cast',1,2,101],[9000,'cast',1,2,101],[12000,'damage',1,2,100,50]];
- const output=analysis.analyze(packet(events),fight,p,n);assert.equal(output.rules.find(r=>r.id===rule.id).incidents.length,1);
- assert.equal(analysis.analyze({...packet(events),status:'partial'},fight,p,n).rules.length,0);
+ const p={actorID:1,className:profile.className,specName:profile.specName},n={100:{en:rule.effect},101:{en:profile.attacks[0]}};let events;
+ if(rule.type==='aura-gap'){const end=(rule.minMs??10000)+6000;events=[[1000,rule.self?'removebuff':'removedebuff',1,rule.self?1:2,100],...Array.from({length:Math.floor((end-2000)/2000)},(_,i)=>[2000+i*2000,'cast',1,2,101]),[end,rule.self?'applybuff':'applydebuff',1,rule.self?1:2,100]];}
+ else if(rule.type==='early-refresh')events=[[1000,'applydebuff',1,2,100],[4000,'cast',1,2,100],[4001,'refreshdebuff',1,2,100]];
+ else if(rule.type==='shot-gap')events=[[1000,'damage',1,2,100,50],[3000,'cast',1,2,101],[6000,'cast',1,2,101],[9000,'cast',1,2,101],[12000,'damage',1,2,100,50]];
+ else events=[[1000,'applybuff',1,1,100],[2000,'cast',1,2,101],[4500,'cast',1,2,101],[7000,'cast',1,2,101],[9000,rule.type==='proc-overwrite'?'refreshbuff':'removebuff',1,1,100]];
+ const f={...fight,durationMs:120000,endTime:120000};const output=analysis.analyze(packet(events),f,p,n);assert.equal(output.rules.find(r=>r.id===rule.id).incidents.length,1);
+ assert.equal(analysis.analyze({...packet(events),status:'partial'},f,p,n).rules.length,0);
 });
 test('Aura gap requires both explicit boundaries and continuing personal offense',()=>{
  assert.equal(incidents(gapEvents()).length,1);

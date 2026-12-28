@@ -18,7 +18,7 @@
 | Маг · Тайная магия | Истёк «Заградительный обстрел» без «Чародейских стрел» | [Method 2026-12-02](https://www.method.gg/wow-forever/class-guides/arcane-mage/rotation-and-playstyle) |
 | Охотник · Выживание | Истёк Expose Prey без Mongoose Bite | [Method 2026-11-29](https://www.method.gg/wow-forever/class-guides/survival-hunter/rotation-and-playstyle) |
 | Охотник · Повелитель зверей | Разрывы автовыстрела | [Method 2026-11-29](https://www.method.gg/wow-forever/class-guides/beast-mastery-hunter/rotation-and-playstyle) |
-| Охотник · Стрельба | Разрывы автовыстрела | [Method 2026-11-29](https://www.method.gg/wow-forever/class-guides/marksmanship-hunter/rotation-and-playstyle) |
+| Охотник · Стрельба | Автовыстрел, метка/аура, полные пропуски основных выстрелов, младшие ранги | [Method 2026-11-29](https://www.method.gg/wow-forever/class-guides/marksmanship-hunter/rotation-and-playstyle) |
 | Паладин · Воздаяние | Печати, наблюдаемый приоритет Unsealed Wrath; другие варианты — только общий слой | [Method 2026-11-09](https://www.method.gg/wow-forever/class-guides/retribution-paladin/rotation-and-playstyle) |
 | Разбойник · Бой | Разрывы «Мясорубки» | [Method 2026-12-10](https://www.method.gg/wow-forever/class-guides/combat-rogue/rotation-and-playstyle) |
 | Разбойник · Ликвидация | Разрывы «Мясорубки» | [Method 2026-12-10](https://www.method.gg/wow-forever/class-guides/assassination-rogue/rotation-and-playstyle) |
@@ -65,3 +65,5 @@
 Подробные условия первого базового набора фури и проверенные примеры I SHO: [mentor-fury.md](mentor-fury.md).
 
 Отдельные правила баланса, исключения и реальные примеры: [mentor-balance.md](mentor-balance.md).
+
+Первый отдельный набор ММ, общий КД Aimed/Multi и гильдейские примеры: [mentor-mm.md](mentor-mm.md).

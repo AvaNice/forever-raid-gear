@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const core=require('./mentor-retri-core.js'),enchants=require('./mentor-enchant-review.js'),display=require('./enchant-display.js'),rotation=require('./mentor-rotation-rules.js');
 require('./mentor-fury-rules.js');
 require('./mentor-arms-rules.js');
-require('./mentor-balance-rules.js');
+require('./mentor-balance-rules.js');require('./mentor-mm-rules.js');
 require('./mentor-spec-rules.js');
 const selection=require('./mentor-selection.js');
 test('A player with two recorded specializations remains selectable in both',()=>{const p={name:'A',className:'Paladin',specName:'Holy'};const rows=selection.players([{players:[p,{...p,specName:'Retribution'},p]}],p=>p.name);assert.equal(rows.length,2);assert.ok(rows.some(p=>p.specName==='Holy'));assert.ok(rows.some(p=>p.specName==='Retribution'));});

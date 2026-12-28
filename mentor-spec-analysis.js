@@ -33,7 +33,7 @@ globalThis.MentorAnalysis=(()=>{
    if(unique[0]-start>4000||end-unique.at(-1)>4000||unique.some((t,i)=>i>0&&t-unique[i-1]>4000))return null;
    return {events:hits,actions:unique.length};
   }
-  for(const definition of profile.rules.filter(d=>d.type!=='arms-basic')){
+  for(const definition of profile.rules.filter(d=>!['arms-basic','mm-basic'].includes(d.type))){
    const rule={...definition,opportunities:0,incidents:[]},effect=canonical(definition.effect),shared=profile.sharedEffects?.map(canonical).includes(effect);
    const matching=e=>name(e.abilityID)===effect&&(definition.self?e.target===player.actorID:boss(e.target)&&(shared||own(e)));
    if(definition.type==='aura-gap'&&definition.sustained){
@@ -119,6 +119,7 @@ globalThis.MentorAnalysis=(()=>{
   }
   if(!profile.specialized)result.rules.push(idle);result.idle=idle.incidents;result.complete=true;
   if(profile.specialized==='arms-basic'&&globalThis.ArmsRules){const extra=ArmsRules.analyze(packet,fight,player,names);result.rules.push(...extra.rules);result.coverage=extra.coverage;result.version=extra.version;if(globalThis.FuryRules){const shout=FuryRules.analyzeBattleShout(packet,fight,player,names).rules.find(r=>r.id==='fury-shout-gap');if(shout){const at=result.rules.findIndex(r=>r.id==='gap-battle-shout');result.rules[at]={...shout,id:'gap-battle-shout',label:'Атаки без «Боевого крика»'};}}}
+  if(profile.specialized==='mm-basic'&&globalThis.MarksmanshipRules){const extra=MarksmanshipRules.analyze(packet,fight,player,names);result.rules.push(...extra.rules);result.version=extra.version;}
   return result;
  }
  function groups(records){

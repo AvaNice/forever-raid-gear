@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const ctx=vm.createContext({URLSearchParams});for(const file of ['guild-battle.js','guild-raid-review.js','guild-mechanic-view.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);const View=ctx.GuildMechanicView;
+const ctx=vm.createContext({URLSearchParams});for(const file of ['guild-battle.js','guild-raid-review.js','guild-lockouts.js','guild-mechanic-view.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);const View=ctx.GuildMechanicView;
 const key=(boss,name)=>JSON.stringify([boss,name]),fanKey=key('Sonya Darkhallow','Fan of Knives'),curseKey=key('Kathris the Haunted','Tortured Mind');
 const p=(actorID=1,key='one')=>({actorID,key,name:key==='one'?'<Player>':'Other',server:'PvP',className:'Mage'});
 const fan=(timeMs=1000,extra={})=>({ruleID:'targets:Fan of Knives',mechanic:'Fan of Knives',kind:'target-limit',timeMs,endMs:timeMs+15000,allowedTargets:1,actualTargets:2,extraTargets:1,totalDamage:300,directDamage:100,bleedDamage:200,damageEventIDs:[0,1],victims:[{actorID:1,damage:100,directDamage:40,bleedDamage:60},{actorID:2,damage:200,directDamage:60,bleedDamage:140}],...extra});
@@ -26,7 +26,26 @@ test('Deep links preserve selected mechanic, exact application and wipe context 
 test('Player summary maps stable identities across report actor IDs and does not blame eligible dispellers',()=>{
  const a=fight(),b=fight('Kathris the Haunted',{reportCode:'def',id:18,players:[p(21),p(22,'two')]}),c=fight('Sonya Darkhallow',{reportCode:'ghi',id:15});b.mechanicReview={...b.mechanicReview,episodes:[curse({carrierActorID:21,eligibleDispellers:[{actorID:22}],damageEventIDs:[0]})],damageEvents:[{id:0,actorID:21,amount:100}]};c.mechanicReview={...c.mechanicReview,episodes:[fan(1000,{context:'raid-loss'})]};a.deaths=[{actorID:1,timeMs:20000,status:'review'}];
  const m=View.playerModel([a,a,b,c],'one');assert.equal(m.checked,3);assert.equal(m.involved,2);assert.equal(m.affectedFights,2);assert.equal(m.damage,200);assert.equal(m.missed,1);assert.equal(m.early,1);const other=View.playerModel([b],'two');assert.equal(other.involved,0);assert.equal(other.missed,0);
- const html=View.playerSummary([a,b],'one');assert.ok(html.includes('<h3>Механики</h3>'));assert.match(html,/Бои с механиками для разбора/);assert.doesNotMatch(html,/Пропущенные эффекты на игроке|Получено урона механик/);assert.match(html,/Разобрать применение/);assert.match(html,/не назначает виновного/);
+ const html=View.playerSummary([a,b],'one',a.date);assert.doesNotMatch(html,/<h3>/);assert.match(html,/Бои с механиками для разбора/);assert.doesNotMatch(html,/Пропущенные эффекты на игроке|Получено урона механик/);assert.match(html,/>Разбор<\/a>/);assert.match(html,/не назначает виновного/);
+});
+test('What to Improve includes the current and previous lockouts and links to each fight week',()=>{
+ const now=Date.parse('2026-12-27T12:00:00Z'),start=Date.parse('2026-12-16T04:00:00Z'),reset=Date.parse('2026-12-23T04:00:00Z'),end=Date.parse('2026-12-30T04:00:00Z');
+ const fights=[fight(undefined,{id:11,date:start-1}),fight(undefined,{id:12,date:start}),fight(undefined,{id:13,date:reset}),fight(undefined,{id:14,date:end})];
+ const html=View.playerSummary(fights,'one',now);
+ assert.match(html,/Данные за два последних КД: текущее и предыдущее/);
+ assert.match(html,/Проверено боёв: 2/);
+ assert.match(html,/lockout=2026-12-16/);
+ assert.match(html,/lockout=2026-12-23/);
+ const links=[...html.matchAll(/href="([^\"]+)">Разбор<\/a>/g)].map(match=>match[1].replaceAll('&amp;','&'));
+ assert.equal(links.length,2);
+ for(const [index,link] of links.entries()){
+  assert.match(link,/#\/guild\/players\/%3Cplayer%3E\?/);
+  const params=new URLSearchParams(link.split('?')[1]);
+  assert.equal(params.get('profileTab'),'history');
+  assert.equal(params.get('fight'),'abc:'+(index+12));
+  assert.equal(params.get('lockout'),index===0?'2026-12-16':'2026-12-23');
+ }
+ assert.doesNotMatch(html,/lockout=2026-12-(09|30)/);
 });
 test('Player damage is deduplicated across overlapping rules while source and possible carrier remain distinct roles',()=>{
  const f=fight();f.mechanicReview.episodes=[fan(),fan(2000,{ruleID:'other',mechanic:'Other'}),{...fan(3000),kind:'spill',confidence:'source',carrierActorID:1,victims:[{actorID:2,damage:200}],damageEventIDs:[1]}];const m=View.playerModel([f],'one');assert.equal(m.damage,100);assert.equal(m.affectedFights,1);assert.ok(m.groups.some(g=>g.cases.some(c=>c.role==='Источник побочного урона')));

@@ -7,7 +7,82 @@ test('Consumable popularity counts players once and separates active buffs from 
 
 test('Compact build uses shared real talent catalog without losing ranks',()=>{context.TalentView.configure({Mage:[{name:'Fire',nodes:[{definitionID:5,name:'Real talent',maxPoints:5,row:0,col:0}]}]});const html=context.TalentView.render({className:'Mage',buildView:{status:'complete',totalPoints:3,trees:[{name:'Fire',points:3,ranks:{5:3}}]}});assert.match(html,/3\/5/);assert.match(html,/Real talent/);assert.match(html,/Огонь/);});
 
-test('Selected player consumables distinguish pull effects from casts and escape names',()=>{const p={rank:1,consumables:{status:'available',effects:[{name:'<Flask>',observedBuff:true,activeAtStart:true,casts:0,itemID:1},{name:'Potion',casts:2,itemID:2}]}};const html=context.ConsumeView.player(p);assert.match(html,/На старте боя/);assert.match(html,/Применения в бою/);assert.match(html,/×2/);assert.match(html,/&lt;Flask&gt;/);assert.ok(!html.includes('<Flask>'));assert.ok(!context.ConsumeView.render([p]).includes('Данные доступны'));assert.match(context.ConsumeView.player({rank:21}),/топ‑20/);});
+test('Selected player consumables distinguish pull effects from casts and escape names',()=>{const p={rank:1,consumables:{status:'available',effects:[{name:'<Flask>',observedBuff:true,activeAtStart:true,casts:0,itemID:1},{name:'Potion',casts:2,itemID:2}]}};const html=context.ConsumeView.player(p);assert.match(html,/<div class="player-consume-columns"><div class="player-consume-group"><h4>На старте боя<\/h4>[\s\S]*?<div class="player-consume-group"><h4>Применения в бою<\/h4>/);assert.match(html,/×2/);assert.match(html,/&lt;Flask&gt;/);assert.ok(!html.includes('<Flask>'));assert.ok(!context.ConsumeView.render([p]).includes('Данные доступны'));assert.match(context.ConsumeView.player({rank:21}),/топ‑20/);});
+
+test('Raid consumables cover every roster spec and every alternative points to a catalog item',()=>{
+ const {items,choices,profiles,specs}=require('./raid-consumables.js');
+ const ids=new Set(items.map(item=>item.itemID));
+ assert.equal(Object.keys(specs).length,9);
+ assert.equal(Object.values(specs).reduce((total,entries)=>total+Object.keys(entries).length,0),28);
+ assert.equal(ids.size,items.length);
+ for(const options of Object.values(choices)){
+  for(const id of [options.preferred,...(options.equal??[]),...(options.lower??[]),...(options.equalLower??[]).flat(),...(options.inNaturalRaids??[]),...(options.situational??[])])assert.ok(ids.has(id),String(id));
+ }
+ for(const entries of Object.values(specs))for(const spec of Object.values(entries)){
+  const profile=profiles[spec.profile];
+  for(const name of [spec.flask??profile.flask,...profile.elixirs,...profile.extras,...(spec.elixirs??[]),...(spec.extras??[])])assert.ok(choices[name],name);
+ }
+});
+
+
+test('The selected fight restores missing consumable casts without double-counting or showing another player’s items',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/raid-consumables.js','utf8'),context);
+ const player={actorID:8,rank:1,consumables:{status:'available',castsAvailable:true,effects:[
+  {spellID:17531,itemID:13444,name:'Major Mana Potion',category:'potion',casts:2}
+ ]}};
+ const packet={status:'available',events:[
+  [10,'cast',8,8,1231578],[20,'begincast',8,8,1231578],[30,'cast',7,8,1231578],
+  [40,'heal',8,8,1231578],[50,'cast',8,8,17531],[60,'cast',8,8,17531],[70,'cast',8,8,42],
+  [80,'cast',7,7,27869]
+ ]};
+ const updated=context.ConsumeView.withFightConsumables(player,packet);
+ const html=context.ConsumeView.player(updated);
+ assert.deepEqual(Array.from(updated.consumables.effects,e=>[e.itemID,e.casts]),[[13444,2],[241650,1]]);
+ assert.match(html,/Major Discolored Healing Potion/);
+ assert.doesNotMatch(html,/Dark Rune/);
+ assert.equal(player.consumables.effects.length,1);
+ assert.equal(context.ConsumeView.withFightConsumables(updated,packet),updated);
+ assert.match(context.ConsumeView.player(context.ConsumeView.withFightConsumables({actorID:8,rank:1},packet)),/Major Discolored Healing Potion/);
+});
+
+
+test('The consumable hint uses compatible choices and respects recorded buffs and casts',()=>{
+ const p={className:'Druid',specName:'Restoration',actorID:8,rank:1,consumables:{status:'available',castsAvailable:true,effects:[
+  {spellID:1249927,name:'Well Fed',category:'food',observedBuff:true,activeAtStart:true},
+  {spellID:1250941,itemID:250338,name:'Elixir of Sages',category:'elixir',observedBuff:true,activeAtStart:true},
+  {spellID:17531,itemID:13444,name:'Major Mana Potion',category:'potion',casts:1}
+ ]}};
+ const packet={status:'available',initialAuras:[
+  {actorID:8,abilityID:1250948},{actorID:8,abilityID:23028},{actorID:7,abilityID:1250926}
+ ],abilities:[{gameID:23028,name:'Arcane Brilliance (Rank 1)'}],events:[[100,'applybuff',8,7,1250926]]};
+ const updated=context.ConsumeView.withFightConsumables(p,packet);
+ const html=context.ConsumeView.player(updated,20,{zoneID:3002,packet});
+ assert.match(html,/Greater Mageblood Elixir/);
+ const hint=html.split('class="player-consume-hint"')[1];
+ assert.match(hint,/class="player-consume-missing".*inv_potion_150\.jpg.*Greater Cleric&#39;s Elixir/);
+ assert.match(hint,/Flask of Distilled Wisdom/);
+ assert.match(hint,/class="player-consume-context".*Лекарь.*Druid.*Restoration/);
+ assert.match(hint,/Dark Rune/);
+ assert.doesNotMatch(hint,/Greater Mageblood Elixir|Sage&#39;s Tea|Elixir of the Whale|Elixir of Greater Intellect|Elixir of Cunning|Major Mana Potion/);
+ const partial=context.ConsumeView.player({...p,consumables:{...p.consumables,castsAvailable:false}},20);
+ assert.doesNotMatch(partial.split('class="player-consume-hint"')[1],/Dark Rune/);
+});
+
+
+test('Temporary weapon oils in fight gear are shown without inventing a cast or recommending the same coating',()=>{
+ const player={className:'Druid',specName:'Restoration',rank:1,
+  equipment:{weapon:[{enchants:[{kind:'temporary',id:2625}]}],offhand:[{enchants:[{kind:'permanent',id:2627,name:'Wizard Oil'}]}]},
+  consumables:{status:'available',castsAvailable:true,effects:[]}};
+ const html=context.ConsumeView.player(player);
+ const gear=html.split('class="player-consume-hint"')[0];
+ assert.match(gear,/Покрытия оружия из экипировки боя<\/h4><div class="player-consume-columns">.*Lesser Mana Oil.*Правая рука/);
+ assert.doesNotMatch(gear,/Wizard Oil|Применения в бою|×1/);
+ assert.doesNotMatch(html.split('class="player-consume-hint"')[1],/Lesser Mana Oil/);
+ assert.match(context.ConsumeView.player({...player,consumables:undefined}),/Lesser Mana Oil/);
+ const lower={...player,equipment:{weapon:[{enchants:[{kind:'temporary',id:2624}]}]}};
+ assert.match(context.ConsumeView.player(lower),/Minor Mana Oil.*class="player-consume-upgrade".*Lesser Mana Oil/);
+ assert.doesNotMatch(gear,/class="player-consume-upgrade"/);
+});
 
 test('Profile builds render all three trees, including the tree with no chosen talents',()=>{
  const trees=['Elemental','Enhancement','Restoration'].map((name,i)=>({

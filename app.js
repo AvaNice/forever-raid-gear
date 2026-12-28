@@ -211,7 +211,7 @@ function renderDetail(){
   }
   const p=roster[state.player];
   const panelTabs=`<div class="player-panel-tabs"><button data-player-panel="gear" aria-pressed="${state.playerPanel==='gear'}" class="${state.playerPanel==='gear'?'active':''}">Экипировка</button><button data-player-panel="talents" aria-pressed="${state.playerPanel==='talents'}" class="${state.playerPanel==='talents'?'active':''}">Таланты</button><button data-player-panel="compare" aria-pressed="${state.playerPanel==='compare'}" class="${state.playerPanel==='compare'?'active':''}">Сравнить</button></div>`;
-  $('inspector').innerHTML=panelTabs+(state.playerPanel==='compare'?compareGear(p):state.playerPanel==='talents'?playerHeader(p)+(typeof TalentView!=='undefined'?TalentView.render(p,state.talentTree):'<div class="empty-state">Таланты ещё не загружены.</div>'):paperdoll(p)+(typeof ConsumeView!=='undefined'?ConsumeView.player(p,liveDataset?.limits?.consumables??20):''));
+  $('inspector').innerHTML=panelTabs+(state.playerPanel==='compare'?compareGear(p):state.playerPanel==='talents'?playerHeader(p)+(typeof TalentView!=='undefined'?TalentView.render(p,state.talentTree):'<div class="empty-state">Таланты ещё не загружены.</div>'):paperdoll(p)+(typeof ConsumeView!=='undefined'?ConsumeView.player({...p,specName:realSnapshot()?.specName??p.specName},liveDataset?.limits?.consumables??20,{zoneID:raids[state.raid].zone}):''));
   $('inspector').querySelectorAll('[data-top-player]').forEach(select=>select.onchange=()=>{
     const rank=Number(select.value);
     if(select.dataset.topPlayer==='B'){state.peer=rank;renderDetail();return;}

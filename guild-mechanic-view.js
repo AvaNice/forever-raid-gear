@@ -31,7 +31,7 @@ globalThis.GuildMechanicView=(()=>{
   return {definition:d,fights:relevant.length,pending,entries,scored,problems,contextual,visible:scored.filter(c=>showAll||c.problem),confirmed:problems.filter(c=>c.certainty==='confirmed').length,review:problems.filter(c=>c.certainty==='review').length,extraTargets:problems.reduce((n,c)=>n+(c.episode.extraTargets??0),0),problemDamage:problems.reduce((n,c)=>n+(c.episode.totalDamage??0),0)};
  }
  function mechanicURL(f,e,lockout){const params=new URLSearchParams({boss:f.name,mechanic:JSON.stringify([f.name,e.mechanic]),case:caseKey(f,e)});if(e.context)params.set('context','1');if(lockout)params.set('lockout',lockout);return '#/guild/fights/'+encodeURIComponent(f.reportCode)+'?'+params;}
- function playerURL(f,p,lockout){return '#/guild/players/'+encodeURIComponent(p.name.toLocaleLowerCase())+'?'+new URLSearchParams({realm:(p.server??'pvp').toLocaleLowerCase(),boss:f.name,fight:f.reportCode+':'+f.id,result:'all',...(lockout?{lockout}:{}),...(f.zoneID?{raid:String(f.zoneID)}:{})});}
+ function playerURL(f,p,lockout){return '#/guild/players/'+encodeURIComponent(p.name.toLocaleLowerCase())+'?'+new URLSearchParams({realm:(p.server??'pvp').toLocaleLowerCase(),boss:f.name,fight:f.reportCode+':'+f.id,profileTab:'history',result:'all',...(lockout?{lockout}:{}),...(f.zoneID?{raid:String(f.zoneID)}:{})});}
  function participants(f,e){return names(f,e).map(esc).join(', ');}
  function evidence(c){
   const f=c.fight,e=c.episode;
@@ -62,17 +62,19 @@ globalThis.GuildMechanicView=(()=>{
     if(!victim&&!source&&!possible&&!delayed)continue;
     const role=delayed?'Эффект на игроке':source?'Источник побочного урона':possible?'Возможный носитель':'Получил урон';
     const key=JSON.stringify([f.name,e.mechanic]),g=groups.get(key)??{key,boss:f.name,name:e.mechanic,cases:[],damage:new Map()};groups.set(key,g);
-    g.cases.push({key:caseKey(f,e),fight:f,episode:e,role});involved++;affectedFights.add(fightKey);
+    g.cases.push({key:caseKey(f,e),fight:f,player:p,episode:e,role});involved++;affectedFights.add(fightKey);
     if(delayed&&e.dispelOutcome==='missed-confirmed')missed++;
     for(const id of e.damageEventIDs??[]){const hit=events.get(id);if(hit?.actorID!==p.actorID)continue;const k=fightKey+':'+id;damage.set(k,hit.amount);g.damage.set(k,hit.amount);}
    }
   }
   return {checked,pending,early,involved,affectedFights:affectedFights.size,missed,damage:[...damage.values()].reduce((a,b)=>a+b,0),groups:[...groups.values()].map(g=>({...g,damage:[...g.damage.values()].reduce((a,b)=>a+b,0)})).sort((a,b)=>b.cases.length-a.cases.length||b.damage-a.damage)};
  }
- function playerSummary(fights,key,lockout){
-  const m=playerModel(fights,key);
-  const group=g=>`<details class="player-mechanic-group"><summary><strong>${esc(g.boss)} · ${esc(g.name)}</strong><span>Эпизодов: ${g.cases.length} · ${num(g.damage)} урона</span></summary><div>${g.cases.map(c=>`<p><span>${new Date(c.fight.date).toLocaleDateString(globalThis.I18n?.locale??'ru-RU',{day:'2-digit',month:'2-digit'})} · ${time(c.episode.timeMs)}</span> · ${esc(c.role)} · <a href="${esc(mechanicURL(c.fight,c.episode,lockout))}">Разобрать применение →</a> · <a href="${esc(GuildBattle.mechanicLink(c.fight,c.episode))}" target="_blank" rel="noopener">Лог ↗</a></p>`).join('')}</div></details>`;
-  return `<section class="player-mechanics-summary"><h3>Механики</h3><p class="description">По выбранному периоду · проверено боёв: ${m.checked}${m.pending?' · ещё загружается: '+m.pending:''}</p><div class="mechanic-kpis"><div><span>Бои с механиками для разбора</span><strong>${m.affectedFights}</strong></div><div><span>Ранние смерти</span><strong>${m.early}</strong></div></div>${m.groups.length?m.groups.slice(0,5).map(group).join('')+(m.groups.length>5?`<details class="player-more-mechanics"><summary>Остальные механики · ${m.groups.length-5}</summary>${m.groups.slice(5).map(group).join('')}</details>`:''):'<p class="description">Эпизодов по загруженным правилам не найдено.</p>'}<p class="description">Участие в эпизоде не назначает виновного.</p></section>`;
+ function playerSummary(fights,key,now=Date.now()){
+  const {start}=GuildLockouts.period('previous',now);
+  const {end}=GuildLockouts.period('current',now);
+  const m=playerModel(fights.filter(fight=>fight.date>=start&&fight.date<end),key);
+  const group=g=>`<details class="player-mechanic-group"><summary><strong>${esc(g.boss)} · ${esc(g.name)}</strong><span>Эпизодов: ${g.cases.length} · ${num(g.damage)} урона</span></summary><div>${g.cases.map(c=>`<p><span>${new Date(c.fight.date).toLocaleDateString(globalThis.I18n?.locale??'ru-RU',{day:'2-digit',month:'2-digit'})} · ${time(c.episode.timeMs)}</span> · ${esc(c.role)} · <a href="${esc(playerURL(c.fight,c.player,GuildLockouts.id(c.fight.date)))}">Разбор</a> · <a href="${esc(GuildBattle.mechanicLink(c.fight,c.episode))}" target="_blank" rel="noopener">Лог ↗</a></p>`).join('')}</div></details>`;
+  return `<section class="player-mechanics-summary"><p class="description">Данные за два последних КД: текущее и предыдущее.</p><p class="description">Проверено боёв: ${m.checked}${m.pending?' · ещё загружается: '+m.pending:''}</p><div class="mechanic-kpis"><div><span>Бои с механиками для разбора</span><strong>${m.affectedFights}</strong></div><div><span>Ранние смерти</span><strong>${m.early}</strong></div></div>${m.groups.length?m.groups.slice(0,5).map(group).join('')+(m.groups.length>5?`<details class="player-more-mechanics"><summary>Остальные механики · ${m.groups.length-5}</summary>${m.groups.slice(5).map(group).join('')}</details>`:''):'<p class="description">Эпизодов по загруженным правилам не найдено.</p>'}<p class="description">Участие в эпизоде не назначает виновного.</p></section>`;
  }
  return {definition,ready,caseKey,model,mechanicURL,playerURL,render,overview,playerModel,playerSummary};
 })();

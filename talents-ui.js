@@ -30,12 +30,15 @@ globalThis.TalentView=(()=>{
   const index=Number.isInteger(selected)&&view.trees[selected]?selected:view.trees.reduce((best,t,i)=>t.points>view.trees[best].points?i:best,0);
   return `<div class="build-summary"><span>Билд из выбранного боя</span><strong>${view.totalPoints} очк.</strong></div><div class="talent-branches">${view.trees.map((t,i)=>`<button data-build-tree="${i}" class="${i===index?'active':''}" aria-pressed="${i===index}"><span>${esc(treeName(t))}</span><strong>${t.points}</strong></button>`).join('')}</div>${warning(view)}${renderTree(view.trees[index])}`;
  }
+ function renderTrees(view,prefix){
+  registerBuild(view,prefix);
+  return `<div class="guild-profile-talent-trees">${view.trees.map(tree=>`
+   <section class="guild-profile-talent-tree"><h4>${esc(treeName(tree))} <span>${tree.points}</span></h4>${renderTree(tree,prefix)}</section>`).join('')}</div>`;
+ }
  function renderAll(player){
   const view=expandBuild(player);
   if(!view||view.status==='unavailable'||view.trees?.length!==3)return '';
-  registerBuild(view);
-  return warning(view)+`<div class="guild-profile-talent-trees">${view.trees.map(tree=>`
-   <section class="guild-profile-talent-tree"><h4>${esc(treeName(tree))} <span>${tree.points}</span></h4>${renderTree(tree)}</section>`).join('')}</div>`;
+  return warning(view)+renderTrees(view,'fight-talent-');
  }
  const matchKey=name=>String(name??'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const treeKey=name=>({shadowmagic:'shadow',feralcombat:'feral'})[matchKey(name)]??matchKey(name);
@@ -56,12 +59,8 @@ globalThis.TalentView=(()=>{
    });
    return {name:tree.name,points:equipped?.points??0,nodes,unmatched:[...unmatched]};
   });
-  const prefix='blizzard-talent-';
-  registerBuild({trees},prefix);
   const unresolved=[...trees.flatMap(tree=>tree.unmatched),...[...remaining.values()].flatMap(tree=>tree.talents)];
-  return `<div class="guild-profile-talent-trees">${trees.map(tree=>`
-   <section class="guild-profile-talent-tree"><h4>${esc(treeName(tree))} <span>${tree.points}</span></h4>${renderTree(tree,prefix)}</section>`).join('')}</div>
-   ${unresolved.length?`<p class="build-warning">Таланты Blizzard без позиции в дереве: ${unresolved.map(t=>esc(t.name)+' ('+t.rank+')').join(', ')}</p>`:''}`;
+  return renderTrees({trees},'blizzard-talent-')+`${unresolved.length?`<p class="build-warning">Таланты Blizzard без позиции в дереве: ${unresolved.map(t=>esc(t.name)+' ('+t.rank+')').join(', ')}</p>`:''}`;
  }
  return {render,renderAll,renderBlizzard,configure(value){catalogs=value??{};}};
 })();

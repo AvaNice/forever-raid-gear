@@ -6,9 +6,16 @@ globalThis.CombatDetails=(()=>{
  const fields={damage:['name','damageTaken','dtps','hits','receivedHealing'],healing:['name','healingDone','hps','receivedHealing'],utility:['name','dispels','interrupts','steals']};
  const defaults={damage:'damageTaken',healing:'healingDone',utility:'dispels'};
  function summarize(packet,f){
-  const rows=new Map((f.players??[]).map(p=>[p.actorID,{...p,damageTaken:0,receivedHealing:0,healingDone:0,hits:0,dispels:0,interrupts:0,steals:0,unknownDamage:false,unknownReceived:false,unknownHealing:false,damageDetails:new Map(),healingDetails:new Map(),utilityDetails:new Map()}]));
+  const rows=new Map((f.players??[]).map(p=>[p.actorID,{...p,damageTaken:0,receivedHealing:0,healingDone:0,hits:0,dispels:0,interrupts:0,steals:0,damageActivityMs:0,healingActivityMs:0,unknownDamage:false,unknownReceived:false,unknownHealing:false,damageDetails:new Map(),healingDetails:new Map(),utilityDetails:new Map()}]));
   const add=(map,id,e)=>{let item=map.get(id);if(!item){item={abilityID:e.abilityID,extraAbilityID:e.extraAbilityID,sourceID:e.sourceID,targetID:e.targetID,type:e.type,amount:0,unknown:false,count:0,first:e.time};map.set(id,item);}item.count++;if(Number.isFinite(e.amount))item.amount+=Math.max(0,e.amount);else item.unknown=true;};
+  // Use short gaps between the player's output events as a fallback when the table has no active time.
+  const last=new Map();
   for(const tuple of packet.events){const e=BattleTimeline.decode(tuple),source=rows.get(e.sourceID),target=rows.get(e.targetID),amount=Number.isFinite(e.amount)?Math.max(0,e.amount):0;
+   if(source&&(e.type==='heal'||e.type==='damage')){
+    const key=e.sourceID+':'+e.type,previous=last.get(key),gap=e.time-previous;
+    if(gap>0&&gap<=10000)source[e.type==='heal'?'healingActivityMs':'damageActivityMs']+=gap;
+    last.set(key,e.time);
+   }
    if(e.type==='damage'&&target){target.damageTaken+=amount;target.hits++;target.unknownDamage||=!Number.isFinite(e.amount);add(target.damageDetails,e.sourceID+':'+e.abilityID,e);}
    if(e.type==='heal'){
     if(target){target.receivedHealing+=amount;target.unknownReceived||=!Number.isFinite(e.amount);}
@@ -18,6 +25,26 @@ globalThis.CombatDetails=(()=>{
   }
   for(const row of rows.values()){if(row.unknownDamage)row.damageTaken=null;if(row.unknownReceived)row.receivedHealing=null;if(row.unknownHealing)row.healingDone=null;row.dtps=packet.status==='available'&&f.durationMs>0&&row.damageTaken!==null?row.damageTaken*1000/f.durationMs:null;row.hps=packet.status==='available'&&f.durationMs>0&&row.healingDone!==null?row.healingDone*1000/f.durationMs:null;}
   return [...rows.values()];
+ }
+ function deathRecaps(packet,f,actorID){
+  const deaths=new Map((f.deaths??[]).filter(death=>death.actorID===actorID&&Number.isFinite(death.timeMs)).map(death=>[death.timeMs,death]));
+  const deathIndices=new Map(),incoming=[];
+  for(const [index,row] of (packet?.events??[]).entries()){
+   if(row[1]==='death'&&(row[3]??row[2])===actorID&&Number.isFinite(row[0])){
+    deathIndices.set(row[0],index);
+    if(!deaths.has(row[0]))deaths.set(row[0],{timeMs:row[0]});
+   }else if((row[1]==='damage'||row[1]==='heal')&&row[3]===actorID&&Number.isFinite(row[0])){
+    const event=BattleTimeline.decode(row);
+    if(event.amount===null||event.amount>0)incoming.push({...event,index});
+   }
+  }
+  const ordered=[...deaths.values()].sort((a,b)=>a.timeMs-b.timeMs);
+  return ordered.map((death,i)=>{
+   const previous=ordered[i-1]?.timeMs??-Infinity,endIndex=deathIndices.get(death.timeMs)??Infinity;
+   const recent=incoming.filter(event=>event.time>=Math.max(0,death.timeMs-8000)&&event.time>previous&&
+    (event.time<death.timeMs||(event.time===death.timeMs&&event.index<endIndex)));
+   return {death,events:recent.sort((a,b)=>a.time-b.time||a.index-b.index)};
+  });
  }
  function restore(key,params){for(const view of types){const prefix='combat'+view;states.set(key+':'+view,{sort:fields[view].includes(params[prefix+'Sort'])?params[prefix+'Sort']:defaults[view],direction:params[prefix+'Direction']==='asc'?'asc':'desc',search:String(params[prefix+'Search']??'').slice(0,200)});}}
  function capture(key){const result={};for(const view of types){const s=states.get(key+':'+view);if(s){const prefix='combat'+view;result[prefix+'Sort']=s.sort;result[prefix+'Direction']=s.direction;if(s.search)result[prefix+'Search']=s.search;}}return result;}
@@ -36,5 +63,5 @@ globalThis.CombatDetails=(()=>{
   root.oninput=e=>{if(!e.target.hasAttribute('data-combat-search'))return;s.search=e.target.value;const cursor=e.target.selectionStart;render();const input=root.querySelector('[data-combat-search]');input?.focus();if(cursor!=null)input?.setSelectionRange(cursor,cursor);onChange?.();};
   load();
  }
- return {summarize,restore,capture,mount};
+ return {summarize,deathRecaps,restore,capture,mount};
 })();

@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;
+const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;vm.runInContext("const raids=[{zone:3002,name:'Hyjal Summit'},{zone:3003,name:'Barrow Deeps'},{zone:3001,name:'Onyxia'}]",context);
 test.beforeEach(()=>{View.state.lockout='all';});
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
 test('Raid overview routes retain report, filters and ranking order and restore individual fight mode',()=>{
@@ -50,11 +50,48 @@ test('Performance and deaths stay separate and Parse always uses the normal repo
  View.state.parseTimeframe='Historical';assert.match(View.chart([f],'dps',true),/82%/);
  const partial=View.deathChart([{...f,deathsComplete:false}]);assert.match(partial,/death-incomplete/);assert.ok(!partial.includes('<rect'));
 });
-test('Guild filters cascade from raid to boss and a single specialization stays plain text',()=>{
- const first={...fight(10000),zoneID:3001,raidName:'Onyxia'},second={...fight(20000),zoneID:3002,raidName:'Hyjal',name:'Other',players:[{...fight(0).players[0],specName:'Survival'}]};
- Object.assign(View.state,{selected:'one',raid:'3001',boss:'',spec:''});let context=View.filterContext([first,second]),html=View.filterControls(context);
- assert.deepEqual([...context.bosses],['Boss']);assert.ok(!html.includes('id="guildSpec"'));assert.match(html,/Стрельба/);assert.ok(html.indexOf('id="guildRaid"')<html.indexOf('id="guildBoss"'));
- Object.assign(View.state,{raid:'',boss:'',spec:''});context=View.filterContext([first,second]);html=View.filterControls(context);assert.ok(html.includes('id="guildSpec"'));assert.ok(html.indexOf('id="guildSpec"')<html.indexOf('id="guildResult"'));
+test('Guild history offers raid cards with player records and boss cards for the selected raid',()=>{
+ const first={...fight(10000),zoneID:3001,raidName:'Onyxia',name:'Onyxia',encounterID:251084};
+ const second={...fight(20000),zoneID:3002,raidName:'Hyjal Summit',name:'Other',encounterID:3337};
+ Object.assign(View.state,{selected:'one',raid:'',boss:''});
+ let html=View.filterControls(View.filterContext([first,second]));
+ assert.match(html,/Все рейды/);
+ assert.match(html,/zones\/zone-3002\.png/);
+ assert.match(html,/bosses\/1084-icon\.jpg/);
+ assert.doesNotMatch(html,/zone-3003|data-history-filter="boss"/);
+ View.state.raid='3001';
+ const filters=View.filterContext([first,second]);
+ assert.deepEqual([...filters.bosses.keys()],['Onyxia']);
+ html=View.filterControls(filters);
+ assert.match(html,/Все боссы/);
+ assert.match(html,/bosses\/1084-icon\.jpg/);
+ assert.doesNotMatch(html,/3337-icon\.jpg|guildSpec|guildResult/);
+});
+test('The boss summary counts its selected scope and only the player’s recorded deaths',()=>{
+ const boss={...fight(10000),zoneID:3002,name:'Boss',deaths:[{actorID:1},{actorID:1},{actorID:2}]};
+ const otherBoss={...fight(20000),zoneID:3002,name:'Other',kill:false,players:[{...boss.players[0],actorID:42}],deaths:[{actorID:1},{actorID:42}]};
+ const otherRaid={...fight(30000),zoneID:3001,name:'Onyxia',kill:false};
+ Object.assign(View.state,{selected:'one',raid:'3002',boss:'Boss',result:'kill'});
+ const context=View.filterContext([boss,otherBoss,otherRaid]);
+ const html=View.filterControls(context);
+ assert.match(html,/<strong class="guild-death-count">2<\/strong>/);
+ const summaries=[...html.matchAll(/class="guild-history-summary">([^]*?)<\/p>/g)].map(match=>match[1].replace(/<[^>]+>/g,''));
+ assert.deepEqual(summaries,['Убийства - 1, Вайпы - 0, Смерти игрока - 2']);
+});
+test('Automatic history week prefers current player fights and otherwise selects the previous reset',()=>{
+ const now=Date.parse('2026-12-27T14:35:00Z');
+ const prior=fight(Date.parse('2026-12-22T20:00:00Z'));
+ assert.equal(View.defaultPlayerWeek([prior],now),'previous');
+ assert.equal(View.defaultPlayerWeek([prior,fight(now)],now),'current');
+ assert.equal(View.defaultPlayerWeek([],now),'previous');
+ const saved=View.state.index;
+ try{
+  View.state.index={reports:[{startTime:Date.parse('2026-12-12T20:00:00Z')}]};
+  View.state.lockout='previous';
+  const html=View.historyWeekControl(now);
+  assert.match(html,/<option value="2026-12-23" >\(Текущая\) Неделя 3: 23-Dec-26 - 30-Dec-26/);
+  assert.match(html,/<option value="2026-12-16" selected>Неделя 2: 16-Dec-26 - 23-Dec-26/);
+ }finally{View.state.index=saved;}
 });
 test('Combined chart positions by table Parse, overlays ilvl and annotates DPS without ranking wipes',()=>{
  const kill=fight(10000);kill.players[0].itemLevel=62;kill.players[0].parses={Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:80}}};const wipe={...fight(20000),kill:false,players:[{...kill.players[0],parses:undefined,dps:700}]};View.state.selected='one';
@@ -173,4 +210,149 @@ test('Guild roster spec uses the current lockout and includes off-spec on reques
   assert.deepEqual(Array.from(View.rosterPlayers(),p=>p.key),['main','off']);
   assert.equal(View.captureRoute().params.offSpec,'1');
  }finally{Object.assign(View.state,saved);}
+});
+
+test('Personal raid scores count unique recorded kills and average boss-level parse summaries',()=>{
+ const raid={zone:3003,bosses:['Boss','Second Boss',"Del’lynar Songwood",'Unkilled']};
+ function kill(date,{name='Boss',metric='dps',parse,rate=125,durationMs=45000,zoneID=3003,kill=true}={}){
+  const f={...fight(date,'report'+date),zoneID,name,durationMs,kill};
+  const p=f.players[0];
+  if(metric==='hps')Object.assign(p,{className:'Priest',specName:'Holy'});
+  p[metric]=rate;
+  if(parse!==undefined)p.parses={Today:{[metric]:{compare:'Parses',timeframe:'Today',version:6,value:parse}}};
+  return f;
+ }
+ const first=kill(1000,{parse:40}),dupe=kill(2000,{parse:40});
+ const fights=[first,dupe,kill(30000,{parse:80,rate:620}),kill(60000,{metric:'hps',rate:750,durationMs:31000}),
+  kill(90000,{name:'Second Boss',parse:0}),kill(120000,{name:"Del'lynar Songwood",parse:100}),
+  kill(150000,{name:'Unkilled',parse:99,kill:false}),kill(180000,{zoneID:3002,parse:99}),kill(210000,{parse:99})];
+ fights.at(-1).players.shift();
+ const score=View.raidScoreStats(View.canonicalFights(fights),raid,'one');
+ assert.equal(score.kills,5);
+ assert.equal(score.bossesKilled,3);
+ assert.equal(score.rows.length,4);
+ assert.equal(score.bestAverage,60);
+ assert.equal(score.medianAverage,160/3);
+ const {metrics,...boss}=score.rows[0];
+ assert.deepEqual(boss,{name:'Boss',kills:3,dps:620,hps:750,fastest:31000,best:80,median:60});
+ assert.deepEqual({...metrics.dps},{best:80,median:60});
+ assert.equal(score.rows[1].best,0);
+ assert.equal(score.rows[3].best,null);
+});
+test('Current raid best averages use one best per boss and keep healer DPS out',()=>{
+ const current=[{zone:3002,bosses:['A','B']},{zone:3001,bosses:['C']}];
+ function ranked(zoneID,name,specName,dps,hps,kill=true){
+  const f={...fight(1000),name,zoneID,kill};
+  f.players[0]={key:'one',className:'Priest',specName,parses:{Today:Object.fromEntries(
+   Object.entries({dps,hps}).map(([metric,value])=>[metric,{compare:'Parses',timeframe:'Today',version:6,value}])
+  )}};
+  return f;
+ }
+ const records=[ranked(3002,'A','Shadow',50,100),ranked(3002,'A','Shadow',70,100),ranked(3002,'A','Holy',100,80),
+  ranked(3002,'B','Discipline',100,70),ranked(3001,'C','Shadow',90,100),ranked(3001,'C','Holy',100,90),
+  ranked(3003,'D','Shadow',100,100),ranked(3001,'C','Shadow',100,100,false),ranked(3001,'C','Holy',100,99,false)];
+ const {averages,bossesKilled,totalBosses}=View.currentRaidSummary(records,current,'one');
+ assert.equal(bossesKilled,3);
+ assert.equal(totalBosses,3);
+ const extra=ranked(3002,'Unlisted', 'Shadow',null,null);
+ const partial=View.currentRaidSummary([records[0],records[1],extra,records.at(-1)],current,'one');
+ assert.equal(partial.bossesKilled,1);
+ assert.equal(partial.totalBosses,3);
+ assert.deepEqual({...averages.dps},{best:80,median:75});
+ assert.deepEqual({...averages.hps},{best:80,median:80});
+ const {averages:healer}=View.currentRaidSummary(records.slice(2,4),current,'one');
+ assert.deepEqual({...healer.dps},{best:null,median:null});
+ assert.deepEqual({...healer.hps},{best:75,median:75});
+});
+test('Death recap shows damage and healing received in the eight seconds before death',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/battle-timeline.js','utf8'),context);
+ vm.runInContext(fs.readFileSync(__dirname+'/combat-details.js','utf8'),context);
+ const f={deaths:[{actorID:1,timeMs:10000,ability:'Killing blow'},{actorID:2,timeMs:10000}]};
+ const events=[[1999,'heal',11,1,1,99],[2000,'damage',10,1,1,100],[3000,'heal',11,1,2,250],
+  [8000,'damage',10,2,2,200],[8500,'heal',1,2,2,450],[9000,'heal',11,1,2,0],
+  [10000,'damage',10,1,3,300],[10000,'death',null,1],[10000,'heal',11,1,2,400],
+  [11000,'damage',10,1,5,500],[12000,'heal',1,1,2,650],[13000,'death',null,1]];
+ const recaps=context.CombatDetails.deathRecaps({events},f,1);
+ assert.deepEqual(Array.from(recaps,r=>r.death.timeMs),[10000,13000]);
+ assert.equal(recaps[0].death.ability,'Killing blow');
+ assert.deepEqual(Array.from(recaps[0].events,event=>[event.type,event.amount]),[['damage',100],['heal',250],['damage',300]]);
+ assert.deepEqual(Array.from(recaps[1].events,event=>[event.type,event.amount]),[['damage',500],['heal',650]]);
+});
+test('Fight performance uses the fight role, cached table metrics, and complete event totals',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/battle-timeline.js','utf8'),context);
+ vm.runInContext(fs.readFileSync(__dirname+'/combat-details.js','utf8'),context);
+ const parse=value=>({compare:'Parses',version:6,timeframe:'Today',value});
+ const tank={actorID:1,className:'Warrior',specName:'Protection',dps:600,parses:{Today:{dps:parse(87)}}};
+ const heals={actorID:2,className:'Priest',specName:'Holy',dps:999,hps:500,parses:{Today:{dps:parse(99),hps:parse(53)}},performance:{healing:10000,overheal:2500,healingActiveMs:18000}};
+ const hybrid={actorID:3,className:'Druid',specName:'Restoration',hps:300,performance:{healing:6000,overheal:1000,healingActiveMs:10000}};
+ const dd={actorID:4,className:'Mage',specName:'Fire',dps:800,hps:10,parses:{Today:{dps:parse(87)}}};
+ const encounter={durationMs:20000,players:[tank,heals,hybrid,dd],deathsComplete:true,deaths:[{actorID:1}]};
+ const packet={status:'available',events:[[1000,'damage',10,1,15,400],[2000,'heal',2,1,16,200],[3000,'interrupt',1,10,17],[4000,'dispel',2,1,18],[5000,'cast',4,10,19],[5000,'damage',4,10,19,100],[10000,'damage',4,10,19,100]]};
+ const tankStats=View.fightPerformance(encounter,tank,packet);
+ assert.equal(tankStats.role,'tank');
+ assert.equal(tankStats.values.dpsParse,87);
+ assert.deepEqual({...tankStats.rankFor('dps')},{place:3,count:3,lowerFirst:false,hue:0});
+ assert.deepEqual({...tankStats.rankFor('dpsParse')},{place:2,count:3,lowerFirst:false,hue:0});
+ assert.equal(tankStats.values.damageTaken,400);
+ assert.equal(tankStats.values.receivedHealing,200);
+ assert.equal(tankStats.values.interrupts,1);
+ assert.deepEqual({...tankStats.rankFor('damageTaken')},{place:1,count:4,lowerFirst:false,hue:130});
+ assert.deepEqual({...tankStats.rankFor('interrupts')},{place:1,count:4,lowerFirst:false,hue:130});
+ assert.equal(tankStats.values.deaths,1);
+ const partialDeaths=View.fightPerformance({...encounter,deathsComplete:false},tank);
+ assert.equal(partialDeaths.values.deaths,1);
+ assert.equal(View.fightPerformance({...encounter,deathsComplete:false},dd).values.deaths,null);
+ const healerStats=View.fightPerformance(encounter,heals,packet);
+ assert.equal(healerStats.metric,'hps');
+ assert.equal(healerStats.values.hpsParse,53);
+ assert.deepEqual({...healerStats.rankFor('hps')},{place:1,count:2,lowerFirst:false,hue:130});
+ const lowestHealer=View.fightPerformance(encounter,hybrid,packet);
+ assert.deepEqual({...lowestHealer.rankFor('hps')},{place:2,count:2,lowerFirst:false,hue:0});
+ assert.deepEqual({...lowestHealer.rankFor('healing')},{place:2,count:2,lowerFirst:false,hue:0});
+ assert.equal(healerStats.rankFor('hpsParse'),null);
+ assert.equal(healerStats.values.overheal,20);
+ assert.deepEqual({...healerStats.rankFor('overheal')},{place:2,count:2,lowerFirst:true,hue:0});
+ assert.equal(healerStats.values[healerStats.activeKey],90);
+ assert.deepEqual({...healerStats.rankFor(healerStats.activeKey)},{place:1,count:2,lowerFirst:false,hue:130});
+ assert.equal(healerStats.estimated,false);
+ assert.deepEqual(Array.from(healerStats.otherHealers,p=>p.actorID),[3]);
+ assert.equal(healerStats.values.dispels,1);
+ assert.deepEqual({...healerStats.rankFor('dispels')},{place:1,count:4,lowerFirst:false,hue:130});
+ const otherDamage={actorID:5,className:'Warlock',specName:'Affliction',dps:200};
+ const damageEncounter={...encounter,players:[...encounter.players,otherDamage]};
+ const damageStats=View.fightPerformance(damageEncounter,dd,packet);
+ assert.equal(damageStats.role,'damage');
+ assert.equal(damageStats.estimated,true);
+ assert.equal(damageStats.values[damageStats.activeKey],25);
+ assert.deepEqual({...damageStats.rankFor('damage')},{place:1,count:2,lowerFirst:false,hue:130});
+ assert.deepEqual({...damageStats.rankFor('dps')},{place:1,count:2,lowerFirst:false,hue:130});
+ const lowerDamage=View.fightPerformance(damageEncounter,otherDamage,packet);
+ assert.deepEqual({...lowerDamage.rankFor('dps')},{place:2,count:2,lowerFirst:false,hue:0});
+ assert.equal(View.fightPerformance(encounter,dd,packet).rankFor('dps'),null);
+ assert.equal(View.fightPerformance(encounter,{...dd,dps:undefined}).rankFor('dps'),null);
+ assert.equal(View.fightPerformance(encounter,tank,{...packet,status:'partial'}).rankFor('damageTaken'),null);
+});
+test('Raid score color thresholds and selector route are independent of the fight raid',()=>{
+ for(const [score,color] of [[0,'grey'],[25,'green'],[50,'blue'],[75,'purple'],[95,'orange'],[99,'pink'],[100,'pink']]){
+  assert.match(View.scorePercent(score),new RegExp('data-parse-color="'+color+'"'));
+ }
+ assert.equal(View.scorePercent(null),'—');
+ View.applyRoute({parts:['guild','players','Player'],params:{raid:'3002',scoreRaid:'3001'}});
+ assert.equal(View.captureRoute().params.raid,'3002');
+ assert.equal(View.captureRoute().params.scoreRaid,'3001');
+});
+
+test('Guild profiles preserve their selected tab and open old fight links in Raid History',()=>{
+ const parts=['guild','players','one'];
+ View.applyRoute({parts,params:{}});
+ assert.equal(View.captureRoute().params.profileTab,'character');
+ View.applyRoute({parts,params:{fight:'abc:1'}});
+ assert.equal(View.captureRoute().params.profileTab,'history');
+ View.applyRoute({parts,params:{fight:'abc:1',profileTab:'character'}});
+ assert.equal(View.captureRoute().params.profileTab,'character');
+ assert.equal(View.captureRoute().params.fight,'abc:1');
+ View.applyRoute({parts,params:{fight:'abc:1',profileTab:'improve'}});
+ assert.equal(View.captureRoute().params.profileTab,'improve');
+ View.applyRoute({parts,params:{profileTab:'constructor'}});
+ assert.equal(View.captureRoute().params.profileTab,'character');
 });

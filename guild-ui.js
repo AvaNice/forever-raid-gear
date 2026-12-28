@@ -663,6 +663,7 @@ globalThis.GuildView=(()=>{
   bindBattleJumps(selected);
   const mechanicSelect=host.querySelector('#battleMechanic');if(mechanicSelect)mechanicSelect.onchange=e=>{state.battleMechanic=e.target.value;state.reviewCase=null;state.reviewAll=false;render();};
   host.querySelectorAll('[data-battle-attempt]').forEach(b=>b.onclick=()=>{selectAttempt(b.dataset.battleAttempt);render();});host.querySelectorAll('[data-raid-review-sort]').forEach(b=>b.onclick=()=>{state.reviewSort=b.dataset.raidReviewSort;render();});
+  if(selected&&!state.battleOverview&&globalThis.RaidEffects)RaidEffects.mount(host.querySelector('[data-raid-effects]'),selected,report);
   if(selected&&!state.battleOverview&&typeof CombatDetails!=='undefined')for(const view of ['damage','healing','utility'])CombatDetails.mount(host.querySelector('[data-guild-combat="'+view+'"]'),selected,report,{view,onChange:()=>globalThis.AppRouter?.refresh()});
   if(selected&&!state.battleOverview&&typeof BattleTimeline!=='undefined')BattleTimeline.mount(host.querySelector('#battleTimeline'),selected,report,{initialPlayerKey:state.selected,onChange:()=>globalThis.AppRouter?.refresh()});
   if(selected&&!state.battleOverview&&typeof PlayerActions!=='undefined')PlayerActions.mount(host.querySelector('#playerActions'),selected,report,{onChange:()=>globalThis.AppRouter?.refresh()});

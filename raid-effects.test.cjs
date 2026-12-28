@@ -36,9 +36,86 @@ test('Serpent periodic damage is evidence, while a failed shot is not; canonical
  const p=pack([[1000,'damage',5,20,13555,100,null,null,1],[1000,'applydebuff',3,20,888]]);p.abilities=[{gameID:888,name:'Faerie Fire (Feral) (Rank 4)'}];const a=effects.model(p,fight);assert.equal(row(a,'serpent').status,'present');assert.equal(row(a,'faerie').status,'present');
  assert.equal(row(effects.model(pack([[1000,'miss',5,20,13555]]),fight),'serpent').status,'missing');
 });
-test('Effect UI has real icons, accessible statuses, escaped data and no fabricated uptime',()=>{
- const f={...fight,players:players.map(p=>({...p,name:'<x>'}))},html=effects.html(effects.model(pack([]),f),f);assert.match(html,/images\/wow\/icons\/large/);assert.match(html,/Не замечен/);assert.match(html,/&lt;x&gt;/);assert.doesNotMatch(html,/<x>|100%/);assert.match(html,/это не аптайм/);
+test('Effect UI has real icons, accessible statuses, escaped data and measured uptime',()=>{
+ const f={...fight,players:players.map(p=>({...p,name:'<x>'}))},html=effects.html(effects.model(pack([]),f),f);assert.match(html,/images\/wow\/icons\/large/);assert.match(html,/Не замечен/);assert.match(html,/&lt;x&gt;/);assert.doesNotMatch(html,/<x>|100%/);assert.match(html,/Аптайм — доля полной длительности боя/);assert.match(html,/Аптайм: 0%/);
  globalThis.I18n={language:'en'};assert.match(effects.html(effects.model(pack([]),fight),fight),/Raid effects|Not observed/);delete globalThis.I18n;
+});
+
+test('Uptime measures disjoint aura intervals and refreshes without double counting; input can be unsorted',()=>{
+ const p=pack([[45000,'removedebuff',1,20,11581],[5000,'applydebuff',1,20,11581],[20000,'refreshdebuff',1,20,11581],[25000,'removedebuff',1,20,11581],[35000,'applydebuff',1,20,11581]]);
+ const u=row(effects.model(p,fight),'thunder').targets[0].uptime;assert.equal(u.activeMs,30000);assert.equal(u.percent,50);assert.equal(u.exact,true);assert.deepEqual(u.intervals,[[5000,25000],[35000,45000]]);
+});
+
+test('Alternative debuffs and overlapping Hunter sources are unioned, not summed',()=>{
+ let p=pack([[0,'applydebuff',1,20,11597],[10000,'applydebuffstack',1,20,11597,null,null,5],[15000,'removedebuffstack',1,20,11597,null,null,4],[20000,'applydebuff',2,20,11198],[30000,'removedebuff',1,20,11597],[50000,'removedebuff',2,20,11198]]);
+ assert.equal(row(effects.model(p,fight),'armor').uptime.activeMs,50000);
+ const f={...fight,players:[...players,{actorID:7,name:'Hunter2',className:'Hunter'}]};p=pack([[0,'applydebuff',5,20,13555],[10000,'applydebuff',7,20,13555],[20000,'removedebuff',5,20,13555],[30000,'refreshdebuff',7,20,13555],[40000,'removedebuff',7,20,13555]]);
+ const u=row(effects.model(p,f),'serpent').uptime;assert.equal(u.activeMs,40000);assert.equal(u.exact,true);assert.ok(u.percent<=100);
+});
+
+test('Thorns uptime is independent per tank; prepull snapshots, refreshes, removals and deaths are handled',()=>{
+ const p={...pack([[15000,'refreshbuff',3,1,9910],[30000,'removebuff',3,1,9910],[10000,'applybuff',3,6,9910],[40000,'death',20,6],[45000,'resurrect',3,6],[50000,'applybuff',3,6,9910]]),initialAuras:[{actorID:1,abilityID:9910,sourceID:3}]};
+ const r=row(effects.model(p,fight),'thorns');assert.equal(r.targets[0].uptime.activeMs,30000);assert.equal(r.targets[0].uptime.percent,50);assert.equal(r.targets[1].uptime.activeMs,40000);assert.equal(r.targets[1].uptime.exact,true);assert.deepEqual(r.targets[1].uptime.intervals,[[10000,40000],[50000,60000]]);
+ const html=effects.html(effects.model(p,fight),fight);assert.match(html,/class="raid-effect-tank"><span>Tank<\/span><strong>50%/);assert.match(html,/Tank2<\/span><strong>66,7%/);assert.match(html,/0:30 \/ 1:00/);
+});
+
+test('Unknown prepull caster is reconciled with later Thorns events; rank changes are one aura',()=>{
+ const p={...pack([[15000,'refreshbuff',3,1,9756],[30000,'removebuff',3,1,9910]]),initialAuras:[{actorID:1,abilityID:9910}]};
+ const u=row(effects.model(p,fight),'thorns').targets[0].uptime;assert.equal(u.activeMs,30000);assert.equal(u.exact,true);
+});
+
+test('Shared effects survive a provider change without creating an immortal second aura',()=>{
+ const f={...fight,players:[...players,{actorID:7,name:'Warrior2',className:'Warrior'}]},p=pack([[0,'applydebuff',1,20,11597],[10000,'refreshdebuff',7,20,11597],[30000,'removedebuff',1,20,11597],[0,'applybuff',3,1,9910],[10000,'refreshbuff',99,1,9910],[30000,'removebuff',99,1,9910]]);
+ p.actors=[...p.actors,{id:99,name:'Druid2',type:'Player',subType:'Druid'}];const a=effects.model(p,f);assert.equal(row(a,'armor').uptime.percent,50);assert.equal(row(a,'thorns').targets[0].uptime.percent,50);
+});
+
+test('Missing aura starts and damage-only evidence never fabricate exact uptime',()=>{
+ for(const type of ['refreshdebuff','applydebuffstack','removedebuffstack']){
+  const p=pack([[10000,type,1,20,11597,null,null,3],[30000,'removedebuff',1,20,11597]]),u=row(effects.model(p,fight),'armor').uptime;
+  assert.equal(u.activeMs,20000);assert.equal(u.exact,false);assert.match(effects.html(effects.model(p,fight),fight),/≥ 33,3%/);
+ }
+ for(const p of [pack([[30000,'removedebuff',1,20,11581]]),pack([[10000,'damage',5,20,13555,100,null,null,1]])]){
+  const r=row(effects.model(p,fight),p.events[1][1]==='damage'?'serpent':'thunder');assert.equal(r.status,'present');assert.equal(r.uptime.exact,false);assert.equal(r.uptime.activeMs,0);
+ }
+ const p=pack([[1000,'damage',1,20,9910,10]]);assert.equal(row(effects.model(p,fight),'thorns').targets[0].uptime.exact,false);
+});
+
+test('Partial packets show only a known lower bound, never extending open effects to fight end',()=>{
+ const p={...pack([[10000,'applydebuff',1,20,11581],[30000,'damage',20,1,1,50]]),status:'partial'},u=row(effects.model(p,fight),'thunder').uptime;
+ assert.equal(u.activeMs,20000);assert.equal(u.exact,false);assert.equal(u.durationMs,60000);assert.match(effects.html(effects.model(p,fight),fight),/≥ 33,3%/);
+ for(const change of [{durationMs:70000},{endTime:12},{fightID:2}])assert.equal(row(effects.model({...p,...change},fight),'thunder').uptime,null);
+ assert.equal(row(effects.model(null,fight),'thorns').targets[0].uptime,null);
+});
+
+test('Aura starts at pull and full packets with no removal can reach fight end; zero stacks end coverage',()=>{
+ let p=pack([[0,'applydebuff',1,20,11597],[10000,'applydebuffstack',1,20,11597,null,null,5],[30000,'removedebuffstack',1,20,11597,null,null,0]]);
+ assert.equal(row(effects.model(p,fight),'armor').uptime.percent,50);
+ p={...pack([]),initialAuras:[{actorID:20,abilityID:11597,sourceID:1}]};assert.equal(row(effects.model(p,fight),'armor').uptime.percent,100);
+ assert.equal(row(effects.model(pack([[0,'applydebuff',1,20,11581]]),fight),'thunder').uptime.percent,100);
+ assert.equal(row(effects.model(pack([]),{...fight,durationMs:0}),'thunder').uptime,null);
+});
+
+test('Repeated NPC instances are tracked independently; boss death closes only its own instance',()=>{
+ const p=pack([[0,'applydebuff',1,20,11581,null,null,null,null,null,null,1],[10000,'applydebuff',1,20,11581,null,null,null,null,null,null,2],[20000,'death',1,20,null,null,null,null,null,null,null,1],[40000,'removedebuff',1,20,11581,null,null,null,null,null,null,2]]);
+ const u=row(effects.model(p,fight),'thunder').uptime;assert.equal(u.activeMs,40000);assert.equal(u.exact,true);
+});
+
+test('Multiple boss targets retain separate uptime and a labelled average, including uncovered targets',()=>{
+ const p=pack([[0,'applydebuff',1,20,11581],[60000,'removedebuff',1,20,11581],[10000,'damage',22,1,1,50]]);p.actors=[...p.actors,{id:22,name:'Boss2',type:'NPC',subType:'Boss'}];
+ const a=effects.model(p,fight),r=row(a,'thunder');assert.equal(r.targets[0].uptime.percent,100);assert.equal(r.targets[1].uptime.percent,0);assert.equal(r.uptime.percent,50);assert.match(effects.html(a,fight),/среднее по целям/);
+ globalThis.I18n={language:'en'};assert.match(effects.html(a,fight),/average across targets/);delete globalThis.I18n;
+});
+
+test('Real I SHO aura durations agree with manually summed intervals',()=>{
+ const f=require('./fixtures/raid-effects.json'),a=effects.model(f.packet,f.fight);
+ for(const [id,ms] of [['armor',93206],['demoralizing',51517],['thunder',60008],['elements',100229],['faerie',84619],['serpent',99361]]){const u=row(a,id).uptime;assert.equal(u.activeMs,ms);assert.equal(u.exact,true);assert.ok(u.percent<=100);}
+ assert.equal(row(a,'thorns').targets[0].uptime.percent,0);assert.equal(row(a,'thorns').targets[1].uptime.percent,0);
+});
+
+test('Real Old Gloomlurker wipe retains distinct Thorns uptime for Anduin and Avan',()=>{
+ const f=require('./fixtures/raid-effects-thorns.json'),r=row(effects.model(f.packet,f.fight),'thorns');
+ assert.deepEqual(r.targets.map(t=>[t.name,t.uptime.activeMs,t.uptime.exact]),[['Anduin Lothare',125579,true],['Avan Ice',122479,true]]);
+ const html=effects.html(effects.model(f.packet,f.fight),f.fight);assert.match(html,/Anduin Lothare<\/span><strong>70,2%/);assert.match(html,/Avan Ice<\/span><strong>68,5%/);
 });
 test('I SHO regression: real Ancient of Decay effects, five Sunder stacks, and single-Warlock choice',()=>{
  const f=require('./fixtures/raid-effects.json'),a=effects.model(f.packet,f.fight);for(const id of ['armor','demoralizing','thunder','elements','faerie','serpent'])assert.equal(row(a,id).status,'present');assert.equal(row(a,'armor').maxStacks,5);assert.equal(row(a,'thorns').status,'missing');assert.equal(row(a,'thorns').targets.length,2);assert.equal(row(a,'recklessness').status,'conditional');

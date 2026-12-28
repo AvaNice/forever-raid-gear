@@ -122,6 +122,7 @@ globalThis.MentorAnalysis=(()=>{
   if(profile.specialized==='mm-basic'&&globalThis.MarksmanshipRules){const extra=MarksmanshipRules.analyze(packet,fight,player,names);result.rules.push(...extra.rules);result.version=extra.version;}
   return result;
  }
+ const evidenceRules=(audit,id=null)=>(audit?.rules??[]).filter(r=>r.incidents?.length&&(!id||r.id===id));
  function groups(records){
   const map=new Map();for(const record of records)for(const rule of record.metrics?.specAudit?.rules??[]){
    const g=map.get(rule.id)??{id:rule.id,title:rule.label,type:rule.type,advice:rule.advice,checked:0,opportunities:0,occurrences:0,examples:[]};
@@ -143,6 +144,6 @@ globalThis.MentorAnalysis=(()=>{
   const core=globalThis.RetriAudit,rows=fights.filter(f=>f.encounterID===fight.encounterID&&f.difficulty===fight.difficulty&&f.kill===fight.kill&&f.durationMs/fight.durationMs>=.65&&f.durationMs/fight.durationMs<=1.5&&core.week(f.date)<=core.week(fight.date)).flatMap(f=>f.players.filter(p=>p.className===me.className&&p.specName===me.specName&&identity(p)!==identity(me)).map(p=>({fight:f,player:p,week:core.week(f.date),sameVariant:false})));
   if(!rows.length)return {players:[]};const period=Math.max(...rows.map(r=>r.week));return {period,players:[...new Map(rows.filter(r=>r.week===period).map(r=>[identity(r.player),r])).values()]};
  }
- return {VERSION:'observed-dps-1',canonical,analyze,groups,topPlayers,talents,candidates};
+ return {VERSION:'observed-dps-1',canonical,analyze,evidenceRules,groups,topPlayers,talents,candidates};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.MentorAnalysis;

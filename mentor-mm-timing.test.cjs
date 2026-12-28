@@ -6,6 +6,10 @@ const packet=events=>({status:'available',events}),rule=(a,id)=>a.rules.find(r=>
 const autos=(start=27000,end=49000)=>Array.from({length:Math.floor((end-start)/2500)+1},(_,i)=>[start+i*2500,'damage',1,20,75,100]);
 const delayed=()=>[[20000,'cast',1,20,20904],...autos(),[28000,'cast',1,20,14287],[36000,'cast',1,20,14287],[44000,'cast',1,20,14287],[50000,'begincast',1,-1,20904],[50900,'begincast',1,-1,75],[52000,'cast',1,20,20904]];
 const idle=()=>[[20000,'cast',1,20,14287],...autos(24000,39000),[40000,'cast',1,20,14287]];
+test('Opening timing evidence selects its exact rule rather than unrelated aura incidents',()=>{
+ const audit={rules:[{id:'gap-trueshot-aura',incidents:[{start:1}]},{id:'mm-delay-aimed-multi',incidents:[{start:2}]},{id:'mm-delay-sniper',incidents:[]}]};
+ assert.deepEqual(shared.evidenceRules(audit,'mm-delay-aimed-multi').map(r=>r.id),['mm-delay-aimed-multi']);assert.equal(shared.evidenceRules(audit).length,2);assert.equal(shared.evidenceRules(audit,'unknown').length,0);
+});
 test('MM delay measures next cast START, subtracts GCD and ignores interleaved automatic wind-ups',()=>{
  const a=rule(analyze(delayed()),'mm-delay-aimed-multi');assert.equal(a.incidents.length,1);const e=a.incidents[0];assert.equal(e.nextStart,50000);assert.equal(e.readyAt,26000);assert.equal(e.occupiedMs,4500);assert.equal(e.freeDelayMs,19500);assert.equal(e.confidence,'observed-timing');assert.equal(e.lostDPS,undefined);
 });

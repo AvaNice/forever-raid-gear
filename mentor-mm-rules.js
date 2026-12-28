@@ -1,12 +1,13 @@
 'use strict';
 globalThis.MarksmanshipRules=(()=>{
- const VERSION='marksmanship-basic-1';
- const definitions=[
+ const VERSION='marksmanship-basic-2';
+ const basicDefinitions=[
   {id:'mm-no-arcane',type:'mm-basic',label:'За бой не использован «Чародейский выстрел»',advice:'Проверить «Чародейский выстрел» на панели и в основном приоритете Method. За длинную попытку по одной цели записаны другие платные выстрелы и автоатаки, но нет ни начала, ни завершения, ни попадания этой способности. Отдельные задержки и остаток маны не оцениваются.'},
   {id:'mm-no-aimed-or-multi',type:'mm-basic',label:'За бой нет ни «Прицельного», ни «Залпа»',advice:'Проверить использование пары «Прицельный выстрел» / «Залп». Они делят кулдаун, поэтому проверяется отсутствие ОБОИХ за длинный активный бой, а не обязательное применение каждого.'},
   {id:'mm-no-sniper',type:'mm-basic',label:'Взят «Снайперский выстрел», но за бой он не использован',advice:'Проверить применение взятого «Снайперского выстрела». Нужен полный подтверждённый билд и длинная атака по одной цели с другими завершёнными кастами. Это полный пропуск за бой, не расчёт потерянных применений по кулдауну.'},
   {id:'mm-lower-rank',type:'mm-basic',label:'Использует младший ранг выстрела после старшего',advice:'Проверить ранг в макросе и на панели: старший ранг того же выстрела уже записан в этой попытке. Учитываются только выстрелы по боссу после первых 10 с; низкий ранг для первоначального пула не оценивается.'}
  ];
+ const definitions=[...basicDefinitions,...(globalThis.MarksmanshipTiming?.definitions??[])];
  const ladders=[[3044,14281,14282,14283,14284,14285,14286,14287],[19434,20900,20901,20902,20903,20904]];
  function analyze(packet,fight,p,names={}){
   const out={version:VERSION,complete:false,rules:definitions.map(d=>({...d,opportunities:0,incidents:[]}))};
@@ -31,6 +32,7 @@ globalThis.MarksmanshipRules=(()=>{
    const hit=events.find(h=>own(h)&&['damage','miss'].includes(h.type)&&h.abilityID===e.abilityID&&boss(h.target)&&h.time>=e.time-200&&h.time<=e.time+2000);if(!hit)continue;
    r.incidents.push({start:e.time,end:e.time,duration:0,evidenceStart:old.event.time,family:names[e.abilityID]?.en??labels.get(e.abilityID),rank,knownRank:old.rank,trace:[old.event,e,hit]});
   }
+  if(globalThis.MarksmanshipTiming){const timing=MarksmanshipTiming.analyze(packet,fight,p,names);out.rules=[...out.rules.slice(0,basicDefinitions.length),...timing.rules];}
   out.complete=true;return out;
  }
  return {VERSION,definitions,ladders,analyze};

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 require('./mentor-fury-rules.js');
 require('./mentor-arms-rules.js');
-require('./mentor-balance-rules.js');require('./mentor-mm-rules.js');
+require('./mentor-balance-rules.js');require('./mentor-mm-timing.js');require('./mentor-mm-rules.js');
 const specs=require('./mentor-spec-rules.js'),analysis=require('./mentor-spec-analysis.js'),core=require('./mentor-retri-core.js');
 const names={1:{en:'Melee'},10:{en:'Slice and Dice'},11:{en:'Sinister Strike'},12:{en:'Backstab'},13:{en:'Flash Heal'},14:{en:'Fingers of Frost'},15:{en:'Missile Barrage'},16:{en:'Arcane Blast'},17:{en:'Arcane Missiles'},18:{en:'Auto Shot'},19:{en:'Arcane Shot'},20:{en:'Multi-Shot'}};
 const fight={id:1,reportCode:'TestReport',durationMs:40000,endTime:40000,name:'Boss',masterData:{actors:[{id:2,type:'NPC',subType:'Boss',name:'Boss'},{id:3,type:'NPC',subType:'Boss',name:'Boss'},{id:4,type:'Player',name:'Other'}]}};

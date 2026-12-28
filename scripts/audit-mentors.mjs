@@ -3,7 +3,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
-require('../mentor-fury-rules.js');require('../mentor-arms-rules.js');require('../mentor-balance-rules.js');require('../mentor-mm-rules.js');require('../mentor-seal-rules.js');require('../mentor-rotation-rules.js');
+require('../mentor-fury-rules.js');require('../mentor-arms-rules.js');require('../mentor-balance-rules.js');require('../mentor-mm-timing.js');require('../mentor-mm-rules.js');require('../mentor-seal-rules.js');require('../mentor-rotation-rules.js');
 const specs=require('../mentor-spec-rules.js'),analysis=require('../mentor-spec-analysis.js'),core=require('../mentor-retri-core.js'),scope=require('../raid-scope.js'),selection=require('../mentor-selection.js');
 const args=process.argv.slice(2),flag=(name,fallback)=>{const i=args.indexOf(name);return i<0?fallback:args[i+1];};
 const seed=JSON.parse(await readFile(flag('--seed','.cache/retri-lab/seed.json'),'utf8')),folder=resolve(flag('--packets','.cache/retri-lab/public/data/guild')),outFile=flag('--out','.cache/mentor-coverage.json'),names=JSON.parse(await readFile(new URL('../locales/spells.json',import.meta.url),'utf8')).spells;

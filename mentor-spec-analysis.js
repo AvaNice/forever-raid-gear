@@ -6,6 +6,7 @@ globalThis.MentorAnalysis=(()=>{
   if(!profile||packet?.status!=='available'||!Array.isArray(packet.events)||!Number.isFinite(player.actorID))return result;
   if(packet.fightID!==undefined&&packet.fightID!==fight.id||packet.reportCode&&fight.reportCode&&packet.reportCode!==fight.reportCode||packet.endTime!==undefined&&fight.endTime!==undefined&&packet.endTime!==fight.endTime)return result;
   if(profile.specialized==='fury-basic'&&globalThis.FuryRules)return FuryRules.analyze(packet,fight,player,names);
+  if(profile.specialized==='balance-basic'&&globalThis.BalanceRules)return BalanceRules.analyze(packet,fight,player,names);
   const labels=new Map([...(fight.masterData?.abilities??[]),...(packet.abilities??[])].map(a=>[a.gameID,a.name]));
   const name=id=>id===1?'melee':canonical(names[id]?.en??labels.get(id));
   const events=packet.events.map((r,i)=>({time:r[0],type:r[1],source:r[2],target:r[3],abilityID:r[4],amount:r[5],extra:r[6],stack:r[7],tick:r[8]===1,instance:r[11]??null,index:i})).filter(e=>Number.isFinite(e.time)&&e.time>=0&&e.time<=fight.durationMs).sort((a,b)=>a.time-b.time||a.index-b.index);

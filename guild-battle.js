@@ -4,10 +4,11 @@ globalThis.GuildBattle=(()=>{
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const num=(n,d=0)=>Number.isFinite(n)?n.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:d}):'—';
  const time=n=>`${Math.floor(n/60000)}:${String(Math.floor(n/1000)%60).padStart(2,'0')}`;
- function remainingHealth(f,{compact=false}={}){
+ function remainingHealth(f,{compact=false,valueOnly=false}={}){
   if(f.kill||!Number.isFinite(f.bossPercentage)||f.bossPercentage<0||f.bossPercentage>100)return '';
-  const value=num(f.bossPercentage,1);
-  return compact?' ('+value+'% HP)':' · осталось '+value+'% босса';
+  const value=num(f.bossPercentage,1)+'%';
+  if(valueOnly)return value;
+  return compact?' ('+value+' HP)':' · осталось '+value+' босса';
  }
  const healer=p=>['Paladin:Holy','Priest:Holy','Priest:Discipline','Shaman:Restoration','Druid:Restoration'].includes(p.className+':'+p.specName);
  const parse=p=>{const record=p.parses?.Today?.[healer(p)?'hps':'dps'];return record?.compare==='Parses'&&record.version===6&&record.timeframe==='Today'?record.value:undefined;};

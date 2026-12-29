@@ -109,24 +109,35 @@ globalThis.ConsumeView=(()=>{
    return [...(naturalRaid?item.inNaturalRaids??[]:[]),item.preferred,...(item.equal??[]),...(item.situational??[])];
   };
   const flask=tank?profile.flask:spec.flask??profile.flask;
-  const drinks=spec.extras?.includes('restorationDruidAlcohol')?'restorationDruidAlcohol':'alcohol';
+  const role=tank?'tank':spec.role;
+  const drinks=role==='tank'?'tankAlcohol':spec.extras?.includes('restorationDruidAlcohol')?'restorationDruidAlcohol':'alcohol';
+  const alcohol=usable(choiceIDs(drinks));
   let prep,combat;
   if(guide){
    prep=guide.prep.map(group=>usable(onlyBlunt&&group.some(id=>id===18262||id===12404)?
     [...group.filter(id=>id!==18262&&id!==12404),12643]:group)).filter(group=>group.length);
    if(!prep.some(group=>group[0].category==='flask'))prep.unshift(usable(choiceIDs(flask)));
-   prep.push(usable(choiceIDs(drinks)));
+   prep.push(alcohol);
    combat={potion:usable(guide.potion),regen:usable(guide.regen)};
   }else{
    const extras=[...new Set([...(spec.extras??[]),...profile.extras])];
    const prepExtras=extras.filter(key=>items.get(catalog.choices[key].preferred)?.groups.some(group=>
     ['wellFed','blastedLands','chili','weaponCoating'].includes(group)));
-   prep=[flask,...(spec.elixirs??[]),...profile.elixirs,...prepExtras,drinks].map(key=>usable(choiceIDs(key)));
+   prep=[flask,...(spec.elixirs??[]),...profile.elixirs,...prepExtras].map(key=>usable(choiceIDs(key)));
+   prep.push(alcohol);
    combat=Object.fromEntries(['potion','regen'].map(category=>[
     category,usable(extras.filter(key=>catalog.rules.combatChoices[category].includes(key)).flatMap(choiceIDs))
    ]));
   }
-  return {items,role:tank?'tank':spec.role,prep:prep.filter(group=>group.length),combat};
+  // The Paladin guide pairs Shadow Power with the damage proc from Shadow Oil.
+  if(p.className==='Paladin'){
+   const shadowOil=items.get(3824);
+   const hasShadowOil=[...(p.consumables?.effects??[]),...weaponCoatingsFromGear(p)].some(effect=>
+    (effect.observedBuff||effect.activeAtStart||effect.casts>0)&&
+    (effect.itemID===shadowOil.itemID||shadowOil.spellIDs.includes(Number(effect.spellID))));
+   if(!hasShadowOil)prep=prep.map(group=>group.filter(item=>item.itemID!==9264));
+  }
+  return {items,role,drinks,prep:prep.filter(group=>group.length),combat};
  }
  function consumableUpgrades(p,effects,zoneID,plan=consumablePlan(p,zoneID)){
   const upgrades=new Map();
@@ -147,11 +158,10 @@ globalThis.ConsumeView=(()=>{
     if(!overlaps||sharedGain)upgrades.set(id,preferred);
    }
   }
-  for(const choice of Object.values(catalog.choices)){
-   const preferred=items.get(choice.preferred);
-   if(!choice.preferredOver||!preferred||!recommended.has(preferred.itemID)||logged.some(item=>item.itemID===preferred.itemID))continue;
-   for(const id of choice.preferredOver)upgrades.set(id,preferred);
-  }
+  const drinkChoice=catalog.choices[plan.drinks];
+  const preferredDrink=items.get(drinkChoice.preferred);
+  if(recommended.has(preferredDrink.itemID)&&!logged.some(item=>item.itemID===preferredDrink.itemID))
+   for(const id of drinkChoice.preferredOver??[])upgrades.set(id,preferredDrink);
   return upgrades;
  }
  function strongerOption(effect,upgrades){
@@ -253,11 +263,12 @@ globalThis.ConsumeView=(()=>{
  function suggestionCards(entries){
   if(!entries.length)return '';
   const card=item=>playerConsumableLink(item,consumableIcon(item)+'<span>'+esc(item.name)+'</span>','class="player-consume-suggestion"');
-  return '<ul class="player-consume-missing">'+entries.map(({item,used,missing,alternatives,hint,critOnly})=>
+  return '<ul class="player-consume-missing">'+entries.map(({item,used,missing,alternatives,hint,critOnly,upgradeFrom})=>
    '<li>'+card(item)+(alternatives?.length?'<small class="player-consume-alternatives">'+alternatives.map(option=>
     '<span><span>или</span> '+card(option)+'</span>').join('')+'</small>':'')+
     (hint?.length?'<small class="player-consume-buff-hint"><span>Усиление на старте боя не зафиксировано</span> · '+esc(hint.join(' / '))+'</small>':'')+
     (critOnly?'<small class="player-consume-buff-hint">Здесь рекомендуется только ради +2% к шансу критического удара.</small>':'')+
+    (upgradeFrom?.size?'<small class="player-consume-buff-hint"><span>Более сильная замена для</span> '+esc([...upgradeFrom].sort().join(', '))+'</small>':'')+
     (missing===undefined?'':'<small class="player-consume-fight-count"><span><span>Использовано</span> '+used+'</span>'+
      '<span class="player-consume-missed"><span>Пропущено</span> '+missing+'</span></small>')+'</li>').join('')+'</ul>';
  }
@@ -296,7 +307,7 @@ globalThis.ConsumeView=(()=>{
   const effects=available?p.consumables.effects??[]:[];
   const coatings=weaponCoatingsFromGear(p);
   const upgrades=showUpgrades?consumableUpgrades(p,[...effects,...coatings],zoneID):null;
-  function group(title,rows,{during=false,columns=false}={}){
+  function group(title,rows,{during=false}={}){
    if(!rows.length)return '';
    const content=rows.map(e=>{
     const stronger=upgrades&&strongerOption(e,upgrades);
@@ -306,13 +317,12 @@ globalThis.ConsumeView=(()=>{
     return '<div class="player-consume-row">'+playerConsumableLink(e,consumableIcon(e),'aria-label="'+esc(e.name)+' · Wowhead"')+
      '<span class="player-consume-name">'+playerConsumableLink(e,esc(e.name))+meta+upgrade+'</span>'+count+'</div>';
    }).join('');
-   return '<div class="player-consume-group"><h4>'+title+'</h4>'+
-    (columns?'<div class="player-consume-columns">'+content+'</div>':content)+'</div>';
+   return '<div class="player-consume-group"><h4>'+title+'</h4><div class="player-consume-columns">'+content+'</div></div>';
   }
   const atPull=group('На старте боя',effects.filter(e=>e.observedBuff&&e.activeAtStart&&!coatings.some(coating=>coating.itemID===e.itemID)));
   const during=group('Применения в бою',effects.filter(e=>e.casts>0),{during:true});
-  const columns=atPull||during?`<div class="player-consume-columns">${atPull}${during}</div>`:'';
-  const body=columns+group('Эффекты в бою',effects.filter(e=>e.observedBuff&&!e.activeAtStart&&!e.casts))+group('Покрытия оружия из экипировки боя',coatings,{columns:true});
+  const body=atPull+during+group('Эффекты в бою',effects.filter(e=>e.observedBuff&&!e.activeAtStart&&!e.casts))+
+   group('Покрытия оружия из экипировки боя',coatings);
   const note=!available?`<p class="description">${p.rank>limit?'Расходники собираются для топ‑'+limit+'.':'Расходники ещё не загружены.'}</p>`:!body?'<p class="description">Распознанные расходники в логе не найдены.</p>':'';
   return body+note;
  }

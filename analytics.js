@@ -14,7 +14,7 @@ globalThis.SiteAnalytics=(()=>{
  function choose(value){try{localStorage.setItem(storageKey,value);}catch{}banner.hidden=true;if(value==='granted')enable();else if(enabled){globalThis['ga-disable-'+id]=true;for(const part of document.cookie.split(';')){const name=part.split('=')[0].trim();if(!/^_ga(?:_|$)/.test(name))continue;for(const domain of ['',location.hostname,'.'+location.hostname])document.cookie=name+'=; Max-Age=0; path=/'+(domain?'; domain='+domain:'');}location.reload();}}
  function mount(){banner=document.createElement('section');banner.className='analytics-consent';banner.setAttribute('aria-label','Настройки аналитики');banner.innerHTML='<p>Разрешить Google Analytics считать посещения и повторные визиты? Используются cookies. Отказ не влияет на работу сайта. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Подробнее</a></p><div><button data-consent="granted">Разрешить</button><button data-consent="denied">Отклонить</button></div>';
   for(const button of banner.querySelectorAll('button'))button.onclick=()=>choose(button.dataset.consent);document.body.append(banner);banner.hidden=read()!==null;
-  const settings=document.createElement('button');settings.className='analytics-settings';settings.textContent='Настройки cookies';settings.onclick=()=>{banner.hidden=false;};document.body.append(settings);if(read()==='granted')enable();
+  const settings=document.createElement('button');settings.className='analytics-settings';settings.textContent='Настройки cookies';settings.onclick=()=>{banner.hidden=false;};document.querySelector('.topbar')?.append(settings);if(read()==='granted')enable();
  }
  mount();return {visit,screen};
 })();

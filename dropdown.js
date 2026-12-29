@@ -119,9 +119,11 @@
   menu.showPopover();
   const box=button.getBoundingClientRect(),below=innerHeight-box.bottom-12,above=box.top-12;
   const up=below<Math.min(menu.scrollHeight,280)&&above>below;
-  menu.style.minWidth=box.width+'px';
+  const raidMetric=select.id==='guildOutputMetric';
+  menu.style.minWidth=(raidMetric?Math.min(innerWidth-16,Math.max(box.width,188)):box.width)+'px';
   menu.style.maxHeight=Math.min(420,up?above:below)+'px';
-  menu.style.left=Math.max(8,Math.min(box.left,innerWidth-menu.offsetWidth-8))+'px';
+  const left=raidMetric?box.right-menu.offsetWidth:box.left;
+  menu.style.left=Math.max(8,Math.min(left,innerWidth-menu.offsetWidth-8))+'px';
   menu.style.top=(up?box.top-menu.offsetHeight-6:box.bottom+6)+'px';
   (menu.querySelector('[aria-selected=true]')??menu.querySelector('button'))?.focus();
  }

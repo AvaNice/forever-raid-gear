@@ -7,7 +7,7 @@ test('Consumable popularity counts players once and separates active buffs from 
 
 test('Compact build uses shared real talent catalog without losing ranks',()=>{context.TalentView.configure({Mage:[{name:'Fire',nodes:[{definitionID:5,name:'Real talent',maxPoints:5,row:0,col:0}]}]});const html=context.TalentView.render({className:'Mage',buildView:{status:'complete',totalPoints:3,trees:[{name:'Fire',points:3,ranks:{5:3}}]}});assert.match(html,/3\/5/);assert.match(html,/Real talent/);assert.match(html,/Огонь/);});
 
-test('Selected player consumables distinguish pull effects from casts and escape names',()=>{const p={rank:1,consumables:{status:'available',effects:[{name:'<Flask>',observedBuff:true,activeAtStart:true,casts:0,itemID:1},{name:'Potion',casts:2,itemID:2}]}};const html=context.ConsumeView.player(p);assert.match(html,/<div class="player-consume-columns"><div class="player-consume-group"><h4>На старте боя<\/h4>[\s\S]*?<div class="player-consume-group"><h4>Применения в бою<\/h4>/);assert.match(html,/×2/);assert.match(html,/&lt;Flask&gt;/);assert.ok(!html.includes('<Flask>'));assert.ok(!context.ConsumeView.render([p]).includes('Данные доступны'));assert.match(context.ConsumeView.player({rank:21}),/топ‑20/);});
+test('Selected player consumables distinguish pull effects from casts and escape names',()=>{const p={rank:1,consumables:{status:'available',effects:[{name:'<Flask>',observedBuff:true,activeAtStart:true,casts:0,itemID:1},{name:'Potion',casts:2,itemID:2}]}};const html=context.ConsumeView.player(p);assert.match(html,/<div class="player-consume-group"><h4>На старте боя<\/h4><div class="player-consume-columns">[\s\S]*?<\/div><\/div><\/div><div class="player-consume-group"><h4>Применения в бою<\/h4><div class="player-consume-columns">/);assert.match(html,/×2/);assert.match(html,/&lt;Flask&gt;/);assert.ok(!html.includes('<Flask>'));assert.ok(!context.ConsumeView.render([p]).includes('Данные доступны'));assert.match(context.ConsumeView.player({rank:21}),/топ‑20/);});
 
 test('Raid consumables cover every roster spec and every alternative points to a catalog item',()=>{
  const {items,choices,profiles,specs}=require('./raid-consumables.js');
@@ -97,6 +97,16 @@ test('Restoration Druids prefer Kreeg’s for Spirit and either logged drink cov
  assert.equal(resto([kreeg,rum]).better.length,0);
  assert.match(context.ConsumeView.player(makePlayer('Druid','Restoration',[kreeg])),/Kreeg&#39;s Stout Beatdown/);
  assert.ok(review(makePlayer('Druid','Balance')).prep.some(item=>item.itemID===21151));
+ assert.equal(review(makePlayer('Druid','Balance',[rum])).better.length,0);
+ const paladin=makePlayer('Paladin','Protection',[rum]);
+ const weapon={enchants:[{kind:'temporary',id:2627,name:'Wizard Oil'}]};
+ paladin.equipment={weapon:[weapon]};
+ assert.equal(review(paladin).better.length,0);
+ assert.ok(!review(paladin).prep.some(item=>item.itemID===9264));
+ paladin.consumables.effects=[kreeg];
+ assert.deepEqual(Array.from(review(paladin).better,entry=>entry.item.itemID),[21151]);
+ weapon.enchants=[{kind:'temporary',id:25,name:'Shadow Oil'}];
+ assert.ok(review(paladin).prep.some(item=>item.itemID===9264));
 });
 
 test('WoWTBC PvE guides cover every spec and drive fight recommendations for relevant roles and cooldowns',()=>{

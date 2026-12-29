@@ -76,6 +76,19 @@ test('Restoration Druids prefer Kreeg’s for Spirit and either logged drink cov
  const kreeg={name:"Kreeg's Stout Beatdown",itemID:18284,spellID:22790,category:'other',observedBuff:true,activeAtStart:true};
  const rum={name:'Rumsey Rum Black Label',itemID:21151,spellID:25804,category:'food',observedBuff:true,activeAtStart:true};
  const resto=effects=>review(makePlayer('Druid','Restoration',effects));
+ const baseline=resto();
+ assert.deepEqual(Array.from(baseline.alternatives.get(250337),item=>item.itemID),[250338,13452,250351]);
+ assert.match(context.ConsumeView.player(makePlayer('Druid','Restoration')),/Elixir of the Owl.*Здесь рекомендуется только ради \+2%/s);
+ assert.doesNotMatch(context.ConsumeView.player(makePlayer('Warrior','Fury')),/Здесь рекомендуется только ради/);
+ assert.equal(context.RaidConsumables.items.find(item=>item.itemID===250351).effects.critPercent,2);
+ assert.equal(context.RaidConsumables.items.find(item=>item.itemID===9206).effects.critPercent,undefined);
+ assert.equal(baseline.alternatives.has(250333),false);
+ const lowerCleric={itemID:250332,name:"Cleric's Elixir",category:'elixir',observedBuff:true};
+ assert.equal(resto([lowerCleric]).checks.prep.find(entry=>entry.item.itemID===250333).used,false);
+ const exactCleric={itemID:250333,name:"Greater Cleric's Elixir",category:'elixir',observedBuff:true};
+ const partial=makePlayer('Druid','Restoration',[exactCleric]);
+ partial.consumables.buffsAvailable=false;
+ assert.deepEqual(Array.from(review(partial).checks.prep,entry=>[entry.item.itemID,entry.used]),[[250333,true]]);
  assert.ok(resto().prep.some(item=>item.itemID===18284));
  assert.ok(!resto().prep.some(item=>item.itemID===21151));
  assert.ok(!resto([kreeg]).prep.some(item=>item.groups.includes('alcohol')));
@@ -84,6 +97,62 @@ test('Restoration Druids prefer Kreeg’s for Spirit and either logged drink cov
  assert.equal(resto([kreeg,rum]).better.length,0);
  assert.match(context.ConsumeView.player(makePlayer('Druid','Restoration',[kreeg])),/Kreeg&#39;s Stout Beatdown/);
  assert.ok(review(makePlayer('Druid','Balance')).prep.some(item=>item.itemID===21151));
+});
+
+test('WoWTBC PvE guides cover every spec and drive fight recommendations for relevant roles and cooldowns',()=>{
+ if(!context.RaidConsumables)vm.runInContext(fs.readFileSync(__dirname+'/raid-consumables.js','utf8'),context);
+ const catalog=context.RaidConsumables;
+ const ids=new Set(catalog.items.map(item=>item.itemID));
+ for(const [className,specs] of Object.entries(catalog.specs)){
+  for(const spec of Object.keys(specs)){
+   const guide=catalog.guideLoadouts[className][spec];
+   assert.ok(guide.source,className+' '+spec);
+   for(const id of [...guide.prep.flat(),...guide.potion,...guide.regen])assert.ok(ids.has(id),String(id));
+  }
+ }
+ const player=(className,specName,effects=[])=>({className,specName,consumables:{status:'available',castsAvailable:true,effects}});
+ const review=(p,zoneID=3002)=>context.ConsumeView.consumableReview(p,{zoneID});
+ const mage=player('Mage','Fire');
+ const mageItems=review(mage);
+ assert.ok(mageItems.prep.some(item=>item.itemID===6373));
+ assert.ok(!mageItems.prep.some(item=>item.requiresStaff));
+ assert.ok(review({...mage,equipment:{weapon:[{subtype:'Staff'}]}}).prep.some(item=>item.itemID===277500));
+ assert.equal(mageItems.combat[1].itemID,8008);
+
+ const tank=player('Warrior','Protection');
+ assert.equal(review(tank).combat[0].itemID,13455);
+ assert.ok(review(tank).alternatives.get(13455).some(item=>item.itemID===13442));
+ assert.ok(!review(player('Warrior','Protection',[{itemID:13442,category:'potion',casts:1}])).combat.length);
+ const blunt=review({...tank,equipment:{weapon:[{subtype:'One-Handed Mace'}]}});
+ assert.ok(blunt.prep.some(item=>item.itemID===12643));
+ assert.ok(!blunt.prep.some(item=>item.itemID===18262||item.itemID===12404));
+
+ const rogue=review(player('Rogue','Combat'));
+ assert.equal(rogue.prep[0].itemID,274275);
+ assert.equal(review(player('Rogue','Combat'),3001).prep[0].itemID,13510);
+ assert.ok(rogue.prep.some(item=>item.itemID===8928)&&rogue.prep.some(item=>item.itemID===18262));
+ assert.equal(rogue.combat[0].itemID,250943);
+
+ const caster=review(player('Mage','Fire',[{name:'Spotted Yellowtail',itemID:6887,observedBuff:true}]));
+ assert.ok(caster.prep.some(item=>item.itemID===13933));
+ assert.deepEqual(Array.from(caster.better,item=>item.item.itemID),[13935]);
+});
+
+test('Blasted Lands substitutes need confirmed missing player buffs and explain the recommendation',()=>{
+ if(!context.RaidConsumables)vm.runInContext(fs.readFileSync(__dirname+'/raid-consumables.js','utf8'),context);
+ const player={actorID:8,className:'Druid',specName:'Restoration',consumables:{status:'available',castsAvailable:true,effects:[]}};
+ const packet={abilities:[{gameID:23028,name:'Arcane Brilliance (Rank 1)'},{gameID:10,name:'Another buff'}],
+  initialAuras:[{actorID:7,abilityID:23028},{actorID:8,abilityID:10}]};
+ assert.ok(!context.ConsumeView.consumableReview(player).prep.some(item=>item.itemID===8423));
+ assert.ok(context.ConsumeView.consumableReview(player,{packet}).prep.some(item=>item.itemID===8423));
+ assert.match(context.ConsumeView.player(player,20,{packet}),/Cerebral Cortex Compound.*Усиление на старте боя не зафиксировано.*Arcane Intellect/);
+ packet.initialAuras.push({actorID:8,abilityID:23028});
+ assert.ok(!context.ConsumeView.consumableReview(player,{packet}).prep.some(item=>item.itemID===8423));
+ player.consumables.classBuffsAtPull=['Arcane Intellect'];
+ assert.ok(!context.ConsumeView.consumableReview(player).prep.some(item=>item.itemID===8423));
+ player.consumables.classBuffsAtPull=['Power Word: Fortitude'];
+ Object.assign(player,{className:'Warrior',specName:'Protection'});
+ assert.ok(!context.ConsumeView.consumableReview(player).prep.some(item=>item.itemID===8411));
 });
 
 test('Temporary weapon oils in fight gear are shown without inventing a cast or recommending the same coating',()=>{

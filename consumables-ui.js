@@ -64,7 +64,7 @@ globalThis.ConsumeView=(()=>{
   const catalog=globalThis.RaidConsumables;
   const entry=catalog?.items.find(record=>record.itemID===Number(item.itemID));
   const spellIDs=catalog?.tooltipSpellsByItem?.[item.itemID]??entry?.spellIDs??[];
-  const description=[...spellIDs,item.spellID].map(id=>catalog?.tooltipBySpell?.[id]).find(Boolean);
+  const description=entry?.description??[...spellIDs,item.spellID].map(id=>catalog?.tooltipBySpell?.[id]).find(Boolean);
   const key='consumable-'+(item.itemID?'item-'+item.itemID:item.spellID?'spell-'+item.spellID:item.name);
   tooltips.register({[key]:{kind:'consumable',name:item.name,description,requiredLevel:entry?.requiredLevel}});
   const focusable=globalThis.ItemLinks?.url(item)?'':' tabindex="0"';
@@ -76,16 +76,67 @@ globalThis.ConsumeView=(()=>{
    '<img src="'+esc(url)+'" alt="" decoding="async" loading="lazy">':'✦';
   return '<span class="item-icon" aria-hidden="true">'+image+'</span>';
  }
- function consumableUpgrades(p,effects){
+ function lowerRanks(choices,ids){
+  const preferred=new Set(ids);
+  return new Set(choices.filter(choice=>preferred.has(choice.preferred))
+   .flatMap(choice=>[...(choice.lower??[]),...(choice.equalLower??[]).flat()]));
+ }
+ function consumablePlan(p,zoneID){
   const catalog=globalThis.RaidConsumables;
-  const upgrades=new Map();
-  if(!catalog)return upgrades;
+  const specName=String(p.specName??'').replace(/\s/g,'');
+  const spec=catalog?.specs[p.className]?.[specName];
+  if(!spec)return null;
+  const tank=p.role==='tank'&&spec.tankProfile;
+  const profile=catalog.profiles[tank?spec.tankProfile:spec.profile];
+  const guide=catalog.guideLoadouts?.[p.className]?.[tank?'Guardian':specName];
   const items=new Map(catalog.items.map(item=>[item.itemID,item]));
-  const logged=effects.map(effect=>items.get(effect.itemID)).filter(Boolean);
-  const spec=catalog.specs[p.className]?.[String(p.specName??'').replace(/\s/g,'')];
+  const naturalRaid=catalog.rules.naturalFlaskRaidIds.includes(Number(zoneID));
+  const mainWeapon=p.equipment?.weapon?.[0];
+  const subtype=weapon=>weapon?.tooltip?.subtype??weapon?.subtype??'';
+  const staff=/\b(staff|staves)\b/i.test(subtype(mainWeapon)||mainWeapon?.name||'');
+  const weaponTypes=[mainWeapon,p.equipment?.offhand?.[0]].map(subtype).filter(Boolean);
+  const onlyBlunt=weaponTypes.length>0&&weaponTypes.every(type=>/\b(?:maces?|staff|staves|fist weapons?)\b/i.test(type));
+  const ranks=Object.values(catalog.choices);
+  function usable(ids){
+   const compatible=[...new Set(ids)].map(id=>items.get(id)).filter(item=>item&&
+    !(p.level>0&&item.requiredLevel>p.level)&&(naturalRaid||!item.effects?.naturalRaid)&&(!item.requiresStaff||staff));
+   // Rank against the full group, including a preferred item that the player cannot use yet.
+   const weaker=lowerRanks(ranks,ids);
+   return compatible.filter(item=>!weaker.has(item.itemID));
+  }
+  const choiceIDs=key=>{
+   const item=catalog.choices[key];
+   return [...(naturalRaid?item.inNaturalRaids??[]:[]),item.preferred,...(item.equal??[]),...(item.situational??[])];
+  };
+  const flask=tank?profile.flask:spec.flask??profile.flask;
+  const drinks=spec.extras?.includes('restorationDruidAlcohol')?'restorationDruidAlcohol':'alcohol';
+  let prep,combat;
+  if(guide){
+   prep=guide.prep.map(group=>usable(onlyBlunt&&group.some(id=>id===18262||id===12404)?
+    [...group.filter(id=>id!==18262&&id!==12404),12643]:group)).filter(group=>group.length);
+   if(!prep.some(group=>group[0].category==='flask'))prep.unshift(usable(choiceIDs(flask)));
+   prep.push(usable(choiceIDs(drinks)));
+   combat={potion:usable(guide.potion),regen:usable(guide.regen)};
+  }else{
+   const extras=[...new Set([...(spec.extras??[]),...profile.extras])];
+   const prepExtras=extras.filter(key=>items.get(catalog.choices[key].preferred)?.groups.some(group=>
+    ['wellFed','blastedLands','chili','weaponCoating'].includes(group)));
+   prep=[flask,...(spec.elixirs??[]),...profile.elixirs,...prepExtras,drinks].map(key=>usable(choiceIDs(key)));
+   combat=Object.fromEntries(['potion','regen'].map(category=>[
+    category,usable(extras.filter(key=>catalog.rules.combatChoices[category].includes(key)).flatMap(choiceIDs))
+   ]));
+  }
+  return {items,role:tank?'tank':spec.role,prep:prep.filter(group=>group.length),combat};
+ }
+ function consumableUpgrades(p,effects,zoneID,plan=consumablePlan(p,zoneID)){
+  const upgrades=new Map();
+  if(!plan)return upgrades;
+  const catalog=globalThis.RaidConsumables,{items}=plan;
+  const recommended=new Set([...plan.prep.flat(),...Object.values(plan.combat).flat()].map(item=>item.itemID));
+  const logged=effects.filter(effect=>effect.observedBuff||effect.activeAtStart||effect.casts>0).map(effect=>items.get(effect.itemID)).filter(Boolean);
   for(const choice of Object.values(catalog.choices)){
    const preferred=items.get(choice.preferred);
-   if(!preferred||(p.level>0&&preferred.requiredLevel>p.level))continue;
+   if(!preferred||!recommended.has(preferred.itemID)||logged.some(item=>item.itemID===preferred.itemID))continue;
    for(const id of [...(choice.lower??[]),...(choice.equalLower??[]).flat()]){
     const item=items.get(id);
     if(!item||id===preferred.itemID)continue;
@@ -96,11 +147,10 @@ globalThis.ConsumeView=(()=>{
     if(!overlaps||sharedGain)upgrades.set(id,preferred);
    }
   }
-  for(const key of spec?.extras??[]){
-   const choice=catalog.choices[key];
-   const preferred=items.get(choice?.preferred);
-   if(!preferred||(p.level>0&&preferred.requiredLevel>p.level)||logged.some(item=>item.itemID===preferred.itemID))continue;
-   for(const id of choice.preferredOver??[])upgrades.set(id,preferred);
+  for(const choice of Object.values(catalog.choices)){
+   const preferred=items.get(choice.preferred);
+   if(!choice.preferredOver||!preferred||!recommended.has(preferred.itemID)||logged.some(item=>item.itemID===preferred.itemID))continue;
+   for(const id of choice.preferredOver)upgrades.set(id,preferred);
   }
   return upgrades;
  }
@@ -109,97 +159,130 @@ globalThis.ConsumeView=(()=>{
   const candidates=effect.candidates??[],common=upgrades.get(candidates[0]?.id);
   return common&&candidates.every(candidate=>upgrades.get(candidate.id)===common)?common:null;
  }
+ function pullClassBuffs(p,packet){
+  if(Array.isArray(p.consumables?.classBuffsAtPull))return p.consumables.classBuffsAtPull;
+  const ids=new Set((packet?.initialAuras??[]).filter(aura=>aura.actorID===p.actorID).map(aura=>aura.abilityID));
+  const names=(packet?.abilities??[]).filter(ability=>ids.has(ability.gameID)&&ability.name)
+   .map(ability=>ability.name.replace(/ \(Rank \d+\)$/i,''));
+  if(!names.length)return undefined;
+  const rules=globalThis.RaidConsumables?.rules;
+  const relevant=new Set(Object.values({...rules?.statOverrides,...rules?.fallbackBuffs}).flat());
+  return [...new Set(names.filter(name=>relevant.has(name)))];
+ }
  function consumableReview(p,{zoneID,packet}={}){
   const catalog=globalThis.RaidConsumables;
-  const spec=catalog?.specs[p.className]?.[String(p.specName??'').replace(/\s/g,'')];
-  if(!spec||p.consumables?.status!=='available')return null;
-  const tank=p.role==='tank'&&spec.tankProfile;
-  const profile=catalog.profiles[tank?spec.tankProfile:spec.profile];
-  const roleLabel={tank:'Танк',healer:'Лекарь',damage:'Боец'}[tank?'tank':spec.role];
+  if(p.consumables?.status!=='available')return null;
+  const plan=consumablePlan(p,zoneID);
+  if(!plan)return null;
+  const {items}=plan;
+  const roleLabel={tank:'Танк',healer:'Лекарь',damage:'Боец'}[plan.role];
   const specLabel=p.specName.replace(/([a-z])([A-Z])/g,'$1 $2');
-  const naturalRaid=catalog.rules.naturalFlaskRaidIds.includes(Number(zoneID));
-  const items=new Map(catalog.items.map(item=>[item.itemID,item]));
   const spells=new Map();
   for(const item of items.values())for(const id of item.spellIDs){
    if(!spells.has(id))spells.set(id,[]);
    spells.get(id).push(item);
   }
   const effects=[...(p.consumables.effects??[]),...weaponCoatingsFromGear(p)];
-  const covered=new Set(),used=new Set();
+  const observed=[];
   for(const effect of effects){
    if(!effect.observedBuff&&!effect.activeAtStart&&!(effect.casts>0))continue;
-   const matches=effect.itemID?[items.get(effect.itemID)]:spells.get(Number(effect.spellID))??[];
-   for(const group of matches[0]?.groups??[]){
-    if(matches.every(item=>item?.groups.includes(group)))covered.add(group);
-   }
-   if(effect.category==='flask')covered.add('flask');
-   if(effect.category==='food'&&effect.name?.toLowerCase()==='well fed')covered.add('wellFed');
-   if(effect.category==='weapon')covered.add('weaponCoating');
-   if(effect.casts>0){
-    if(effect.category==='potion')used.add('potion');
-    for(const category of ['potion','regen'])if(matches.length&&matches.every(item=>item?.category===category))used.add(category);
-   }
+   const matches=(effect.itemID?[items.get(effect.itemID)]:spells.get(Number(effect.spellID))??[]).filter(Boolean);
+   const groups=new Set((matches[0]?.groups??[]).filter(group=>matches.every(item=>item.groups.includes(group))));
+   if(effect.category==='flask')groups.add('flask');
+   if(effect.category==='food'&&effect.name?.toLowerCase()==='well fed')groups.add('wellFed');
+   if(effect.category==='weapon'&&!matches.length)groups.add('weaponCoating');
+   if(effect.category==='potion'||effect.category==='regen')groups.add(effect.category);
+   observed.push({matches,groups,cast:effect.casts>0});
   }
-  const pullAuras=new Set((packet?.initialAuras??[]).filter(aura=>aura.actorID===p.actorID).map(aura=>aura.abilityID));
-  const abilityNames=new Set((packet?.abilities??[]).filter(ability=>pullAuras.has(ability.gameID)).map(ability=>ability.name?.replace(/ \(Rank \d+\)$/i,'')));
+  const classBuffs=pullClassBuffs(p,packet);
+  const abilityNames=new Set(classBuffs);
   const raidStats=new Set(Object.entries(catalog.rules.statOverrides).filter(([,names])=>names.some(name=>abilityNames.has(name))).map(([group])=>group));
-  const choices=key=>{
-   const choice=catalog.choices[key];
-   return [...new Set([...(naturalRaid?choice.inNaturalRaids??[]:[]),choice.preferred,...(choice.equal??[]),...(choice.lower??[]),...(choice.situational??[])])]
-    .map(id=>items.get(id)).filter(item=>item&&!(p.level>0&&item.requiredLevel>p.level)&&(naturalRaid||!item.effects?.naturalRaid));
-  };
-  const extras=[...new Set([...(spec.extras??[]),...profile.extras,'alcohol','healthstone'])];
-  const prepKeys=extras.filter(key=>choices(key)[0]?.groups.some(group=>['wellFed','alcohol','blastedLands','chili','weaponCoating'].includes(group)));
-  const prep=[],combat=[];
-  if(p.consumables.buffsAvailable!==false){
-   for(const key of [tank?profile.flask:spec.flask??profile.flask,...(spec.elixirs??[]),...profile.elixirs,...prepKeys]){
-    const relevant=items.get(catalog.choices[key].preferred).groups;
-    const item=choices(key).find(item=>item.groups.every(group=>!covered.has(group))&&item.groups.some(group=>relevant.includes(group)&&!raidStats.has(group)));
-    if(!item)continue;
+  const replacementBuffs={...catalog.rules.statOverrides,...catalog.rules.fallbackBuffs};
+  const reason=item=>replacementBuffs[catalog.rules.classBuffFallbacks[item.itemID]];
+  const prep=[],combat=[],alternatives=new Map(),checks={prep:[],combat:[]};
+  const ranks=Object.values(catalog.choices);
+  const assigned=new Set();
+  const matchesOptions=(fact,ids)=>fact.matches.length>0&&fact.matches.every(item=>ids.has(item.itemID));
+  function check(options,kind,category){
+   options=options.filter(item=>{
+    const names=reason(item);
+    return !names||(classBuffs&&!names.some(name=>abilityNames.has(name)));
+   });
+   if(!options.length)return;
+   const critOnly=options.every(item=>item.groups.includes('elixirCrit'))&&
+    options.some(item=>item.groups.includes('intellect')||item.groups.includes('spirit'));
+   const ids=new Set(options.map(item=>item.itemID));
+   const lesser=lowerRanks(ranks,ids);
+   const facts=observed.filter(fact=>(kind==='prep'||fact.cast)&&!matchesOptions(fact,lesser));
+   if(facts.some(fact=>matchesOptions(fact,ids))){
+    const [item,...other]=options;
+    checks[kind].push({item,alternatives:other,used:true,hint:reason(item),critOnly});
+    return;
+   }
+   const canCheckMissing=kind==='prep'?p.consumables.buffsAvailable!==false:p.consumables.castsAvailable===true;
+   if(!canCheckMissing)return;
+   const covered=new Set(facts.flatMap(fact=>[...fact.groups]));
+   const ready=kind==='prep'?options.filter(item=>item.groups.every(group=>!covered.has(group)&&!assigned.has(group))&&
+    item.groups.some(group=>!raidStats.has(group))):covered.has(category)?[]:options;
+   const [item,...other]=ready;
+   if(!item)return;
+   checks[kind].push({item,alternatives:other,used:false,hint:reason(item),critOnly});
+   if(kind==='prep'){
     prep.push(item);
-    item.groups.forEach(group=>covered.add(group));
-   }
+    item.groups.forEach(group=>assigned.add(group));
+   }else combat.push(item);
   }
-  if(p.consumables.castsAvailable===true){
-   for(const category of ['potion','regen']){
-    if(used.has(category))continue;
-    const item=extras.filter(key=>catalog.rules.combatChoices[category].includes(key)).flatMap(choices)[0];
-    if(item)combat.push(item);
-   }
+  for(const options of plan.prep)check(options,'prep');
+  for(const entry of checks.prep){
+   if(entry.used)continue;
+   const otherGroups=new Set(prep.filter(other=>other!==entry.item).flatMap(other=>other.groups));
+   entry.alternatives=entry.alternatives.filter(choice=>choice.groups.every(group=>!otherGroups.has(group)));
   }
-  const upgrades=consumableUpgrades(p,effects);
+  for(const [category,options] of Object.entries(plan.combat))check(options,'combat',category);
+  for(const entry of [...checks.prep,...checks.combat]){
+   if(!entry.used&&entry.alternatives.length)alternatives.set(entry.item.itemID,entry.alternatives);
+  }
+  const upgrades=consumableUpgrades(p,effects,zoneID,plan);
   const better=effects.flatMap(effect=>{
    if(!effect.observedBuff&&!effect.activeAtStart&&!(effect.casts>0))return [];
    const item=strongerOption(effect,upgrades);
    return item?[{name:effect.name,item}]:[];
   });
-  return {prep,combat,better,roleLabel,specLabel,incomplete:p.consumables.castsAvailable!==true||p.consumables.buffsAvailable===false};
+  return {prep,combat,checks,alternatives,better,roleLabel,specLabel,incomplete:p.consumables.castsAvailable!==true||p.consumables.buffsAvailable===false};
  }
  function suggestionCards(entries){
   if(!entries.length)return '';
-  return '<ul class="player-consume-missing">'+entries.map(({item,fights,replaces})=>
-   '<li>'+playerConsumableLink(item,consumableIcon(item)+'<span>'+esc(item.name)+'</span>','class="player-consume-suggestion"')+
-    (replaces?'<small class="player-consume-replacement">'+esc(replaces)+'</small>':'')+
-    (fights===undefined?'':'<small class="player-consume-fight-count"><span>Бои:</span> '+fights+'</small>')+'</li>').join('')+'</ul>';
+  const card=item=>playerConsumableLink(item,consumableIcon(item)+'<span>'+esc(item.name)+'</span>','class="player-consume-suggestion"');
+  return '<ul class="player-consume-missing">'+entries.map(({item,used,missing,alternatives,hint,critOnly})=>
+   '<li>'+card(item)+(alternatives?.length?'<small class="player-consume-alternatives">'+alternatives.map(option=>
+    '<span><span>или</span> '+card(option)+'</span>').join('')+'</small>':'')+
+    (hint?.length?'<small class="player-consume-buff-hint"><span>Усиление на старте боя не зафиксировано</span> · '+esc(hint.join(' / '))+'</small>':'')+
+    (critOnly?'<small class="player-consume-buff-hint">Здесь рекомендуется только ради +2% к шансу критического удара.</small>':'')+
+    (missing===undefined?'':'<small class="player-consume-fight-count"><span><span>Использовано</span> '+used+'</span>'+
+     '<span class="player-consume-missed"><span>Пропущено</span> '+missing+'</span></small>')+'</li>').join('')+'</ul>';
  }
  function missingConsumables(p,context){
   const review=consumableReview(p,context);
   if(!review)return '';
-  const {prep,combat,roleLabel,specLabel,incomplete}=review;
-  const line=(title,items)=>items.length?'<p><strong>'+title+'</strong></p>'+suggestionCards(items.map(item=>({item}))):'';
-  const lines=line('Перед боем',prep)+line('Во время боя',combat);
+  const {checks,roleLabel,specLabel,incomplete}=review;
+  const line=(title,entries)=>{
+   const missing=entries.filter(entry=>!entry.used);
+   return missing.length?'<p><strong>'+title+'</strong></p>'+suggestionCards(missing):'';
+  };
+  const lines=line('Перед боем',checks.prep)+line('Во время боя',checks.combat);
   if(!lines&&!incomplete)return '';
-  return '<div class="player-consume-hint"><h4>Рекомендуемые расходники, которых нет в логе</h4>'+
+  const cardClass=context?.raidHistory?' mechanic-pick-card has-problem':'';
+  return '<div class="player-consume-hint'+cardClass+'"><h4>Рекомендуемые расходники, которых нет в логе</h4>'+
    '<p class="player-consume-context"><span>Рекомендации для</span> <span>'+roleLabel+'</span> · <span>'+esc(p.className)+'</span> · <span>'+esc(specLabel)+'</span></p>'+lines+
    (incomplete?'<p>Часть данных о расходниках недоступна.</p>':'')+'</div>';
  }
  function weaponCoatingsFromGear(p){
-  const coatings=(globalThis.RaidConsumables?.items??[]).filter(item=>item.temporaryEnchantID);
+  const coatings=(globalThis.RaidConsumables?.items??[]).filter(item=>item.category==='weapon');
   const found=[];
   for(const [slot,hand] of [['weapon','Правая рука'],['offhand','Левая рука']]){
    for(const gear of p.equipment?.[slot]??[])for(const enchant of gear.enchants??[]){
     if(enchant.kind!=='temporary')continue;
-    const item=enchant.id?coatings.find(item=>item.temporaryEnchantID===Number(enchant.id)):
+    const item=(enchant.id&&coatings.find(item=>item.temporaryEnchantID===Number(enchant.id)))||
      coatings.find(item=>item.name.toLowerCase()===enchant.name?.trim().toLowerCase());
     if(!item||found.some(row=>row.itemID===item.itemID&&row.hand===hand))continue;
     found.push({...item,hand,activeAtStart:true,observedBuff:true,
@@ -208,11 +291,11 @@ globalThis.ConsumeView=(()=>{
   }
   return found;
  }
- function recordedConsumables(p,limit=20,{showUpgrades=true}={}){
+ function recordedConsumables(p,limit=20,{showUpgrades=true,zoneID}={}){
   const available=p.consumables?.status==='available';
   const effects=available?p.consumables.effects??[]:[];
   const coatings=weaponCoatingsFromGear(p);
-  const upgrades=showUpgrades?consumableUpgrades(p,[...effects,...coatings]):null;
+  const upgrades=showUpgrades?consumableUpgrades(p,[...effects,...coatings],zoneID):null;
   function group(title,rows,{during=false,columns=false}={}){
    if(!rows.length)return '';
    const content=rows.map(e=>{
@@ -234,7 +317,7 @@ globalThis.ConsumeView=(()=>{
   return body+note;
  }
  function player(p,limit=20,context={}){
-  return `<section class="player-consumables"><h3>Расходники игрока</h3>${recordedConsumables(p,limit)}${missingConsumables(p,context)}</section>`;
+  return `<section class="player-consumables"><h3>Расходники игрока</h3>${recordedConsumables(p,limit,context)}${missingConsumables(p,context)}</section>`;
  }
- return {render,aggregate,player,withFightConsumables,consumableReview,suggestionCards,recordedConsumables};
+ return {render,aggregate,player,withFightConsumables,consumableReview,pullClassBuffs,suggestionCards,recordedConsumables};
 })();

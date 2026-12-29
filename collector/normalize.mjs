@@ -27,7 +27,11 @@ export function normalizeGear(gear) {
     const qualities=['poor','common','uncommon','rare','epic','legendary','artifact'];
     const quality=Number.isInteger(raw.quality)?qualities[raw.quality]:qualities.includes(raw.quality)?raw.quality:null;
     const enchants=itemEnchants(raw);
-    equipment[slot].push({id:String(id),itemID:id,slot,inventorySlot:Number(raw.slot),variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null,quality:quality??null,iconURL,...(enchants===undefined?{}:{enchants})});
+    const permanentID=typeof raw.permanentEnchant==='number'||typeof raw.permanentEnchant==='string'&&/^\d+$/.test(raw.permanentEnchant)
+      ?Number(raw.permanentEnchant):null;
+    const hasPermanentEnchant=enchants?.some(enchant=>enchant.kind==='permanent')?true:permanentID===0?false:undefined;
+    equipment[slot].push({id:String(id),itemID:id,slot,inventorySlot:Number(raw.slot),variant:0,name:raw.name || `Предмет #${id}`,source:'Warcraft Logs · экипировка из боя',itemLevel:raw.itemLevel ?? null,quality:quality??null,iconURL,...(enchants===undefined?{}:{enchants}),
+      ...(hasPermanentEnchant===undefined?{}:{hasPermanentEnchant})});
   }
   return Object.values(equipment).some(items => items.length) ? equipment : null;
 }

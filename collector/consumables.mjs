@@ -27,7 +27,14 @@ export function extractConsumables(buffTable,castTable,fight,index){
   const category=unique[0]?.category??'food';
   return {spellID,name:unique.length===1?unique[0].name:ability.name,category,itemID:unique.length===1?unique[0].id:null,candidates:unique,iconURL:typeof ability.abilityIcon==='string'&&/^[\w]+\.jpg$/.test(ability.abilityIcon)?`https://wow.zamimg.com/images/wow/icons/large/${ability.abilityIcon}`:null,activeAtStart:false,observedBuff:false,casts:0};
  }
- for(const aura of Array.isArray(auras)?auras:[]){const row=record(aura);if(!row)continue;row.observedBuff=true;row.activeAtStart=(aura.bands??[]).some(b=>Number.isFinite(fight?.startTime)&&b.startTime<=fight.startTime+1000&&b.endTime>fight.startTime);result.set(row.spellID,row);}
+ const activeAtStart=aura=>(aura.bands??[]).some(b=>Number.isFinite(fight?.startTime)&&b.startTime<=fight.startTime+1000&&b.endTime>fight.startTime);
+ for(const aura of Array.isArray(auras)?auras:[]){const row=record(aura);if(!row)continue;row.observedBuff=true;row.activeAtStart=activeAtStart(aura);result.set(row.spellID,row);}
+ const names=new Set(Object.values({...raidConsumables.rules.statOverrides,...raidConsumables.rules.fallbackBuffs}).flat());
+ const relevant=(Array.isArray(auras)?auras:[]).map(aura=>({aura,name:aura.name?.replace(/ \(Rank \d+\)$/i,'')}))
+  .filter(({name})=>names.has(name));
+ const classBuffsAtPull=Array.isArray(auras)&&Number.isFinite(fight?.startTime)&&relevant.every(({aura})=>Array.isArray(aura.bands))
+  ?[...new Set(relevant.filter(({aura})=>activeAtStart(aura)).map(({name})=>name))]:undefined;
  for(const cast of Array.isArray(casts)?casts:[]){const candidate=record(cast);if(!candidate)continue;const row=result.get(candidate.spellID)??candidate;const total=Number(cast.total);row.casts=Number.isFinite(total)&&total>0?total:1;result.set(row.spellID,row);}
- return {status:'available',buffsAvailable:Array.isArray(auras),castsAvailable:Array.isArray(casts),effects:[...result.values()]};
+ return {status:'available',buffsAvailable:Array.isArray(auras),castsAvailable:Array.isArray(casts),effects:[...result.values()],
+  ...(classBuffsAtPull?{classBuffsAtPull}:{})};
 }

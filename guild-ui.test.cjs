@@ -4,6 +4,7 @@ test.beforeEach(()=>{View.state.lockout='all';});
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
 
 vm.runInContext(fs.readFileSync(__dirname+'/raid-consumables.js','utf8'),context);
+vm.runInContext(fs.readFileSync(__dirname+'/guild-pve-enchants.js','utf8'),context);
 
 test('Missing enchants reuse Blizzard Armory items and choose enchants for the active spec and weapon type',()=>{
  vm.runInContext(fs.readFileSync(__dirname+'/tooltips.js','utf8'),context);
@@ -18,8 +19,10 @@ test('Missing enchants reuse Blizzard Armory items and choose enchants for the a
  const html=View.renderImprovementEnchants(player,'Balance',armory);
  assert.match(html,/guild-armory-item.*data-tooltip-item="armory-BACK-44".*Unenchanted cloak.*class="guild-armory-missing-enchant"/s);
  assert.match(html,/Enchant Cloak - Greater Resistance/);
- assert.match(html,/Enchant 2H Weapon - Mighty Healing Power/);
- assert.doesNotMatch(html,/Enchant 2H Weapon - Spellblasting|Enchanted robe|Idol|Lower rank bracers/);
+ assert.match(html,/Рекомендуемые чары.*Enchant Weapon - Insight/);
+ assert.match(html,/Другие варианты чар.*Enchant 2H Weapon - Mighty Healing Power/);
+ assert.match(html,/Lower rank bracers[\s\S]*guild-armory-enchant-upgrade[\s\S]*Enchant Bracer - Healing Power/);
+ assert.doesNotMatch(html,/Enchant 2H Weapon - Spellblasting|Enchanted robe|Idol/);
  assert.match(html,/tabindex="0" data-tooltip-item="enchant-Enchant Cloak - Greater Resistance"/);
  assert.match(context.ItemTooltips.html('enchant-Enchant Cloak - Greater Resistance'),/\+5 All Resistances/);
  const overview=View.renderArmory(player,'Balance',armory);
@@ -27,6 +30,127 @@ test('Missing enchants reuse Blizzard Armory items and choose enchants for the a
  assert.match(overview,/data-tooltip-item="enchant-Enchant Bracer - Healing Power"/);
  const rogue=View.renderImprovementEnchants({key:'two',className:'Rogue'},'Combat',{gear:[{slot:'NECK',itemID:88,name:'Necklace',hasPermanentEnchant:false}]});
  assert.match(rogue,/Enchant Necklace - Agility/);
+});
+
+test('Enchant review uses the latest usable gear snapshot within each recorded role',()=>{
+ const player={key:'one',className:'Druid'};
+ const now=Date.parse('2026-12-27T13:00:00Z');
+ const fightRow=(name,specName,equipment,offset)=>{
+  const f={...fight(now-offset,name.replace(/\W/g,'')),name};
+  const p={...player,specName,equipment};
+  return {f,p};
+ };
+ const current= {gear:[{slot:'CHEST',itemID:88,name:'Current Armory Chest',hasPermanentEnchant:false}]};
+ const rows=[
+  fightRow('Later healing fight','Restoration',{},0),
+  fightRow('Latest DPS snapshot','Balance',{weapon:[{itemID:62,name:'Fight staff',
+   iconURL:'https://wow.zamimg.com/images/wow/icons/large/inv_staff_01.jpg',
+   enchants:[{kind:'temporary',name:'Wizard Oil'}]}]},1000),
+  fightRow('Latest healing snapshot','Restoration',{wrists:[{itemID:51,name:'Recorded healing bracers',
+   enchants:[{kind:'permanent',name:'Healing Spells +15'}]}],hands:[{itemID:61,name:'Unknown gloves'}]},2000),
+  fightRow('Older DPS snapshot','Balance',{weapon:[{itemID:71,name:'Older weapon',enchants:[]}]},3000),
+  fightRow('Tank fight','Guardian',{head:[{itemID:91,name:'Unknown tank helm'}]},4000)
+ ];
+ const html=View.renderImprovementEnchants(player,'Balance',current,rows);
+ const [,damage,heals,tank]=html.split(/<div class="guild-improve-role" data-enchant-role="(?:damage|healer|tank)">/);
+ assert.match(damage,/guild-role-icon" data-role="damage"/);
+ assert.match(damage,/\(2 <span lang="ru">боя<\/span><span lang="en">fights<\/span>\)/);
+ assert.match(heals,/\(2 <span lang="ru">боя<\/span><span lang="en">fights<\/span>\)/);
+ assert.match(tank,/\(1 <span lang="ru">бой<\/span><span lang="en">fight<\/span>\)/);
+ assert.match(damage,/Latest DPS snapshot.*inv_staff_01\.jpg.*Fight staff.*Enchant 2H Weapon - Spellblasting/s);
+ assert.match(heals,/guild-role-icon" data-role="healer"/);
+ assert.match(heals,/Latest healing snapshot.*Recorded healing bracers.*Healing Spells \+15.*Enchant Bracer - Healing Power.*Unknown gloves.*guild-armory-missing-enchant/s);
+ assert.match(tank,/guild-role-icon" data-role="tank".*Unknown tank helm.*guild-armory-missing-enchant/s);
+ assert.doesNotMatch(html,/Later healing fight|Older weapon|Current Armory Chest|Wizard Oil/);
+ assert.match(View.renderImprovementEnchants(player,'Restoration',current,[rows[0]]),/Показан арсенал Blizzard.*Current Armory Chest/s);
+ const singleRole=View.renderImprovementEnchants(player,'Restoration',current,[rows[2]]);
+ assert.match(singleRole,/Recorded healing bracers/);
+ assert.doesNotMatch(singleRole,/data-enchant-role/);
+});
+
+test('PvE enchant catalog covers every supported spec and separates upgrades from viable alternatives',()=>{
+ const catalog=context.GuildPveEnchants;
+ for(const [className,specs] of Object.entries(context.RaidConsumables.specs)){
+  for(const spec of Object.keys(specs)){
+   const profile=catalog.specs[className][spec];
+   assert.ok(profile.wowtbc,className+' '+spec);
+   for(const names of Object.values(profile.slots)){
+    for(const name of [names].flat())assert.ok(catalog.enchants[name]?.description,name);
+   }
+   assert.equal(catalog.review({slot:'NECK',hasPermanentEnchant:false},className,spec).choices.length,1);
+  }
+ }
+ const review=(item,c,s)=>catalog.review(item,c,s);
+ const names=result=>Array.from(result.choices,choice=>choice.name);
+ assert.deepEqual(names(review({slot:'OFF_HAND',inventoryType:'SHIELD'},'Paladin','Protection')),
+  ['Enchant Shield - Excellent Stamina','Enchant Shield - Critical Strike']);
+ assert.deepEqual(names(review({slot:'OFF_HAND',inventoryType:'WEAPONOFFHAND'},'Rogue','Combat')),['Enchant Weapon - Crusader']);
+ assert.deepEqual(names(review({slot:'OFF_HAND',inventoryType:'HOLDABLE'},'Druid','Restoration')),
+  ['Enchant Off-Hand - Excellent Spirit','Enchant Off-Hand - Wisdom']);
+ assert.equal(review({slot:'RANGED',tooltip:{subtype:'Wand'}},'Mage','Fire').missing,false);
+ assert.deepEqual(names(review({slot:'RANGED',tooltip:{subtype:'Crossbow'}},'Hunter','Marksmanship')),['SAF-T Ultra Precision Scope']);
+ assert.equal(review({slot:'LEGS',itemLevel:44},'Paladin','Protection').choices.length,0);
+ assert.equal(review({slot:'WRIST',enchantments:['Enchanted: Spirit +9']},'Druid','Restoration').upgrade,false);
+ assert.equal(review({slot:'WRIST',enchantments:['Enchant Bracer - Lesser Healing Power']},'Druid','Restoration').upgrade,true);
+
+ const gear={talents:{main:{trees:[{name:'Feral',points:41}]}},gear:[{slot:'WRIST',itemID:55,name:'Feral bracers'}]};
+ assert.match(View.renderImprovementEnchants({className:'Druid'},'Guardian',gear),/Enchant Bracer - Superior Deflection/);
+});
+
+test('Consumable review counts and lists fights within the role played',()=>{
+ vm.runInContext(fs.readFileSync(__dirname+'/consumables-ui.js','utf8'),context);
+ const now=Date.parse('2026-12-27T12:00:00Z');
+ const rum={itemID:21151,name:'Rumsey Rum Black Label',category:'food',activeAtStart:true,observedBuff:true};
+ const records=[
+  ['Damage used','Shadow',[rum]],['Damage missing','Shadow',[]],['Healing used','Holy',[rum]],['Discipline used','Discipline',[rum]],
+  ['Unreviewed healer fight','Holy',undefined]
+ ].map(([name,specName,effects],index)=>{
+  const f={...fight(now-index*60000,'role'+index),name};
+  Object.assign(f.players[0],{className:'Priest',specName,consumables:effects&&{status:'available',castsAvailable:true,effects}});
+  return f;
+ });
+ // The latest fight was healing, but the profile's main role takes precedence.
+ records[2].date=now+1000;
+ const html=View.renderImprovement(records,'one',now,'damage');
+ assert.match(html,/data-consumable-role="damage"[^]*data-consumable-role="healer"/);
+ const damage=html.split('data-consumable-role="damage"')[1].split('data-consumable-role="healer"')[0];
+ const healer=html.split('data-consumable-role="healer"')[1].split('<h3>Смерти на убийствах')[0];
+ assert.match(damage,/guild-role-icon" data-role="damage"/);
+ assert.match(healer,/guild-role-icon" data-role="healer"/);
+ assert.match(damage,/\(2 <span lang="ru">боя<\/span><span lang="en">fights<\/span>\)/);
+ assert.match(healer,/\(3 <span lang="ru">боя<\/span><span lang="en">fights<\/span>\)/);
+ assert.doesNotMatch(healer,/Unreviewed healer fight/);
+ assert.match(damage,/Rumsey Rum Black Label<\/span><\/span>[^]*?<span>Использовано<\/span> 1<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 1/);
+ assert.match(healer,/Rumsey Rum Black Label<\/span><\/span>[^]*?<span>Использовано<\/span> 2<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 0/);
+ assert.match(damage,/Damage used.*Damage missing/s);
+ assert.doesNotMatch(damage,/Healing used|Discipline used/);
+ assert.match(healer,/Healing used.*Discipline used/s);
+ assert.doesNotMatch(healer,/Damage used|Damage missing/);
+ const singleRole=View.renderImprovement(records.slice(0,2),'one',now,'damage');
+ assert.match(singleRole,/Rumsey Rum Black Label/);
+ assert.doesNotMatch(singleRole,/data-consumable-role/);
+});
+
+test('What to Improve uses the two most recent lockouts the player actually raided',()=>{
+ const now=Date.parse('2026-12-27T12:00:00Z');
+ const makeFight=(date,name,participated=true)=>{
+  const f={...fight(Date.parse(date),name.replace(/\W/g,'')),name};
+  if(!participated)f.players.shift();
+  else f.players[0].parses={Today:{dps:{compare:'Parses',version:6,timeframe:'Today',value:45}}};
+  return f;
+ };
+ const newest=makeFight('2026-12-12T12:00:00Z','Latest personal fight');
+ const lastWeek=makeFight('2026-11-21T12:00:00Z','Previous personal fight');
+ const recentGuild=makeFight('2026-12-26T12:00:00Z','Guild only fight',false);
+ const interveningGuild=makeFight('2026-12-02T12:00:00Z','Guild during pause',false);
+ const older=makeFight('2026-11-15T12:00:00Z','Older personal fight');
+ const html=View.renderImprovement([lastWeek,recentGuild,older,newest,interveningGuild],'one',now,'damage');
+ assert.match(html,/Два последних рейдовых КД, в которых участвовал этот игрок/);
+ assert.ok(html.includes(context.GuildLockouts.range(context.GuildLockouts.id(newest.date),now)));
+ assert.ok(html.includes(context.GuildLockouts.range(context.GuildLockouts.id(lastWeek.date),now)));
+ assert.match(html,/Latest personal fight/);
+ assert.match(html,/Previous personal fight/);
+ assert.doesNotMatch(html,/Guild only fight|Guild during pause|Older personal fight/);
 });
 
 test('What to Improve shows kill deaths and excludes deaths in the final 15 seconds of a wipe',()=>{
@@ -45,27 +169,35 @@ test('What to Improve shows kill deaths and excludes deaths in the final 15 seco
  Object.assign(healer,{className:'Druid',specName:'Restoration',equipment:{
   head:[{name:'Missing chant',enchants:[]}],chest:[{name:'Unknown chant'}],
   weapon:[{name:'Already enchanted',enchants:[{kind:'permanent',id:5}]}]
- },consumables:{status:'available',castsAvailable:true,effects:[
+ },consumables:{status:'available',castsAvailable:true,classBuffsAtPull:['Arcane Brilliance'],effects:[
   {name:"Cleric's Elixir",itemID:250332,category:'elixir',observedBuff:true}
  ]}});
- const kill=fight(Date.parse('2026-12-26T12:00:00Z'),'kill');
+ const kill={...fight(Date.parse('2026-12-26T12:00:00Z'),'kill'),encounterID:1084};
  const rank=value=>({compare:'Parses',version:6,timeframe:'Today',value});
- kill.players[0]={...healer,parses:{Today:{hps:rank(52),dps:rank(1)}}};
+ kill.players[0]={...healer,parses:{Today:{hps:rank(52),dps:rank(1)}},
+  consumables:{...healer.consumables,classBuffsAtPull:[],effects:[
+   {name:"Greater Cleric's Elixir",itemID:250333,category:'elixir',observedBuff:true},
+   {name:"Elixir of Sages",itemID:250338,category:'elixir',observedBuff:true}
+  ]}};
  kill.deaths=[{actorID:1,timeMs:40000,ability:'Early death on kill'},{actorID:1,timeMs:119000,ability:'Late death on kill'}];
  const fallback=fight(Date.parse('2026-12-26T13:00:00Z'),'fallback');
  Object.assign(fallback,{kill:false,deathsComplete:true,deaths:[{actorID:1,timeMs:100000,ability:'Wipe without a call'}]});
  const otherBoss={...wipe,key:'other:1',reportCode:'other',name:'Other boss',encounterID:999,deaths:[]};
  const html=View.renderImprovement([old,wipe,kill,fallback,otherBoss],'one',now);
- assert.match(html,/Недостающие чары.*Снаряжение Blizzard пока недоступно/s);
+ assert.match(html,/Чары и улучшения.*Снаряжение Blizzard пока недоступно/s);
  assert.doesNotMatch(html,/Old item|Missing chant|Unknown chant|Already enchanted/);
  const [summary,fightDetails,deathDetails]=html.split('<details class="guild-improve-fights">');
- assert.match(summary,/Более сильные варианты.*Greater Cleric&#39;s Elixir<\/span><\/span><small class="player-consume-replacement">.*Cleric&#39;s Elixir<\/small><small class="player-consume-fight-count"><span>Бои:<\/span> 3/s);
+ assert.match(summary,/Greater Cleric&#39;s Elixir<\/span><\/span><small class="player-consume-fight-count"><span><span>Использовано<\/span> 1<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 2/);
+ assert.match(summary,/Elixir of the Owl<\/span><\/span><small class="player-consume-alternatives">[^]*Elixir of Sages[^]*Elixir of the Grizzly[^]*Здесь рекомендуется только ради \+2%[^]*<small class="player-consume-fight-count"><span><span>Использовано<\/span> 1<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 2<\/span><\/small><\/li>/);
+ assert.match(summary,/Cerebral Cortex Compound<\/span><\/span><small class="player-consume-buff-hint"><span>Усиление на старте боя не зафиксировано<\/span> · Arcane Intellect \/ Arcane Brilliance<\/small><small class="player-consume-fight-count"><span><span>Использовано<\/span> 0<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 1<\/span><\/small><\/li>/);
+ assert.doesNotMatch(summary,/Более сильные варианты|consumable-item-250332|Elixir of Greater Strength/);
  assert.match(summary,/data-tooltip-item="consumable-item-250333"/);
  assert.match(context.ItemTooltips.html('consumable-item-250333'),/healing done by spells and effects by up to 40/);
  assert.match(html,/<details class="guild-improve-fights"><summary>Показать бои <span>\(3\)<\/span>/);
  assert.match(fightDetails,/<span class="guild-improve-outcome kill">Килл<\/span>/);
  assert.match(fightDetails,/<span class="guild-improve-outcome wipe">Вайп<\/span>/);
- assert.match(fightDetails,/<h4>Использованные расходники<\/h4>[\s\S]+?consumable-item-250332[\s\S]+?Рекомендуемые расходники, которых нет в логе[\s\S]+?Более сильные варианты/);
+ assert.match(fightDetails,/<h4>Использованные расходники<\/h4>[\s\S]+?consumable-item-250332[\s\S]+?Рекомендуемые расходники, которых нет в логе/);
+ assert.doesNotMatch(fightDetails,/Более сильные варианты|Elixir of Greater Strength/);
  assert.match(html,/<dt>Смертей для разбора<\/dt><dd class="guild-death-count">5<\/dd>/);
  assert.match(fightDetails,/<dt>Всего вайпов<\/dt><dd>3<\/dd>/);
  assert.match(deathDetails,/^<summary>Показать бои <span>\(3\)<\/span><\/summary>/);
@@ -76,22 +208,23 @@ test('What to Improve shows kill deaths and excludes deaths in the final 15 seco
  assert.match(html,/fight=wipe%3A1&amp;profileTab=history/);
  assert.match(html,/Разбор механик/);
  const parses=html.split('<div class="guild-improve-parse-grid">')[1];
- assert.match(parses,/<h4>[^<·]+<\/h4><p>26 [^<]*2026[^<]*<\/p><p class="guild-improve-parse-metric">HPS <span class="guild-score-percent" data-parse-color="blue">52%<\/span><\/p>.*?Открыть в истории рейдов<\/a><\/article><\/div>/);
- assert.doesNotMatch(parses,/guild-improve-outcome|DPS <span[^>]*>1%/);
+ assert.match(parses,/bosses\/1084-icon\.jpg[^]*<h4>[^<·]+<\/h4><p>26 [^<]*2026[^<]*<\/p>/);
+ assert.match(parses,/class="guild-role-icon" data-role="healer"[^>]*><\/span><span class="guild-score-percent" data-parse-color="blue">52%<\/span>/);
+ assert.match(parses,/title="Открыть в истории рейдов" aria-label="Открыть в истории рейдов"><span aria-hidden="true">◷<\/span><\/a>/);
+ assert.doesNotMatch(parses,/guild-improve-outcome|>HPS |data-role="damage"/);
 
- const rankedFights=[49,50,69,70,79,80].map(value=>({
+ const rankedFights=[94,25,0,99,75,49,50,95,24,74].map(value=>({
   ...fight(kill.date,'parse-'+value),kill:true,name:'Parse '+value,
   players:[{...healer,consumables:undefined,parses:{Today:{hps:rank(value)}}}]
  }));
  const ranked=View.renderImprovement(rankedFights,'one',now).split('<h3>Парсы</h3>')[1];
- const [,red,orange,yellow]=ranked.split(/<section class="guild-improve-parse-band" data-band="(?:red|orange|yellow)">/);
- assert.match(red,/<h4>Ниже 50%<\/h4>.*Parse 49/);
- assert.match(orange,/<h4>От 50% до 70%<\/h4>.*Parse 50.*Parse 69/);
- assert.match(yellow,/<h4>От 70% до 80%<\/h4>.*Parse 70.*Parse 79/);
- assert.doesNotMatch(red,/Parse (?:50|69|70|79)/);
- assert.doesNotMatch(orange,/Parse (?:49|70|79)/);
- assert.doesNotMatch(yellow,/Parse (?:49|50|69)/);
- assert.doesNotMatch(ranked,/Parse 80/);
+ const [legend,cards]=ranked.split('<div class="guild-improve-parse-grid">');
+ assert.match(legend,/class="guild-improve-parse-legend"/);
+ assert.deepEqual([...legend.matchAll(/data-parse-color="([^"]+)"/g)].map(match=>match[1]),
+  ['grey','green','blue','purple','orange','pink']);
+ assert.match(legend,/Фиолетовый · Очень хороший<\/span> <small>75–&lt;95%/);
+ assert.deepEqual([...cards.matchAll(/<h4>Parse (\d+)<\/h4>/g)].map(match=>Number(match[1])),[0,24,25,49,50,74]);
+ assert.doesNotMatch(cards,/data-parse-color="(?:purple|orange|pink)"/);
 
  const tankFight={...fight(now,'tank'),name:'Tank parse',players:[
   {key:'one',className:'Warrior',specName:'Protection',parses:{Today:{dps:rank(30)}}}
@@ -167,16 +300,15 @@ test('Guild history offers raid cards with player records and boss cards for the
  assert.match(html,/bosses\/1084-icon\.jpg/);
  assert.doesNotMatch(html,/3337-icon\.jpg|guildSpec|guildResult/);
 });
-test('The boss summary counts its selected scope and only the player’s recorded deaths',()=>{
+test('The selected boss remains active in the filter without a fight totals row',()=>{
  const boss={...fight(10000),zoneID:3002,name:'Boss',deaths:[{actorID:1},{actorID:1},{actorID:2}]};
  const otherBoss={...fight(20000),zoneID:3002,name:'Other',kill:false,players:[{...boss.players[0],actorID:42}],deaths:[{actorID:1},{actorID:42}]};
  const otherRaid={...fight(30000),zoneID:3001,name:'Onyxia',kill:false};
  Object.assign(View.state,{selected:'one',raid:'3002',boss:'Boss',result:'kill'});
  const context=View.filterContext([boss,otherBoss,otherRaid]);
  const html=View.filterControls(context);
- assert.match(html,/<strong class="guild-death-count">2<\/strong>/);
- const summaries=[...html.matchAll(/class="guild-history-summary">([^]*?)<\/p>/g)].map(match=>match[1].replace(/<[^>]+>/g,''));
- assert.deepEqual(summaries,['Убийства - 1, Вайпы - 0, Смерти игрока - 2']);
+ assert.match(html,/data-history-filter="boss" data-value="Boss" aria-pressed="true"/);
+ assert.doesNotMatch(html,/guild-history-summary|Смерти игрока/);
 });
 test('Automatic history week prefers current player fights and otherwise selects the previous reset',()=>{
  const now=Date.parse('2026-12-27T14:35:00Z');

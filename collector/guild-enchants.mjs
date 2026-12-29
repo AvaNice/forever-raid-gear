@@ -21,6 +21,7 @@ export function applyFightEnchants(fight,details){
     const sameItem=current.filter(candidate=>candidate.itemID===item.itemID);
     const matching=Number.isInteger(item.inventorySlot)?exact:sameItem.length===1&&items.filter(candidate=>candidate.itemID===item.itemID).length===1?sameItem[0]:null;
     if(matching?.enchants!==undefined)item.enchants=matching.enchants;
+    if(matching?.hasPermanentEnchant!==undefined)item.hasPermanentEnchant=matching.hasPermanentEnchant;
    }
   }
  }

@@ -29,7 +29,9 @@ globalThis.GuildView=(()=>{
      if(source.consumables?.status==='available'){
       const current=p.consumables?.status==='available'?p.consumables:null,effects=new Map((current?.effects??[]).map(e=>[Number(e.spellID),{...e}]));
       for(const effect of source.consumables.effects??[]){const key=Number(effect.spellID),previous=effects.get(key);effects.set(key,previous?{...effect,...previous,observedBuff:!!(previous.observedBuff||effect.observedBuff),activeAtStart:!!(previous.activeAtStart||effect.activeAtStart),casts:Math.max(previous.casts??0,effect.casts??0)}:{...effect});}
-      p.consumables={...source.consumables,...current,status:'available',castsAvailable:!!(current?.castsAvailable||source.consumables.castsAvailable),effects:[...effects.values()]};
+      const classBuffsAtPull=current?.classBuffsAtPull&&source.consumables.classBuffsAtPull?
+       [...new Set([...current.classBuffsAtPull,...source.consumables.classBuffsAtPull])]:current?.classBuffsAtPull??source.consumables.classBuffsAtPull;
+      p.consumables={...source.consumables,...current,...(classBuffsAtPull?{classBuffsAtPull}:{}),status:'available',castsAvailable:!!(current?.castsAvailable||source.consumables.castsAvailable),effects:[...effects.values()]};
      }
      if(!source.parses)continue;p.parses??={};for(const timeframe of ['Historical','Today'])for(const metric of ['dps','hps']){const record=source.parses[timeframe]?.[metric];if(!Number.isFinite(parseValue(record)))continue;p.parses[timeframe]??={};if(!Number.isFinite(parseValue(p.parses[timeframe][metric]))||Date.parse(record.fetchedAt)>Date.parse(p.parses[timeframe][metric].fetchedAt))p.parses[timeframe][metric]=record;}}
     out[out.indexOf(old)]=selected;
@@ -273,47 +275,49 @@ globalThis.GuildView=(()=>{
  const armoryLeft=['HEAD','NECK','SHOULDER','BACK','CHEST','SHIRT','TABARD','WRIST'];
  const armoryRight=['HANDS','WAIST','LEGS','FEET','FINGER_1','FINGER_2','TRINKET_1','TRINKET_2'];
  const armoryWeapons=['MAIN_HAND','OFF_HAND','RANGED'];
- const enchantableSlots=new Set(['HEAD','NECK','SHOULDER','BACK','CHEST','WRIST','HANDS','LEGS','FEET','MAIN_HAND','OFF_HAND']);
  const armoryItems=data=>(data?.gear??[]).filter(item=>item&&Number.isSafeInteger(item.itemID)&&item.itemID>0);
- function missingArmoryEnchant(slotKey,item){
-  const enchantable=enchantableSlots.has(slotKey)||slotKey==='RANGED'&&/\b(?:bows?|crossbows?|guns?)\b/i.test(item.tooltip?.subtype??'');
-  return enchantable&&!(item.hasPermanentEnchant??!!item.enchantments?.length);
- }
- function armoryItem(slotKey,item,recommendation=''){
+ function armoryItem(slotKey,item,review={missing:false,upgrade:false,choices:[]}){
   const slot=esc(slotNames[armorySlots[slotKey]]??item?.slotName??slotKey);
   if(!item)return `<li class="guild-armory-item guild-armory-empty"><span class="item-icon" aria-hidden="true"></span><small>${slot} · —</small></li>`;
-  const icon=/^https:\/\/render\.worldofwarcraft\.com\/forever-eu\/icons\/\d+\/[\w-]+\.(?:jpg|png)$/.test(item.iconURL)
+  const icon=(/^https:\/\/render\.worldofwarcraft\.com\/forever-eu\/icons\/\d+\/[\w-]+\.(?:jpg|png)$/.test(item.iconURL)||
+   /^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(item.iconURL))
    ?`<img src="${esc(item.iconURL)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'';
   const levelBadge=Number.isFinite(item.itemLevel)?`<span class="guild-armory-ilvl" aria-label="Уровень предмета ${number(item.itemLevel)}">${number(item.itemLevel)}</span>`:'';
   const name=esc(item.name);
   const link=typeof ItemLinks!=='undefined'?ItemLinks.render(item,name,'class="guild-armory-item-name"'):name;
-  const missing=missingArmoryEnchant(slotKey,item);
-  const enchants=(item.enchantments??[]).map(enchant=>`<small class="guild-armory-enchant">${esc(enchant)}</small>`).join('');
+  const {missing}=review;
+  const displayEnchants=item.displayEnchants??item.enchantments??[];
+  const enchants=displayEnchants.map(enchant=>`<small class="guild-armory-enchant">${esc(enchant)}</small>`).join('');
+  const changed=item.changed?'<small class="guild-armory-changed">Изменилось</small>':'';
   const missingLabel=missing?'<small class="guild-armory-missing-enchant">Нет чар</small>':'';
-  const tooltipID='armory-'+slotKey+'-'+item.itemID;
-  globalThis.ItemTooltips?.register({[tooltipID]:{...item,kind:'armory',slot,missingEnchant:missing}});
+  const tooltipID=(item.snapshotKey?'fight-gear-'+item.snapshotKey+'-':'armory-')+slotKey+'-'+item.itemID;
+  globalThis.ItemTooltips?.register({[tooltipID]:{...item,kind:'armory',slot,enchantments:displayEnchants,missingEnchant:missing}});
   return `<li class="guild-armory-item ${qualityClass(item)}" data-tooltip-item="${esc(tooltipID)}"><span class="item-icon">${icon}${levelBadge}</span><div>
-   ${link}<small class="guild-armory-slot">${slot}</small>${enchants}${missingLabel}${armoryEnchantAdvice(item,recommendation,missing)}
+   ${link}<small class="guild-armory-slot">${slot}</small>${enchants}${changed}${missingLabel}${armoryEnchantAdvice(review)}
   </div></li>`;
  }
- function renderArmory(player,fallbackSpec,data=armoryGear.get(player.key)){
-  const specialization=armorySpecialization(data,fallbackSpec);
-  const card=(slot,item)=>armoryItem(slot,item,item?preferredArmoryEnchant(item,player.className,specialization):'');
-  const slug=encodeURIComponent(player.name.trim().toLowerCase().replace(/\s+/g,'-'));
-  const items=armoryItems(data);
+ function armoryLayout(items,card,model=''){
   const equipped=new Map(items.map(item=>[item.slot,item]));
-  const heading=`<div class="guild-armory-heading"><h3>Арсенал Blizzard</h3><a href="https://worldofwarcraft.blizzard.com/en-gb/forever/eu/armory/character/${esc(slug)}" target="_blank" rel="noopener noreferrer">Открыть в Blizzard ↗</a></div>`;
-  if(!items.length)return heading+`<p class="description">${armoryLoading?'Загружается снаряжение Blizzard…':'Снаряжение Blizzard пока недоступно.'}</p>`;
-  const stamp=Number.isFinite(data?.gearUpdatedAt)&&data.gearUpdatedAt>0?`<p class="description">Снаряжение по состоянию на ${esc(date(data.gearUpdatedAt))}</p>`:'';
   const extras=items.filter(item=>!Object.hasOwn(armorySlots,item.slot)).map(item=>card(item.slot,item)).join('');
-  const model=/^https:\/\/render\.worldofwarcraft\.com\/forever-eu\/character\/[\d/]+-main(?:-sd)?-raw\.png$/.test(data?.modelURL)
-   ?`<img src="${esc(data.modelURL)}" alt="Снимок персонажа: ${esc(player.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:'';
-  return heading+stamp+`<div class="guild-armory-layout">
-   <figure class="guild-armory-model">${model}<p class="description" ${model?'hidden':''}>Снимок персонажа недоступен.</p></figure>
+  return `<div class="guild-armory-layout${model?'':' guild-armory-no-model'}">
+   ${model}
    <ul class="guild-armory-items guild-armory-left">${armoryLeft.map(slot=>card(slot,equipped.get(slot))).join('')}</ul>
    <ul class="guild-armory-items guild-armory-right">${armoryRight.map(slot=>card(slot,equipped.get(slot))).join('')}${extras}</ul>
    <ul class="guild-armory-items guild-armory-weapons">${armoryWeapons.map(slot=>card(slot,equipped.get(slot))).join('')}</ul>
   </div>`;
+ }
+ function renderArmory(player,fallbackSpec,data=armoryGear.get(player.key)){
+  const specialization=armorySpecialization(data,fallbackSpec);
+  const card=(slot,item)=>armoryItem(slot,item,item?globalThis.GuildPveEnchants?.review(item,player.className,specialization):undefined);
+  const slug=encodeURIComponent(player.name.trim().toLowerCase().replace(/\s+/g,'-'));
+  const items=armoryItems(data);
+  const heading=`<div class="guild-armory-heading"><h3>Арсенал Blizzard</h3><a href="https://worldofwarcraft.blizzard.com/en-gb/forever/eu/armory/character/${esc(slug)}" target="_blank" rel="noopener noreferrer">Открыть в Blizzard ↗</a></div>`;
+  if(!items.length)return heading+`<p class="description">${armoryLoading?'Загружается снаряжение Blizzard…':'Снаряжение Blizzard пока недоступно.'}</p>`;
+  const stamp=Number.isFinite(data?.gearUpdatedAt)&&data.gearUpdatedAt>0?`<p class="description">Снаряжение по состоянию на ${esc(date(data.gearUpdatedAt))}</p>`:'';
+  const model=/^https:\/\/render\.worldofwarcraft\.com\/forever-eu\/character\/[\d/]+-main(?:-sd)?-raw\.png$/.test(data?.modelURL)
+   ?`<img src="${esc(data.modelURL)}" alt="Снимок персонажа: ${esc(player.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:'';
+  return heading+stamp+armoryLayout(items,card,
+   `<figure class="guild-armory-model">${model}<p class="description" ${model?'hidden':''}>Снимок персонажа недоступен.</p></figure>`);
  }
  function profileTalentPanel(player){
   const build=armoryGear.get(player.key)?.talents?.main;
@@ -366,7 +370,8 @@ globalThis.GuildView=(()=>{
    armoryLoading=false;
    if(state.mode==='players'&&host){
     const player=state.index?.players.find(p=>p.key===state.selected);
-    const summary=player&&characterSpecSummary(player,history());
+    const fights=player?history():[];
+    const summary=player&&characterSpecSummary(player,fights);
     const avatar=host.querySelector('.guild-profile-avatar');
     if(player&&avatar){
      avatar.innerHTML=playerImage(player,summary,96);
@@ -377,8 +382,16 @@ globalThis.GuildView=(()=>{
      armory.innerHTML=renderArmory(player,summary.main);
      bindArmoryModel();
     }
+    const fightPanel=host.querySelector('.guild-fight');
+    const fightArmory=fightPanel?.querySelector('[data-fight-armory]');
+    if(fightArmory){
+     const fight=fights.find(entry=>entry.key===fightPanel.dataset.guildFightKey);
+     const participant=fight?.players.find(entry=>entry.key===state.selected);
+     if(participant)fightArmory.outerHTML=renderFightArmory(fight,participant);
+    }
     const improveEnchants=host.querySelector('[data-guild-improve-enchants]');
-    if(player&&improveEnchants)improveEnchants.innerHTML=renderImprovementEnchants(player,summary.main);
+    if(player&&improveEnchants)improveEnchants.innerHTML=renderImprovementEnchants(player,summary.main,
+     armoryGear.get(player.key),improvementFights(fights,player.key),summary.role);
     const professions=host.querySelector('.guild-profile-professions');
     const talents=host.querySelector('.guild-profile-talents');
     if(player&&professions)professions.innerHTML=profileProfessions(player);
@@ -433,21 +446,15 @@ globalThis.GuildView=(()=>{
    ${items.map(([id,name,image])=>`<button type="button" class="guild-history-card" data-history-filter="${key}" data-value="${esc(id)}" aria-pressed="${state[key]===id}">${image?`<img src="${esc(image)}" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">`:''}<span>${esc(name)}</span></button>`).join('')}
   </div>`;
  }
- function historyFilterSummary(fights){
-  let kills=0,deaths=0;
-  for(const fight of fights){
-   if(fight.kill)kills++;
-   const actor=fight.players.find(player=>player.key===state.selected)?.actorID;
-   if(actor!=null)deaths+=(fight.deaths??[]).filter(death=>death.actorID===actor).length;
-  }
-  return `<p class="guild-history-summary"><span>Убийства</span> - <strong>${number(kills)}</strong>, <span>Вайпы</span> - <strong>${number(fights.length-kills)}</strong>, <span>Смерти игрока</span> - <strong${deaths>0?' class="guild-death-count"':''}>${number(deaths)}</strong></p>`;
+ function bossPortrait(id){
+  return Number.isSafeInteger(id)&&id>0?'https://assets.rpglogs.com/img/warcraft/bosses/'+(id>100000?id%10000:id)+'-icon.jpg':'';
  }
  function filterControls(context){
   const cdn='https://assets.rpglogs.com/img/warcraft/';
   const raidCards=raids.filter(raid=>context.raids.has(String(raid.zone))).map(raid=>[String(raid.zone),raid.name,cdn+(raid.zone===3001?'bosses/1084-icon.jpg':'zones/zone-'+raid.zone+'.png')]);
-  const bossCards=[...context.bosses].map(([name,id])=>[name,name,Number.isSafeInteger(id)&&id>0?cdn+'bosses/'+(id>100000?id%10000:id)+'-icon.jpg':'']);
+  const bossCards=[...context.bosses].map(([name,id])=>[name,name,bossPortrait(id)]);
   return `<div><h3>Рейд</h3>${historyCards('raid','Рейд',[['','Все рейды'],...raidCards])}</div>
-   ${state.raid?`<div><h3>Босс</h3>${historyCards('boss','Босс',[['','Все боссы'],...bossCards])}${historyFilterSummary(context.bossFights)}</div>`:''}`;
+   ${state.raid?`<div><h3>Босс</h3>${historyCards('boss','Босс',[['','Все боссы'],...bossCards])}</div>`:''}`;
  }
  function defaultPlayerWeek(fights,now=Date.now()){
   return fights.some(fight=>GuildLockouts.contains(fight.date,'current',now))?'current':'previous';
@@ -469,10 +476,6 @@ globalThis.GuildView=(()=>{
    }).join('')}
    <option value="all" ${state.lockout==='all'?'selected':''}>Все недели</option>
   </select></label>`;
- }
- function review(report){
-  const r=report?.review;if(!r)return '';
-  return `<details data-guild-panel="review" class="guild-auto-review" open><summary>Авторазбор отчёта · ${esc(report.title)}</summary><p>${r.kills} убийств · ${r.wipes} вайпов · ${r.participants} участников${r.complete?'':` · пока обработано ${r.fights} из ${r.expectedFights} боёв`}</p>${r.findings.length?r.findings.map(item=>`<div class="guild-finding"><strong>${esc(item.title)}</strong><p>${item.type==='group-death'?`${esc(item.boss)} · ${time(item.timeMs)} · ${item.affected} из ${item.participants} игроков · до конца ${time(item.remainingMs)}`:`${esc(item.player)} · ${esc(item.boss)} · ${item.cases.length} из ${item.eligibleAttempts} подходящих попыток`}${item.ability?' · '+esc(item.ability):item.abilityID?' · способность #'+Number(item.abilityID):''}</p>${(item.cases??[{reportCode:item.reportCode,fightID:item.fightID}]).map(e=>`<a href="https://forever.warcraftlogs.com/reports/${e.reportCode??report.code}#fight=${Number(e.fightID)}" target="_blank" rel="noopener">Бой ${Number(e.fightID)} ↗</a>`).join(' · ')}</div>`).join(''):'<p class="description">По загруженным боям правила не выделили повторяющихся ранних смертей или групповых потерь.</p>'}<p class="description">Химия: проверено ${r.chemistryChecked} из ${r.chemistryExpected} участий в боях. Правила v${r.version}; каждый эпизод требует контекста лога.</p></details>`;
  }
  function compareLink(f,p){
   const index=f.players.indexOf(p);
@@ -626,7 +629,7 @@ globalThis.GuildView=(()=>{
    section.innerHTML=renderFightPerformance(f,p,packet,failed);
    if(consumables&&packet&&globalThis.ConsumeView){
     const player=ConsumeView.withFightConsumables(p,packet);
-    consumables.outerHTML=ConsumeView.player({...player,rank:1,role:parseRole(player)},20,{zoneID:f.zoneID,packet});
+    consumables.outerHTML=ConsumeView.player({...player,rank:1,role:parseRole(player)},20,{zoneID:f.zoneID,packet,raidHistory:true});
    }
    if(deathReview){
     const html=renderFightDeathReview(f,p,packet,failed);
@@ -641,22 +644,7 @@ globalThis.GuildView=(()=>{
   const roleLabel={tank:'Танк',healer:'Лекарь',damage:'DPS'}[role];
   const raidFight=globalThis.AppRouter?.encode({parts:['guild','fights',f.reportCode,f.id],params:{lockout:GuildLockouts.id(f.date),panels:'results'}});
   const deathReview=renderFightDeathReview(f,p);
-  const earlier=history().filter(x=>x.date<f.date).sort((a,b)=>b.date-a.date)[0]?.players.find(x=>x.key===p.key);
-  const slots=Object.entries(p.equipment??{});
-  const enchantDataAvailable=slots.some(([,items])=>items.some(item=>Array.isArray(item.enchants)));
-  const equipment=slots.map(([slot,items])=>`<div class="guild-slot"><small>${esc(slotNames[slot]??slot)}</small>
-   ${items.map(item=>{
-    const changed=earlier?.gearAvailable&&!earlier.equipment?.[slot]?.some(old=>old.itemID===item.itemID);
-    const image=item.iconURL&&/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(item.iconURL)
-     ?`<img src="${esc(item.iconURL)}" alt="">`:'';
-    const enchants=globalThis.EnchantDisplay?EnchantDisplay.lines(item):(item.enchants??[]).map(e=>e.kind==='temporary'?'Временные чары: '+(e.name??'#'+e.id):e.name??'#'+e.id);
-    const descriptions=enchants.map(enchant=>`<small class="guild-fight-enchant">${esc(enchant)}</small>`).join('');
-    const body=`<span class="item-icon">${image}</span><span class="guild-gear-details"><span class="guild-gear-name">${esc(item.name)}</span>
-     ${descriptions}${changed?'<small class="guild-gear-change">Изменилось</small>':''}</span>`;
-    const attrs=`class="guild-gear ${qualityClass(item)} ${changed?'changed':''}" tabindex="0" data-tooltip-item="${Number(item.itemID)}" data-tooltip-enchants="${esc(JSON.stringify(enchants))}"`;
-    return typeof ItemLinks!=='undefined'?ItemLinks.render(item,body,attrs):`<span ${attrs}>${body}</span>`;
-   }).join('')||'—'}</div>`).join('');
-  return `<section class="guild-fight" data-guild-fight-key="${esc(f.key)}"><div class="section-heading"><div><h2>${esc(f.name)} · ${esc(fightHeadingDate(f.date))}</h2><p class="guild-fight-role"><span class="guild-role-icon" data-role="${role}" aria-hidden="true"></span><span>${roleLabel}</span></p></div><div class="guild-fight-links">${raidFight?`<a class="guild-fight-action" href="${esc(raidFight)}">Посмотреть бой рейда</a>`:''}${compareLink(f,p)}<a href="${url(f)}" target="_blank" rel="noopener">Открыть лог ↗</a></div></div><section class="guild-fight-performance">${renderFightPerformance(f,p)}</section>${renderFightRoleTable(f,p)}${typeof ConsumeView!=='undefined'?ConsumeView.player({...p,rank:1,role},20,{zoneID:f.zoneID}):''}<section class="guild-fight-death-review" ${deathReview?'':'hidden'}>${deathReview}</section>${typeof GuildBattle!=='undefined'?GuildBattle.mechanics(f,p.actorID):''}${review(state.reports.get(f.reportCode))}<details data-guild-panel="gear" open><summary>Экипировка из этого боя</summary>${p.gearAvailable?`${enchantDataAvailable?'':'<p class="description">Данные о чарах в этом бою недоступны.</p>'}<div class="guild-equipment">${equipment}</div>`:'<p class="description">Экипировка не получена.</p>'}</details><details data-guild-panel="talents"><summary>Таланты из этого боя</summary><div id="guildTalents">${globalThis.TalentView?.renderAll(p)||'<p class="description">Таланты для этого боя не получены.</p>'}</div></details></section>`;
+  return `<section class="guild-fight" data-guild-fight-key="${esc(f.key)}"><div class="section-heading"><div><h2>${esc(f.name)} · ${esc(fightHeadingDate(f.date))}</h2><p class="guild-fight-role"><span class="guild-role-icon" data-role="${role}" aria-hidden="true"></span><span>${roleLabel}</span></p></div><div class="guild-fight-links">${raidFight?`<a class="guild-fight-action" href="${esc(raidFight)}">Посмотреть бой рейда</a>`:''}${compareLink(f,p)}<a href="${url(f)}" target="_blank" rel="noopener">Открыть лог ↗</a></div></div><section class="guild-fight-performance">${renderFightPerformance(f,p)}</section>${renderFightRoleTable(f,p)}${typeof ConsumeView!=='undefined'?ConsumeView.player({...p,rank:1,role},20,{zoneID:f.zoneID,raidHistory:true}):''}<section class="guild-fight-death-review" ${deathReview?'':'hidden'}>${deathReview}</section>${typeof GuildBattle!=='undefined'?GuildBattle.mechanics(f,p.actorID):''}${renderFightArmory(f,p)}<section class="guild-fight-talents"><h3>Таланты из этого боя</h3><div id="guildTalents">${globalThis.TalentView?.renderAll(p)||'<p class="description">Таланты для этого боя не получены.</p>'}</div></section></section>`;
  }
  function heading(){
   const q=state.index.queue??{};return `<div class="guild-heading"><h2>I SHO <small>EU · PvP</small></h2><a href="https://forever.warcraftlogs.com/guild/eu/pvp/i%20sho" target="_blank" rel="noopener">Гильдия в Warcraft Logs ↗</a></div><p class="description">${state.index.players.length} участников в загруженных логах · ${state.index.reports.length} отчётов${q.pendingFights?' · ещё '+q.pendingFights+' боёв в очереди':''}${q.pendingConsumables?' · химия догружается':''}</p><div class="guild-view-modes" role="group" aria-label="Анализ гильдии"><button id="guildPlayersMode" class="${state.mode==='players'?'active':''}" aria-pressed="${state.mode==='players'}">Игроки</button><button id="guildFightsMode" class="${state.mode==='fights'?'active':''}" aria-pressed="${state.mode==='fights'}">Бои</button></div>`;}
@@ -792,9 +780,18 @@ globalThis.GuildView=(()=>{
    </div>
   </section>`;
  }
+ const parseTiers=[
+  {min:0,color:'grey',label:'Серый · Очень низкий'},
+  {min:25,color:'green',label:'Зелёный · Низкий'},
+  {min:50,color:'blue',label:'Синий · Хороший'},
+  {min:75,color:'purple',label:'Фиолетовый · Очень хороший'},
+  {min:95,color:'orange',label:'Оранжевый · Отличный'},
+  {min:99,color:'pink',label:'Розовый · Выдающийся'}
+ ];
+ const parseColor=value=>parseTiers.findLast(tier=>value>=tier.min)?.color??parseTiers[0].color;
  function scorePercent(value){
   if(!Number.isFinite(value))return '—';
-  const color=value>=99?'pink':value>=95?'orange':value>=75?'purple':value>=50?'blue':value>=25?'green':'grey';
+  const color=parseColor(value);
   return `<span class="guild-score-percent" data-parse-color="${color}">${value.toLocaleString(globalThis.I18n?.locale??'ru-RU',{maximumFractionDigits:2})}%</span>`;
  }
  function renderRaidScores(fights,raid,playerKey,metric){
@@ -829,158 +826,159 @@ globalThis.GuildView=(()=>{
   </section>`;
  }
  function improvementFights(fights,key,now=Date.now()){
-  const {start}=GuildLockouts.period('previous',now);
   const {end}=GuildLockouts.period('current',now);
-  return fights.filter(f=>f.date>=start&&f.date<end).map(f=>({f,p:f.players.find(player=>player.key===key)}))
+  const rows=fights.filter(f=>Number.isFinite(f.date)&&f.date<end)
+   .map(f=>({f,p:f.players.find(player=>player.key===key),lockout:GuildLockouts.id(f.date)}))
    .filter(row=>row.p).sort((a,b)=>b.f.date-a.f.date);
+  const lockouts=new Set();
+  return rows.filter(({lockout})=>{
+   if(!lockouts.has(lockout)&&lockouts.size===2)return false;
+   lockouts.add(lockout);
+   return true;
+  });
  }
  function improvementDeaths(f,p){
   if(f.kill!==true&&(f.kill!==false||!Number.isFinite(f.durationMs)))return [];
   const cutoff=f.kill?Infinity:f.durationMs-15000;
   return (f.deaths??[]).filter(death=>death.actorID===p.actorID&&Number.isFinite(death.timeMs)&&death.timeMs>=0&&death.timeMs<cutoff);
  }
- // Forever raid enchants cross-checked against Method's Restoration guide
- // and Hypewire's per-spec Warcraft Logs sample.
- const shoulderEnchant='Chromatic Mantle of the Dawn';
- const statEnchant='Enchant Chest - Greater Stats';
- const resistanceEnchant='Enchant Cloak - Greater Resistance';
- const speedEnchant='Enchant Boots - Speed';
- const focusArcanum='Arcanum of Focus';
- const rapidityArcanum='Arcanum of Rapidity';
- const agilityArcanum='Lesser Arcane Amalgamation (+8 Agility)';
- const casterKit='Mystic Rugged Armor Kit';
- const tankKit='Wild Leather Armor Kit';
- const strengthEnchants={HEAD:rapidityArcanum,NECK:'Enchant Necklace - Strength',BACK:'Enchant Cloak - Agility',CHEST:statEnchant,
-  WRIST:'Enchant Bracer - Superior Strength',HANDS:'Enchant Gloves - Superior Strength',LEGS:rapidityArcanum,FEET:speedEnchant,MAIN_HAND:'Enchant Weapon - Crusader'};
- const agilityEnchants={HEAD:agilityArcanum,NECK:'Enchant Necklace - Agility',BACK:'Enchant Cloak - Agility',CHEST:statEnchant,
-  WRIST:'Enchant Bracer - Agility',HANDS:'Enchant Gloves - Greater Agility',LEGS:agilityArcanum,FEET:'Enchant Boots - Greater Agility',MAIN_HAND:'Enchant Weapon - Agility'};
- const enchantProfiles={
-  tank:{HEAD:'Arcanum of Protection',NECK:'Enchant Necklace - Deflection',BACK:'Enchant Cloak - Superior Defense',CHEST:'Enchant Chest - Major Stamina',
-   WRIST:'Enchant Bracer - Superior Stamina',HANDS:tankKit,LEGS:'Arcanum of Protection',FEET:'Enchant Boots - Greater Stamina',MAIN_HAND:'Enchant Weapon - Recovery'},
-  healer:{HEAD:focusArcanum,NECK:'Enchant Necklace - Healing Power',BACK:resistanceEnchant,CHEST:'Enchant Chest - Major Intellect',
-   WRIST:'Enchant Bracer - Healing Power',HANDS:'Enchant Gloves - Healing Power',LEGS:focusArcanum,FEET:speedEnchant,MAIN_HAND:'Enchant Weapon - Insight'},
-  caster:{HEAD:focusArcanum,NECK:'Enchant Necklace - Spell Power',BACK:resistanceEnchant,CHEST:casterKit,
-   WRIST:'Enchant Bracer - Greater Spellpower',HANDS:casterKit,LEGS:focusArcanum,FEET:speedEnchant,MAIN_HAND:'Enchant Weapon - Spell Power'}
- };
- // Effect labels from WoWSims Forever item tables. Only known lower choices are flagged as upgrades.
- const armoryEnchantDetails={
-  "Chromatic Mantle of the Dawn":{"description":"+5 All Resistances"},
-  "Enchant Chest - Greater Stats":{"description":"All Stats +4","weaker":["All Stats +3","All Stats +2","All Stats +1"]},
-  "Enchant Cloak - Greater Resistance":{"description":"+5 All Resistances","weaker":["+3 All Resistances","+2 All Resistances","All Resistances +3","All Resistances +2"]},
-  "Enchant Boots - Speed":{"description":"Increases movement speed."},
-  "Arcanum of Focus":{"description":"Healing and Spell Damage +8"},
-  "Arcanum of Rapidity":{"description":"Haste +1%"},
-  "Lesser Arcane Amalgamation (+8 Agility)":{"description":"Adds 8 Agility to a helm or leg item.","weaker":["Agility +5"]},
-  "Mystic Rugged Armor Kit":{"description":"+6 Spell Power and +40 Armor. Requires an item of level 35 or higher.","minItemLevel":35},
-  "Wild Leather Armor Kit":{"description":"+4 Defense and +10 Stamina. Requires an item of level 45 or higher.","minItemLevel":45},
-  "Enchant Necklace - Strength":{"description":"Strength +5"},
-  "Enchant Cloak - Agility":{"description":"+5 Agility","weaker":["Agility +3","+3 Agility"]},
-  "Enchant Bracer - Superior Strength":{"description":"Strength +9","weaker":["Strength +7","Strength +5","Strength +3"]},
-  "Enchant Gloves - Superior Strength":{"description":"Strength +15","weaker":["Strength +7","Strength +5"]},
-  "Enchant Weapon - Crusader":{"description":"Melee hits can heal you for 75–125 and grant 100 Strength for 15 seconds."},
-  "Enchant Necklace - Agility":{"description":"Agility +5"},
-  "Enchant Bracer - Agility":{"description":"+9 Agility","weaker":["Agility +7","Agility +5","Agility +3"]},
-  "Enchant Gloves - Greater Agility":{"description":"Agility +10","weaker":["Agility +7","Agility +5"]},
-  "Enchant Boots - Greater Agility":{"description":"Agility +7","weaker":["Agility +5","Agility +3","Agility +1"]},
-  "Enchant Weapon - Agility":{"description":"Agility +15"},
-  "Arcanum of Protection":{"description":"Dodge +1%"},
-  "Enchant Necklace - Deflection":{"description":"Defense +5"},
-  "Enchant Cloak - Superior Defense":{"description":"Armor +70","weaker":["Armor +50","Armor +30","Armor +20","Armor +10"]},
-  "Enchant Chest - Major Stamina":{"description":"+10 Stamina","weaker":["Stamina +8","Stamina +6","Stamina +4"]},
-  "Enchant Bracer - Superior Stamina":{"description":"Stamina +9","weaker":["Stamina +7","Stamina +5","Stamina +3"]},
-  "Enchant Boots - Greater Stamina":{"description":"Stamina +7","weaker":["Stamina +5","Stamina +3","Stamina +1"]},
-  "Enchant Weapon - Recovery":{"description":"When an attack is dodged or parried, restores 5% of maximum health. Can trigger once every 10 seconds."},
-  "Enchant Necklace - Healing Power":{"description":"Healing Spells +11, Damage Spells +4"},
-  "Enchant Chest - Major Intellect":{"description":"Intellect +10","weaker":["Intellect +8","Intellect +6","Intellect +4"]},
-  "Enchant Bracer - Healing Power":{"description":"Healing Spells +24","weaker":["Healing Spells +15","Healing Spells +15, Damage Spells +5"]},
-  "Enchant Gloves - Healing Power":{"description":"Healing Spells +35/Damage Spells +12","weaker":["Spell Power +6 and Armor +40","Spell Power +4 and Armor +24"]},
-  "Enchant Weapon - Insight":{"description":"Spell casts can double your Spirit for 10 seconds."},
-  "Enchant Necklace - Spell Power":{"description":"+6 Spell Power"},
-  "Enchant Bracer - Greater Spellpower":{"description":"+16 Spell Power","weaker":["Spell Power +10","Spell Power +12"]},
-  "Enchant Weapon - Spell Power":{"description":"Spell Power +30"},
-  "SAF-T Ultra Precision Scope":{"description":"+2% ranged critical strike chance"},
-  "Enchant Shield - Excellent Stamina":{"description":"+12 Stamina","weaker":["Stamina +7","Stamina +5","Stamina +3"]},
-  "Enchant Shield - Critical Strike":{"description":"+1% Critical Strike Chance"},
-  "Enchant Off-Hand - Excellent Spirit":{"description":"+12 Spirit"},
-  "Enchant Off-Hand - Superior Intellect":{"description":"+9 Intellect"},
-  "Enchant 2H Weapon - Mighty Healing Power":{"description":"Healing Spells +100, Damage Spells +34","weaker":["Healing Spells +55, Damage Spells +18","Healing Spells +55"]},
-  "Enchant 2H Weapon - Spellblasting":{"description":"+65 Spell Power","weaker":["Spell Power +55"]},
-  "Enchant 2H Weapon - Superior Impact":{"description":"Weapon Damage +9","weaker":["Weapon Damage +7","Weapon Damage +5"]},
-  "Enchant 2H Weapon - Agility":{"description":"Agility +25","weaker":["Agility +15"]},
-  "Enchant Weapon - Revelation":{"description":"After a direct spell fails to crit, it can grant 100% additional critical strike chance to the next eligible spell."},
-  "Lesser Arcane Amalgamation (+8 Spirit)":{"description":"Adds 8 Spirit to a helm or leg item.","weaker":["Spirit +5"]},
-  "Enchant Boots - Spirit":{"description":"Spirit +5","weaker":["Spirit +3","Spirit +1"]},
-  "Enchant Gloves - Arcane Power":{"description":"Arcane Damage +20"},
-  "Enchant Gloves - Natural Power":{"description":"Nature Damage +20"}
- };
- function preferredArmoryEnchant(item,className,specialization){
-  const spec=specKey(specialization??'');
-  const profile=globalThis.RaidConsumables?.specs[className]?.[spec]?.profile;
-  if(!profile)return '';
-  const identity=className+':'+spec;
-  const agility=className==='Rogue'||className==='Hunter'||identity==='Druid:Feral';
-  const base=enchantProfiles[profile]??(agility?agilityEnchants:strengthEnchants);
-  const {slot}=item,subtype=item.tooltip?.subtype??'';
-  if(slot==='SHOULDER')return shoulderEnchant;
-  if(slot==='RANGED')return 'SAF-T Ultra Precision Scope';
-  if(slot==='OFF_HAND'){
-   if(/\bshield\b/i.test(subtype))return profile==='tank'?'Enchant Shield - Excellent Stamina':'Enchant Shield - Critical Strike';
-   if(item.tooltip?.weapon||/\b(?:dagger|sword|axe|mace|fist weapon)\b/i.test(subtype))return className==='Rogue'?'Enchant Weapon - Crusader':base.MAIN_HAND;
-   if(profile==='healer')return 'Enchant Off-Hand - Excellent Spirit';
-   return profile==='caster'?'Enchant Off-Hand - Superior Intellect':'';
+ function armoryEnchantAdvice({missing,upgrade,choices}){
+  if((!missing&&!upgrade)||!choices.length)return '';
+  function tooltip(choice){
+   const key='enchant-'+choice.name;
+   globalThis.ItemTooltips?.register({[key]:{kind:'enchant',name:choice.name,description:choice.description}});
+   return '<span class="guild-armory-enchant-tooltip" tabindex="0" data-tooltip-item="'+esc(key)+'">'+esc(choice.name)+'</span>';
   }
-  if(slot==='MAIN_HAND'){
-   const twoHanded=item.inventoryType==='TWOHWEAPON'||/\b(?:staff|staves|polearm|two.hand(?:ed)?|2h)\b/i.test(subtype);
-   if(twoHanded&&profile==='healer')return 'Enchant 2H Weapon - Mighty Healing Power';
-   if(twoHanded&&profile==='caster')return 'Enchant 2H Weapon - Spellblasting';
-   if(twoHanded&&agility)return identity==='Druid:Feral'?'Enchant 2H Weapon - Superior Impact':'Enchant 2H Weapon - Agility';
-   if(identity==='Paladin:Holy')return 'Enchant Weapon - Revelation';
-   if(className==='Rogue')return 'Enchant Weapon - Crusader';
-  }
-  if(identity==='Druid:Restoration'){
-   if(slot==='HEAD'||slot==='LEGS')return 'Lesser Arcane Amalgamation (+8 Spirit)';
-   if(slot==='FEET')return 'Enchant Boots - Spirit';
-  }
-  if(identity==='Paladin:Retribution'){
-   if(slot==='NECK')return enchantProfiles.caster.NECK;
-   if(slot==='WRIST')return enchantProfiles.caster.WRIST;
-  }
-  if(slot==='HANDS'&&identity==='Mage:Arcane')return 'Enchant Gloves - Arcane Power';
-  if(slot==='HANDS'&&['Druid:Balance','Shaman:Elemental'].includes(identity))return 'Enchant Gloves - Natural Power';
-  if(slot==='CHEST'&&identity==='Mage:Arcane')return 'Enchant Chest - Major Intellect';
-  return base[slot]??'';
- }
- function armoryEnchantAdvice(item,recommendation,missing){
-  if(!Object.hasOwn(armoryEnchantDetails,recommendation))return '';
-  const details=armoryEnchantDetails[recommendation];
-  if(details.minItemLevel&&item.itemLevel>0&&item.itemLevel<details.minItemLevel)return '';
-  const normalize=value=>value.replace(/^Enchanted:\s*/i,'').trim().toLowerCase().replace(/^\+(\d+%?) (.+)$/,'$2 +$1');
-  const upgrade=details.weaker?.some(effect=>(item.enchantments??[]).some(current=>normalize(current)===normalize(effect)));
-  if(!missing&&!upgrade)return '';
-  const key='enchant-'+recommendation;
-  globalThis.ItemTooltips?.register({[key]:{kind:'enchant',name:recommendation,description:details.description}});
-  return '<small class="guild-armory-enchant '+(missing?'':'guild-armory-enchant-upgrade')+'"><span>'+
-   (missing?'Рекомендуемые чары':'Более сильные чары')+'</span> · <span class="guild-armory-enchant-tooltip" tabindex="0" data-tooltip-item="'+
-   esc(key)+'">'+esc(recommendation)+'</span></small>';
+  const [preferred,...alternatives]=choices;
+  const advice='<small class="guild-armory-enchant'+(upgrade?' guild-armory-enchant-upgrade':'')+'"><span>'+
+   (missing?'Рекомендуемые чары':'Более сильные чары')+'</span> · '+tooltip(preferred)+'</small>';
+  return advice+(alternatives.length?'<small class="guild-armory-enchant"><span>Другие варианты чар</span> · '+
+   alternatives.map(tooltip).join(' · ')+'</small>':'');
  }
  function armorySpecialization(data,fallbackSpec){
-  return (data?.talents?.main?.trees??[]).reduce((best,tree)=>!best||tree.points>best.points?tree:best,null)?.name??fallbackSpec;
+  const tree=(data?.talents?.main?.trees??[]).reduce((best,tree)=>!best||tree.points>best.points?tree:best,null)?.name;
+  // Blizzard uses the Feral talent tree for both the tank and damage builds.
+  return tree==='Feral'&&fallbackSpec==='Guardian'?'Guardian':tree??fallbackSpec;
  }
- function renderImprovementEnchants(player,fallbackSpec,data=armoryGear.get(player?.key)){
-  const heading='<h3>Недостающие чары</h3>';
-  const items=armoryItems(data);
-  if(!items.length)return heading+'<p class="description">'+(armoryLoading?'Загружается снаряжение Blizzard…':'Снаряжение Blizzard пока недоступно.')+'</p>';
+ const fightEnchantSlots={
+  head:'HEAD',neck:'NECK',shoulders:'SHOULDER',back:'BACK',chest:'CHEST',wrists:'WRIST',
+  hands:'HANDS',legs:'LEGS',feet:'FEET',weapon:'MAIN_HAND',offhand:'OFF_HAND',relic:'RANGED'
+ };
+ const fightGearSlots={...fightEnchantSlots,shirt:'SHIRT',waist:'WAIST',tabard:'TABARD',
+  rings:['FINGER_1','FINGER_2'],trinkets:['TRINKET_1','TRINKET_2']};
+ function fightGearSnapshot(f,p,armory){
+  const items=[];
+  for(const [group,slots] of Object.entries(fightGearSlots)){
+   for(const [index,item] of (p.equipment?.[group]??[]).entries()){
+    const paired=Array.isArray(slots);
+    const position=paired&&Number.isInteger(item.inventorySlot)?item.inventorySlot-(group==='rings'?10:12):index;
+    const slot=paired?slots[position]:slots;
+    if(!slot||!Number.isSafeInteger(item.itemID)||item.itemID<=0)continue;
+    const metadata=armory.find(entry=>entry.itemID===item.itemID);
+    const icon=item.iconURL??'';
+    const subtype=item.tooltip?.subtype??metadata?.tooltip?.subtype??(
+     /\/inv_staff_/i.test(icon)?'Staff':/\/inv_shield_/i.test(icon)?'Shield':
+     /\/inv_weapon_crossbow_/i.test(icon)?'Crossbow':/\/inv_weapon_bow_/i.test(icon)?'Bow':
+     /\/inv_weapon_rifle_/i.test(icon)?'Gun':'');
+    const inventoryType=item.inventoryType??metadata?.inventoryType;
+    const tooltip={...metadata?.tooltip,...item.tooltip,subtype};
+    const permanent=(item.enchants??[]).filter(enchant=>enchant.kind==='permanent');
+    const hasPermanentEnchant=permanent.length>0||item.hasPermanentEnchant===true;
+    const enchantments=permanent.map(enchant=>enchant.name||'Чары #'+enchant.id);
+    const unknownWeaponType=slot==='MAIN_HAND'&&!inventoryType&&!/\b(?:staff|staves|polearm|dagger|2h|two.hand(?:ed)?|one.hand(?:ed)?)\b/i.test(subtype);
+    items.push({...item,slot,inventoryType,tooltip,hasPermanentEnchant,enchantments,unknownWeaponType,
+     snapshotKey:f.key??f.reportCode+':'+f.id});
+   }
+  }
+  return items;
+ }
+ const reviewedFightSlots=new Set(Object.values(fightEnchantSlots));
+ function reviewableFightGear(items){
+  return items.filter(item=>reviewedFightSlots.has(item.slot)&&
+   (item.slot!=='RANGED'||/\b(?:bows?|crossbows?|guns?)\b/i.test(item.tooltip?.subtype??'')));
+ }
+ function renderFightArmory(f,p){
+  const items=fightGearSnapshot(f,p,armoryItems(armoryGear.get(p.key)));
+  const heading='<div class="guild-armory-heading"><h3>Экипировка из этого боя</h3></div>';
+  const previous=history().filter(fight=>fight.date<f.date).at(-1)?.players.find(player=>player.key===p.key);
+  const card=(slot,item)=>{
+   if(!item)return armoryItem(slot,item);
+   const changed=previous?.gearAvailable&&!previous.equipment?.[armorySlots[slot]]?.some(old=>old.itemID===item.itemID);
+   const displayEnchants=(item.enchants??[]).length&&globalThis.EnchantDisplay?EnchantDisplay.lines(item):
+    (item.enchants??[]).map(enchant=>enchant.kind==='temporary'?'Временные чары: '+(enchant.name??'#'+enchant.id):enchant.name??'#'+enchant.id);
+   return armoryItem(slot,{...item,changed,displayEnchants},fightEnchantReview(item,p.className,p.specName));
+  };
+  const unavailable='<p class="description">Экипировка не получена.</p>';
+  return '<div data-fight-armory><section class="guild-armory guild-fight-armory">'+heading+
+   (items.length?armoryLayout(items,card):unavailable)+'</section></div>';
+ }
+ function fightEnchantReview(item,className,specialization){
+  const review=globalThis.GuildPveEnchants?.review(item,className,specialization);
+  return review&&item.unknownWeaponType?{...review,upgrade:false,choices:[]}:review;
+ }
+ function enchantIssueCards(items,className,specialization){
+  const issues=items.map(item=>({item,review:fightEnchantReview(item,className,specialization)}))
+   .filter(({review})=>review?.missing||review?.upgrade);
+  if(!issues.length)return '<p class="description">Недостающих чар или подтверждённых улучшений не найдено.</p>';
+  return '<ul class="guild-armory-items guild-improve-enchant-items">'+issues.map(({item,review})=>
+   armoryItem(item.slot,item,review)).join('')+'</ul>';
+ }
+ function mainRoleFirst(groups,mainRole){
+  return [...groups].sort(([left],[right])=>Number(right===mainRole)-Number(left===mainRole));
+ }
+ const russianFightPlural=new Intl.PluralRules('ru');
+ function improvementRoleBlock(kind,role,fightCount,content){
+  const label={tank:'Танк',healer:'Лекарь',damage:'DPS'}[role];
+  const russianNoun={one:'бой',few:'боя',many:'боёв',other:'боёв'}[russianFightPlural.select(fightCount)];
+  const englishNoun=fightCount===1?'fight':'fights';
+  return `<div class="guild-improve-role" data-${kind}-role="${role}">
+   <h4 class="guild-improve-role-heading"><span class="guild-role-icon" data-role="${role}" aria-hidden="true"></span><span>${label}</span>
+    <small class="guild-improve-role-count" data-i18n-skip>(${number(fightCount)} <span lang="ru">${russianNoun}</span><span lang="en">${englishNoun}</span>)</small>
+   </h4>${content}</div>`;
+ }
+ function renderImprovementEnchants(player,fallbackSpec,data=armoryGear.get(player?.key),rows=[],
+  mainRole=fallbackSpec&&parseRole({className:player?.className,specName:fallbackSpec})){
+  const heading='<h3>Чары и улучшения</h3>';
+  const armory=armoryItems(data);
+  const roles=new Map();
+  for(const {f,p} of rows){
+   if(!p.specName)continue;
+   const role=parseRole(p);
+   if(!roles.has(role))roles.set(role,{fightCount:0,snapshot:null});
+   const group=roles.get(role);
+   group.fightCount++;
+   if(group.snapshot)continue;
+   const items=reviewableFightGear(fightGearSnapshot(f,p,armory));
+   if(items.length)group.snapshot={f,p,items};
+  }
+  const unavailable='<p class="description">В боях этой роли нет данных об экипировке.</p>';
+  const hasSnapshots=[...roles.values()].some(group=>group.snapshot);
+  const roleBlocks=mainRoleFirst(roles,mainRole).map(([role,{fightCount,snapshot}])=>{
+    let body=unavailable;
+    if(snapshot){
+     const {f,p,items}=snapshot;
+     const link=improvementFightLink(f,p);
+     body='<p class="description"><span>Экипировка из боя</span> · '+improvementFightLabel(f)+
+      ' · '+esc(specName(p.specName))+(link?' · '+link:'')+'</p>'+
+      enchantIssueCards(items,p.className,p.specName);
+    }
+    return roles.size>1?improvementRoleBlock('enchant',role,fightCount,body):body;
+  }).join('');
+  if(hasSnapshots)return heading+roleBlocks;
+  if(!armory.length)return heading+roleBlocks+'<p class="description">'+(armoryLoading?'Загружается снаряжение Blizzard…':'Снаряжение Blizzard пока недоступно.')+'</p>';
   const specialization=armorySpecialization(data,fallbackSpec);
   const context=[player?.className,specialization&&specName(specialization)].filter(Boolean).join(' · ');
-  const note='<p class="description">Текущая экипировка из арсенала Blizzard.'+(context?' '+esc(context):'')+'</p>';
-  const missing=items.filter(item=>missingArmoryEnchant(item.slot,item));
-  if(!missing.length)return heading+note+'<p class="description">Недостающие чары не найдены в проверенной экипировке.</p>';
-  return heading+note+'<ul class="guild-armory-items guild-improve-enchant-items">'+missing.map(item=>
-   armoryItem(item.slot,item,preferredArmoryEnchant(item,player?.className,specialization))).join('')+'</ul>';
+  return heading+roleBlocks+(rows.length?'<p class="description">В боях нет данных об экипировке. Показан арсенал Blizzard.</p>':'')+
+   '<p class="description">Текущая экипировка из арсенала Blizzard.'+(context?' '+esc(context):'')+'</p>'+
+   enchantIssueCards(armory,player?.className,specialization);
  }
- function improvementFightLink(f,p){
+ function parseIconLink(href,icon,label,external=false){
+  return `<a href="${esc(href)}" class="guild-improve-parse-link" title="${label}" aria-label="${label}"${external?' target="_blank" rel="noopener"':''}><span aria-hidden="true">${icon}</span></a>`;
+ }
+ function improvementFightLink(f,p,icon=false){
   const href=globalThis.GuildMechanicView?.playerURL(f,p,GuildLockouts.id(f.date));
-  return href?'<a href="'+esc(href)+'">Открыть в истории рейдов</a>':'';
+  if(!href)return '';
+  return icon?parseIconLink(href,'◷','Открыть в истории рейдов'):'<a href="'+esc(href)+'">Открыть в истории рейдов</a>';
  }
  function improvementFightLabel(f){
   const outcome=f.kill===true?'<span class="guild-improve-outcome kill">Килл</span>':
@@ -990,48 +988,103 @@ globalThis.GuildView=(()=>{
  function improvementDetails(f,p,body){
   return '<details class="guild-improve-entry"><summary>'+improvementFightLabel(f)+'</summary><div>'+body+improvementFightLink(f,p)+'</div></details>';
  }
+
+ const improvementBuffs=new WeakMap(),improvementBuffLoads=new WeakMap();
+ function showFights(entries){
+  return entries.length?'<details class="guild-improve-fights"><summary>Показать бои <span>('+number(entries.length)+')</span></summary>'+entries.join('')+'</details>':'';
+ }
+ function renderImprovementConsumables(rows,mainRole){
+  const byRole=new Map();
+  let consumableChecks=0;
+  const cards=entries=>globalThis.ConsumeView?.suggestionCards(entries)??'';
+  function record(map,entry,fightKey){
+   const id=entry.item.itemID;
+   if(!map.has(id))map.set(id,{...entry,usedFights:new Set(),missingFights:new Set()});
+   const summary=map.get(id);
+   summary.alternatives=summary.alternatives.filter(item=>entry.alternatives.some(option=>option.itemID===item.itemID));
+   (entry.used?summary.usedFights:summary.missingFights).add(fightKey);
+  }
+  const summaryCards=map=>cards([...map.values()].map(entry=>({...entry,used:entry.usedFights.size,
+   missing:[...entry.missingFights].filter(fight=>!entry.usedFights.has(fight)).length}))
+   .sort((a,b)=>b.missing-a.missing||a.item.name.localeCompare(b.item.name)));
+  const cardGroup=(label,html)=>html?'<h4>'+label+'</h4>'+html:'';
+  for(const {f,p} of rows){
+   if(!p.specName)continue;
+   const role=parseRole(p);
+   if(!byRole.has(role))byRole.set(role,{fightCount:0,prep:new Map(),combat:new Map(),fights:[]});
+   const group=byRole.get(role);
+   group.fightCount++;
+   const player={...p,rank:1,role};
+   const classBuffsAtPull=improvementBuffs.get(f)?.get(p.actorID);
+   if(classBuffsAtPull&&!Array.isArray(p.consumables?.classBuffsAtPull))player.consumables={...p.consumables,classBuffsAtPull};
+   const review=globalThis.ConsumeView?.consumableReview(player,{zoneID:f.zoneID});
+   if(review){
+    consumableChecks++;
+    const {prep,combat,fights}=group;
+    const fightKey=f.key??f.reportCode+':'+f.id;
+    const before=review.checks.prep.filter(entry=>!entry.used),during=review.checks.combat.filter(entry=>!entry.used);
+    for(const check of review.checks.prep)record(prep,check,fightKey);
+    for(const check of review.checks.combat)record(combat,check,fightKey);
+    const used=cardGroup('Использованные расходники',ConsumeView.recordedConsumables(player,20,{showUpgrades:false}));
+    const missing=cardGroup('Перед боем',cards(before))+cardGroup('Во время боя',cards(during));
+    const notRecorded=missing||'<p class="description">Нет рекомендаций по проверенным расходникам.</p>';
+    const body=used+cardGroup('Рекомендуемые расходники, которых нет в логе',notRecorded);
+    fights.push(improvementDetails(f,p,body+(review.incomplete?'<p class="description">Часть данных о расходниках недоступна.</p>':'')));
+   }
+  }
+  const empty='<p class="description">Нет рекомендаций по проверенным расходникам.</p>';
+  const grouped=mainRoleFirst(byRole,mainRole).map(([role,{fightCount,prep,combat,fights}])=>{
+   const content=cardGroup('Перед боем',summaryCards(prep))+cardGroup('Во время боя',summaryCards(combat))+showFights(fights);
+   return byRole.size>1?improvementRoleBlock('consumable',role,fightCount,content||empty):(content||empty);
+  }).join('');
+  return '<section class="guild-improve-card"><h3>Расходники</h3><p class="description"><span>Оценка по сохранённым данным о расходниках.</span> '+
+   consumableChecks+' / '+rows.length+' · <span>Подсчёт по боям с подтверждёнными данными. Подходящие альтернативы учитываются.</span></p>'+
+   (grouped||empty)+'</section>';
+ }
+ function loadImprovementBuffs(rows,mainRole){
+  const target=host.querySelector('[data-improve-consumables]');
+  if(!target||!globalThis.BattleTimeline||!globalThis.ConsumeView)return;
+  const pending=rows.filter(({f,p})=>p.consumables?.status==='available'&&!Array.isArray(p.consumables.classBuffsAtPull)&&
+   f.timeline?.file&&!improvementBuffs.has(f));
+  if(!pending.length)return;
+  let next=0;
+  async function loadNext(){
+   while(target.isConnected&&next<pending.length){
+    const {f}=pending[next++];
+    if(!improvementBuffLoads.has(f)){
+     const load=BattleTimeline.load(f,{cache:false}).then(packet=>{
+      const buffs=new Map();
+      for(const p of f.players){
+       const names=ConsumeView.pullClassBuffs(p,packet);
+       if(names)buffs.set(p.actorID,names);
+      }
+      improvementBuffs.set(f,buffs);
+     }).catch(()=>{improvementBuffs.set(f,new Map());});
+     improvementBuffLoads.set(f,load);
+    }
+    await improvementBuffLoads.get(f);
+   }
+  }
+  Promise.all(pending.slice(0,3).map(()=>loadNext())).then(()=>{
+   if(!target.isConnected)return;
+   const open=[...target.querySelectorAll('details')].map(details=>details.open);
+   target.innerHTML=renderImprovementConsumables(rows,mainRole);
+   target.querySelectorAll('details').forEach((details,index)=>{details.open=!!open[index];});
+  });
+ }
  function renderImprovement(fights,key,now=Date.now(),profileRole){
   const rows=improvementFights(fights,key,now);
   const section=(title,note,body,empty)=>'<section class="guild-improve-card"><h3>'+title+'</h3>'+
    (note?'<p class="description">'+note+'</p>':'')+(body||'<p class="description">'+empty+'</p>')+'</section>';
   const profile=state.index?.players.find(player=>player.key===key)??rows[0]?.p;
-  const consumableRows=[],deathRows=[];
-  const parseBands=[
-   {max:50,color:'red',title:'Ниже 50%',cards:[]},
-   {max:70,color:'orange',title:'От 50% до 70%',cards:[]},
-   {max:80,color:'yellow',title:'От 70% до 80%',cards:[]}
-  ];
-  const prep=new Map(),combat=new Map(),upgrades=new Map();
-  const cards=entries=>globalThis.ConsumeView?.suggestionCards(entries)??'';
-  function record(map,entry,fightKey){
-   const id=JSON.stringify([entry.item.itemID,entry.replaces??'']);
-   if(!map.has(id))map.set(id,{...entry,fights:new Set()});
-   map.get(id).fights.add(fightKey);
-  }
-  const summaryCards=map=>cards([...map.values()].map(entry=>({...entry,fights:entry.fights.size}))
-   .sort((a,b)=>b.fights-a.fights||a.item.name.localeCompare(b.item.name)));
-  const cardGroup=(label,html)=>html?'<h4>'+label+'</h4>'+html:'';
-  const showFights=entries=>entries.length?
-   '<details class="guild-improve-fights"><summary>Показать бои <span>('+number(entries.length)+')</span></summary>'+entries.join('')+'</details>':'';
-  let consumableChecks=0,parseChecks=0,partialDeaths=0,deathCount=0,wipeCount=0;
+  const mainRole=profileRole??(profile&&characterSpecSummary(profile,fights).role);
+  const deathRows=[];
+  const parseCards=[];
+  const purpleThreshold=parseTiers.find(tier=>tier.color==='purple').min;
+  let parseChecks=0,partialDeaths=0,deathCount=0,wipeCount=0;
   let showParses=profileRole==='damage'||profileRole==='healer';
   for(const {f,p} of rows){
    const player={...p,rank:1,role:parseRole(p)};
-   const review=globalThis.ConsumeView?.consumableReview(player,{zoneID:f.zoneID});
-   if(review){
-    consumableChecks++;
-    const fightKey=f.key??f.reportCode+':'+f.id;
-    const before=review.prep.map(item=>({item})),during=review.combat.map(item=>({item}));
-    const better=[...new Map(review.better.map(entry=>[JSON.stringify([entry.name,entry.item.itemID]),{item:entry.item,replaces:entry.name}])).values()];
-    for(const entry of before)record(prep,entry,fightKey);
-    for(const entry of during)record(combat,entry,fightKey);
-    for(const entry of better)record(upgrades,entry,fightKey);
-    const used=cardGroup('Использованные расходники',ConsumeView.recordedConsumables(player,20,{showUpgrades:false}));
-    const missing=cardGroup('Перед боем',cards(before))+cardGroup('Во время боя',cards(during));
-    const notRecorded=missing||'<p class="description">Нет рекомендаций по проверенным расходникам.</p>';
-    const body=used+cardGroup('Рекомендуемые расходники, которых нет в логе',notRecorded)+cardGroup('Более сильные варианты',cards(better));
-    consumableRows.push(improvementDetails(f,p,body+(review.incomplete?'<p class="description">Часть данных о расходниках недоступна.</p>':'')));
-   }
    if(f.kill===false)wipeCount++;
    const deaths=improvementDeaths(f,p);
    if(typeof f.kill==='boolean'&&f.deathsComplete!==true)partialDeaths++;
@@ -1046,25 +1099,26 @@ globalThis.GuildView=(()=>{
    const parse=f.kill&&parseValue(p.parses?.Today?.[metric]);
    if(!Number.isFinite(parse))continue;
    parseChecks++;
-   const band=parseBands.find(band=>parse<band.max);
-   if(!band)continue;
+   if(parse>=purpleThreshold)continue;
    const top=globalThis.AppRouter?.encode({parts:['top','players'],params:{raid:f.zoneID,boss:f.name,class:p.className?.toLowerCase(),spec:specKey(p.specName??'').toLowerCase()}});
-   const links=(top&&f.zoneID&&p.specName?'<a href="'+esc(top)+'">Сравнить лучшие логи</a> · ':'')+
-     '<a href="'+esc(url(f))+'&amp;type='+(metric==='hps'?'healing':'damage-done')+'" target="_blank" rel="noopener">Открыть лог ↗</a>';
-   band.cards.push('<article class="guild-improve-entry guild-improve-parse"><h4>'+esc(f.name)+'</h4>'+
-    '<p>'+esc(fightHeadingDate(f.date))+' · '+esc(p.className)+' · '+esc(specName(p.specName??''))+'</p>'+
-    '<p class="guild-improve-parse-metric">'+metric.toUpperCase()+' '+scorePercent(parse)+'</p>'+
-    '<p>'+links+'</p>'+improvementFightLink(f,p)+'</article>');
+   const links=(top&&f.zoneID&&p.specName?parseIconLink(top,'▥','Сравнить лучшие логи'):'')+
+    parseIconLink(url(f)+'&type='+(metric==='hps'?'healing':'damage-done'),'↗','Открыть лог ↗',true)+improvementFightLink(f,p,true);
+   const image=bossPortrait(f.encounterID);
+   const portrait=image?'<img src="'+esc(image)+'" width="40" height="40" alt="" loading="lazy" referrerpolicy="no-referrer">':'';
+   const roleLabel=player.role==='healer'?'Лекарь':'Боец';
+   parseCards.push({parse,html:'<article class="guild-improve-entry guild-improve-parse"><div class="guild-improve-parse-heading">'+portrait+
+    '<div><h4>'+esc(f.name)+'</h4><p>'+esc(fightHeadingDate(f.date))+' · '+esc(p.className)+' · '+esc(specName(p.specName??''))+'</p></div></div>'+
+    '<div class="guild-improve-parse-footer"><p class="guild-improve-parse-metric"><span class="guild-role-icon" data-role="'+player.role+
+    '" role="img" aria-label="'+roleLabel+'" title="'+roleLabel+'"></span>'+scorePercent(parse)+'</p><div class="guild-improve-parse-links">'+links+'</div></div></article>'});
   }
-  return '<div class="guild-improve"><p class="description">Данные за два последних КД: текущее и предыдущее.</p>'+
+  const lockouts=[...new Set(rows.map(row=>row.lockout))];
+  const scope='<p class="description"><span>Два последних рейдовых КД, в которых участвовал этот игрок.</span>'+
+   (lockouts.length?' '+lockouts.map(lockout=>esc(GuildLockouts.range(lockout,now))).join(' · '):'')+'</p>';
+  return '<div class="guild-improve">'+scope+
    (rows.length?'':'<p class="description">Нет загруженных боёв за этот период.</p>')+
    (state.failures.size?'<p class="description">Часть отчётов не загрузилась. <button id="guildHistoryRetry">Повторить</button></p>':'')+
-   '<section class="guild-improve-card" data-guild-improve-enchants>'+renderImprovementEnchants(profile,rows[0]?.p.specName)+'</section>'+
-   section('Расходники и более сильные варианты','Оценка по сохранённым данным о расходниках. '+consumableChecks+' / '+rows.length,
-    cardGroup('Перед боем',summaryCards(prep))+cardGroup('Во время боя',summaryCards(combat))+
-    cardGroup('Более сильные варианты',summaryCards(upgrades))+
-    showFights(consumableRows),
-    'Нет рекомендаций по проверенным расходникам.')+
+   '<section class="guild-improve-card" data-guild-improve-enchants>'+renderImprovementEnchants(profile,rows[0]?.p.specName,armoryGear.get(key),rows,mainRole)+'</section>'+
+   '<div data-improve-consumables>'+renderImprovementConsumables(rows,mainRole)+'</div>'+
    section('Смерти на убийствах и перед вайпами','На убийствах учитываются все смерти игрока. На вайпах последние 15 секунд боя исключаются. Разбор показывает последние 8 секунд перед каждой смертью.',
     '<dl class="guild-improve-death-totals">'+
     '<div><dt>Смертей для разбора</dt><dd class="guild-death-count">'+number(deathCount)+'</dd></div>'+
@@ -1073,10 +1127,14 @@ globalThis.GuildView=(()=>{
    (globalThis.GuildMechanicView?.playerSummary(rows.map(row=>row.f),key,now,{overview:false})??
     section('Разбор механик','','','Данные о механиках недоступны.'))+
    (showParses?section('Парсы',
-    (parseBands.some(band=>band.cards.length)?'Сравните логи игроков того же класса и специализации, чтобы улучшить результат. ':'')+'Результатов Warcraft Logs: '+parseChecks,
-    parseBands.map(band=>'<section class="guild-improve-parse-band" data-band="'+band.color+'"><h4>'+band.title+'</h4>'+
-     (band.cards.length?'<div class="guild-improve-parse-grid">'+band.cards.join('')+'</div>':'<p class="description">Нет результатов в этом диапазоне.</p>')+
-     '</section>').join(''),''):'')+'</div>';
+    (parseCards.length?'Сравните логи игроков того же класса и специализации, чтобы улучшить результат. ':'')+'Результатов Warcraft Logs: '+parseChecks,
+    '<ul class="guild-improve-parse-legend" aria-label="Цвета рейтинга Warcraft Logs">'+parseTiers.map((tier,index)=>{
+     const next=parseTiers[index+1];
+     const range=tier.min+'–'+(next?'<'+next.min:100)+'%';
+     return '<li><span class="guild-score-percent" data-parse-color="'+tier.color+'" aria-hidden="true">●</span><span>'+tier.label+'</span> <small>'+esc(range)+'</small></li>';
+    }).join('')+'</ul>'+
+    (parseCards.length?'<div class="guild-improve-parse-grid">'+parseCards.sort((a,b)=>a.parse-b.parse).map(card=>card.html).join('')+'</div>':
+     '<p class="description">Нет результатов ниже 75-го процентиля.</p>'),''):'')+'</div>';
  }
  function bindImprovementRecaps(fights,key){
   const byKey=new Map(fights.map(f=>[f.key,f]));
@@ -1130,14 +1188,14 @@ globalThis.GuildView=(()=>{
    const result=f.kill?'Килл':'Вайп'+(globalThis.GuildBattle?.remainingHealth(f,{compact:true})??'');
    return `<option value="${esc(f.key)}" data-result="${f.kill?'kill':'wipe'}" ${f===selected?'selected':''}>${latest}${historyDate(f.date)}, ${start} • ${esc(f.name)} • ${result} • ${time(f.durationMs)}</option>`;
   }).join('');
-  return `<div class="guild-history-filters">
+  return `<section class="guild-history-filters" aria-label="Фильтры">
    ${historyWeekControl()}
    ${filterControls(context)}
    <div class="guild-history-fight">
     <div><h3>Отдельный бой</h3><label><input id="guildKillsOnly" type="checkbox" ${state.result==='kill'?'checked':''}> Только убийства</label></div>
     <select id="guildFight" aria-label="Выбор попытки" ${attempts?'':'disabled'}>${attempts||'<option>Нет подходящих боёв</option>'}</select>
    </div>
-  </div>
+  </section>
   ${state.failures.size?'<p class="plan-warning">Часть отчётов не загрузилась. <button id="guildHistoryRetry">Повторить</button></p>':''}
   ${selected?detail(selected,p):'<div class="empty-state">Нет загруженных боёв с такими фильтрами.</div>'}`;
  }
@@ -1169,7 +1227,10 @@ globalThis.GuildView=(()=>{
   bindProfileTabs(focusedTab);
   bindArmoryModel();
   loadFightPerformance(selected,p);
-  if(state.profileTab==='improve')bindImprovementRecaps(fullHistory,state.selected);
+  if(state.profileTab==='improve'){
+   bindImprovementRecaps(fullHistory,state.selected);
+   loadImprovementBuffs(improvementFights(fullHistory,state.selected),mainRole);
+  }
   const scoreSelect=host.querySelector('#guildScoreRaid'),metricSelect=host.querySelector('#guildScoreMetric');
   if(scoreSelect&&metricSelect){
    const updateScores=()=>{
@@ -1251,5 +1312,5 @@ globalThis.GuildView=(()=>{
   if(parts[1]==='fights'&&state.battleFight&&typeof CombatDetails!=='undefined')CombatDetails.restore(state.battleFight,p);
   if(state.index){render();loadReports();}
  }
- return {specName,captureRoute,applyRoute,mount(element){host=element;if(typeof window!=='undefined')loadRosterArmory();if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,fightPerformance,renderImprovement,renderImprovementEnchants,renderArmory,raidScoreStats,profileRaidScores,characterSpecSummary,renderProfileDetails,currentRaidSummary,profileBestAverages,scorePercent,chart,resultsChart,deathChart,overview,review,qualityClass,filterControls,filterContext,defaultPlayerWeek,historyWeekControl,periodHistory,lockoutControls,matchesPlayer,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
+ return {specName,captureRoute,applyRoute,mount(element){host=element;if(typeof window!=='undefined')loadRosterArmory();if(!pollTimer)pollTimer=setInterval(checkForUpdates,300000);if(state.index){render();checkForUpdates();}else load();},canonicalFights,fightPerformance,renderImprovement,renderImprovementEnchants,renderArmory,raidScoreStats,profileRaidScores,characterSpecSummary,renderProfileDetails,currentRaidSummary,profileBestAverages,scorePercent,chart,resultsChart,deathChart,overview,qualityClass,filterControls,filterContext,defaultPlayerWeek,historyWeekControl,periodHistory,lockoutControls,matchesPlayer,rosterPlayers,selectAttempt,openCurrent:()=>selectLockout('current'),state};
 })();

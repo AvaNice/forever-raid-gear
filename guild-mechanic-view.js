@@ -72,7 +72,8 @@ globalThis.GuildMechanicView=(()=>{
  function playerSummary(fights,key,now=Date.now(),{overview=true}={}){
   const {start}=GuildLockouts.period('previous',now);
   const {end}=GuildLockouts.period('current',now);
-  const m=playerModel(fights.filter(fight=>fight.date>=start&&fight.date<end),key);
+  const scopedFights=overview?fights.filter(fight=>fight.date>=start&&fight.date<end):fights;
+  const m=playerModel(scopedFights,key);
   const group=g=>`<details class="player-mechanic-group"><summary><strong>${esc(g.boss)} · ${esc(g.name)}</strong><span>Эпизодов: ${g.cases.length} · ${num(g.damage)} урона</span></summary><div>${g.cases.map(c=>`<p><span>${new Date(c.fight.date).toLocaleDateString(globalThis.I18n?.locale??'ru-RU',{day:'2-digit',month:'2-digit'})} · ${time(c.episode.timeMs)}</span> · ${esc(c.role)} · <a href="${esc(playerURL(c.fight,c.player,GuildLockouts.id(c.fight.date)))}">Разбор</a> · <a href="${esc(GuildBattle.mechanicLink(c.fight,c.episode))}" target="_blank" rel="noopener">Лог ↗</a></p>`).join('')}</div></details>`;
   return `<section class="player-mechanics-summary">${overview?'<p class="description">Данные за два последних КД: текущее и предыдущее.</p>':'<h3>Разбор механик</h3>'}<p class="description">Проверено боёв: ${m.checked}${m.pending?' · ещё загружается: '+m.pending:''}</p><div class="mechanic-kpis"><div><span>Бои с механиками для разбора</span><strong>${m.affectedFights}</strong></div>${overview?`<div><span>Ранние смерти</span><strong>${m.early}</strong></div>`:''}</div>${m.groups.length?m.groups.slice(0,5).map(group).join('')+(m.groups.length>5?`<details class="player-more-mechanics"><summary>Остальные механики · ${m.groups.length-5}</summary>${m.groups.slice(5).map(group).join('')}</details>`:''):'<p class="description">Эпизодов по загруженным правилам не найдено.</p>'}<p class="description">Участие в эпизоде не назначает виновного.</p></section>`;
  }

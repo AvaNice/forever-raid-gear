@@ -27,25 +27,33 @@ globalThis.RaidEffects=(()=>{
  ];
  const supportBySpell=new Map(playerSupportSpells.flatMap(spell=>spell.ids.map(id=>[id,spell])));
  function playerSupport(packet,actorID,durationMs){
-  if(!Number.isSafeInteger(actorID)||!['available','partial'].includes(packet?.status))return [];
-  const applications=new Map();
+  if(!Number.isSafeInteger(actorID)||!['available','partial'].includes(packet?.status))return {received:[],given:[]};
+  const received=new Map(),given=new Map();
   const nonPlayers=new Set((packet.actors??[]).filter(actor=>actor.type&&actor.type!=='Player').map(actor=>actor.id));
   for(const [time,type,source,target,id] of packet.events??[]){
-   if(target!==actorID||!Number.isSafeInteger(source)||source<=0||source===actorID||nonPlayers.has(source)||
-    !Number.isFinite(time)||time<0||time>durationMs)continue;
+   if((source!==actorID&&target!==actorID)||!Number.isFinite(time)||time<0||time>durationMs)continue;
+   const other=target===actorID?source:target;
+   if(!Number.isSafeInteger(other)||other<=0||nonPlayers.has(other))continue;
    const spell=supportBySpell.get(id);
-   if(!spell||(spell.resurrection?type!=='resurrect':type!=='applybuff'&&type!=='refreshbuff'))continue;
-   if(!applications.has(spell))applications.set(spell,new Map());
-   const sources=applications.get(spell);
-   if(!sources.has(source))sources.set(source,new Set());
-   sources.get(source).add(time);
+   if(!spell)continue;
+   if(spell.resurrection?type!=='resurrect'||source===target:type!=='applybuff'&&type!=='refreshbuff')continue;
+   if(target===actorID)record(received,spell,other,time);
+   if(source===actorID)record(given,spell,other,time);
   }
-  return [...applications].map(([{name,icon,ids},sources])=>{
-   const casters=[...sources].map(([actorID,times])=>({actorID,count:times.size}));
-   const count=casters.reduce((total,caster)=>total+caster.count,0);
-   return {name,icon,spellID:ids[0],count,casters};
-  })
-   .sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+  function record(applications,spell,other,time){
+   if(!applications.has(spell))applications.set(spell,new Map());
+   const players=applications.get(spell);
+   if(!players.has(other))players.set(other,new Set());
+   players.get(other).add(time);
+  }
+  function summarize(applications){
+   return [...applications].map(([{name,icon,ids},players])=>{
+    const counterparts=[...players].map(([actorID,times])=>({actorID,count:times.size}));
+    const count=counterparts.reduce((total,player)=>total+player.count,0);
+    return {name,icon,spellID:ids[0],count,counterparts};
+   }).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+  }
+  return {received:summarize(received),given:summarize(given)};
  }
  const canonical=s=>String(s??'').replace(/\s*\(Rank \d+\)$/i,'').replace(/\s*\(Feral\)$/i,'').trim().toLowerCase();
  const tank=p=>p.role==='tank'||p.role==='Tank'||['Warrior:Protection','Paladin:Protection','Druid:Guardian'].includes(p.className+':'+p.specName);
@@ -111,8 +119,9 @@ globalThis.RaidEffects=(()=>{
   return '<h3>'+tr('Рейдовые эффекты','Raid effects')+'</h3><div class="raid-effect-row">'+data.rows.map(r=>{
    const label=tr(r.ru,r.en),coverage=r.targets.length>1?r.seen+'/'+r.targets.length:'',measured=!['unavailable','unknown'].includes(r.status)?percentage(r.uptime):'—',hint=label+' · '+status[r.status]+(coverage?' · '+coverage:'')+' · '+tr('Аптайм: ','Uptime: ')+measured;
    const note=r.limitedCurses?tr('В составе один варлок: на одной цели он может поддерживать одно проклятие. Выбор зависит от назначения.','One Warlock can maintain one curse per target. The choice depends on assignments.'):r.id==='demoralizing'?tr('Рёв друида требует формы медведя. Подходящий класс не означает назначенного ответственного.','Druid Roar requires Bear Form. A compatible class does not identify an assigned provider.'):r.optional?tr('Показано наличие эффекта, а не обязательное требование к ротации ханта.','This shows observed use, not a mandatory Hunter rotation requirement.'):'',link=/^[a-zA-Z0-9]+$/.test(f.reportCode??'')?'https://forever.warcraftlogs.com/reports/'+f.reportCode+'#fight='+Number(f.id)+'&type='+(r.tanks?'buffs':'debuffs')+'&ability='+Number(r.observations[0]?.abilityID??r.spellID):null;
-   const tankSummary=r.tanks?r.targets.map(t=>`<span class="raid-effect-tank"><span>${esc(t.name)}</span><strong>${esc(percentage(t.uptime))}</strong></span>`).join(''):'';
-   return `<details class="raid-effect ${r.status}"><summary title="${esc(hint)}" aria-label="${esc(hint)}"><span class="raid-effect-icon"><img src="https://wow.zamimg.com/images/wow/icons/large/${r.icon}.jpg" width="36" height="36" alt="${esc(label)}"><b>${symbols[r.status]}</b></span><span>${esc(label)}</span>${r.tanks?tankSummary:`<strong class="raid-effect-uptime">${esc(measured)}</strong>`}<small>${esc(status[r.status])}${coverage?' · '+coverage:''}</small></summary><div class="raid-effect-info"><strong>${esc(label)}</strong><p>${esc(tr('Аптайм — доля полной длительности боя. Пересечения источников считаются один раз.','Uptime is a share of the full fight duration. Overlapping sources count once.'))}${!r.tanks&&r.targets.length>1?' '+esc(tr('На иконке — среднее по целям.','The icon shows the average across targets.')):''}</p>${r.uptime&&!r.uptime.exact?'<p>'+esc(tr('≥ — подтверждённый минимум: начало эффекта не записано, есть только попадания или пакет событий неполон.','≥ is a confirmed minimum: the start is unrecorded, only hits are available, or events are incomplete.'))+'</p>':''}<p>${esc(tr('Могут обеспечить: ','Potential providers: '))}${r.providers.map(p=>esc(p.name)).join(', ')||esc(tr('в составе не найдены','none found in roster'))}</p>${r.sources.length?'<p>'+esc(tr('Записанные источники: ','Observed sources: '))+r.sources.map(p=>esc(p.name)).join(', ')+'</p>':''}${r.status==='unknown'?'<p>'+esc(tr('События неполные либо цели/танки не определены. Отсутствие эффекта не установлено.','Events are incomplete or targets/tanks are unidentified. Absence is not established.'))+'</p>':''}${r.targets.map(t=>'<div class="raid-effect-target"><strong>'+esc(t.name)+'</strong><span>'+esc(percentage(t.uptime))+' · '+esc(timing(t.uptime))+'</span></div>').join('')}${r.maxStacks?'<p>'+esc(tr('Раскол брони: максимум записанных стаков — ','Sunder Armor: maximum observed stacks — '))+r.maxStacks+'</p>':''}${note?'<p>'+esc(note)+'</p>':''}${r.observations.length?'<p>'+esc(tr('Первое свидетельство: ','First evidence: '))+stamp(Math.min(...r.observations.map(o=>o.time)))+'</p>':''}${link?'<a href="'+esc(link)+'" target="_blank" rel="noopener">'+tr('Эффект в логе ↗','Effect in log ↗')+'</a>':''}<p><a href="https://www.wowhead.com/forever/${globalThis.I18n?.language==='ru'?'ru/':''}spell=${r.spellID}" target="_blank" rel="noopener">Wowhead ↗</a></p></div></details>`;
+   const tankSummary=r.tanks&&r.targets.length?`<span class="raid-effect-tanks">${r.targets.map(t=>
+    `<span class="raid-effect-tank"><span>${esc(t.name)}</span><strong>${esc(percentage(t.uptime))}</strong></span>`).join('')}</span>`:'';
+   return `<details class="raid-effect ${r.status}"><summary title="${esc(hint)}" aria-label="${esc(hint)}"><span class="raid-effect-icon"><img src="https://wow.zamimg.com/images/wow/icons/large/${r.icon}.jpg" width="36" height="36" alt="${esc(label)}"><b>${symbols[r.status]}</b></span><span class="raid-effect-name">${esc(label)}</span>${tankSummary||`<strong class="raid-effect-uptime">${esc(measured)}</strong>`}<small>${esc(status[r.status])}${coverage?' · '+coverage:''}</small></summary><div class="raid-effect-info"><strong>${esc(label)}</strong><p>${esc(tr('Аптайм — доля полной длительности боя. Пересечения источников считаются один раз.','Uptime is a share of the full fight duration. Overlapping sources count once.'))}${!r.tanks&&r.targets.length>1?' '+esc(tr('На иконке — среднее по целям.','The icon shows the average across targets.')):''}</p>${r.uptime&&!r.uptime.exact?'<p>'+esc(tr('≥ — подтверждённый минимум: начало эффекта не записано, есть только попадания или пакет событий неполон.','≥ is a confirmed minimum: the start is unrecorded, only hits are available, or events are incomplete.'))+'</p>':''}<p>${esc(tr('Могут обеспечить: ','Potential providers: '))}${r.providers.map(p=>esc(p.name)).join(', ')||esc(tr('в составе не найдены','none found in roster'))}</p>${r.sources.length?'<p>'+esc(tr('Записанные источники: ','Observed sources: '))+r.sources.map(p=>esc(p.name)).join(', ')+'</p>':''}${r.status==='unknown'?'<p>'+esc(tr('События неполные либо цели/танки не определены. Отсутствие эффекта не установлено.','Events are incomplete or targets/tanks are unidentified. Absence is not established.'))+'</p>':''}${r.targets.map(t=>'<div class="raid-effect-target"><strong>'+esc(t.name)+'</strong><span>'+esc(percentage(t.uptime))+' · '+esc(timing(t.uptime))+'</span></div>').join('')}${r.maxStacks?'<p>'+esc(tr('Раскол брони: максимум записанных стаков — ','Sunder Armor: maximum observed stacks — '))+r.maxStacks+'</p>':''}${note?'<p>'+esc(note)+'</p>':''}${r.observations.length?'<p>'+esc(tr('Первое свидетельство: ','First evidence: '))+stamp(Math.min(...r.observations.map(o=>o.time)))+'</p>':''}${link?'<a href="'+esc(link)+'" target="_blank" rel="noopener">'+tr('Эффект в логе ↗','Effect in log ↗')+'</a>':''}<p><a href="https://www.wowhead.com/forever/${globalThis.I18n?.language==='ru'?'ru/':''}spell=${r.spellID}" target="_blank" rel="noopener">Wowhead ↗</a></p></div></details>`;
   }).join('')+'</div>';
  }
  const mounted=new Set();globalThis.document?.addEventListener('languagechange',()=>{for(const entry of mounted){if(entry.root.isConnected===false)mounted.delete(entry);else entry.render();}});

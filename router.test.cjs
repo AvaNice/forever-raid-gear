@@ -36,6 +36,31 @@ test('Guild navigation opens separate players and fights pages',()=>{
  assert.match(f.location.hash,/#\/guild\/players\?/);
  assert.match(f.elements.get('guildView').innerHTML,/<h2>Игроки гильдии<\/h2>/);
 });
+test('Guild Players keeps its fallback until a player is selected',async()=>{
+ const f=fixture();
+ const host=f.context.document.getElementById('guildView'),roster=f.context.document.getElementById('guildPlayers');
+ const button={dataset:{guildPlayer:'0'}};
+ host.querySelector=selector=>selector!=='#guildRetry'&&selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
+ roster.querySelectorAll=selector=>selector==='[data-guild-player]'?[button]:[];
+ f.run(`const rosterPlayer={key:'["first player","pvp"]',name:'First Player',className:'Mage',reports:[],roleHistory:[],specHistory:[]};
+ globalThis.fetch=async()=>({ok:true,json:async()=>({schemaVersion:1,guild:{id:841433},players:[rosterPlayer],reports:[]})});
+ $('guildTab').onclick();`);
+ await new Promise(resolve=>setImmediate(resolve));f.flush();
+ assert.equal(f.run('GuildView.state.selected'),null);
+ assert.match(f.location.hash,/#\/guild\/players\?/);
+ assert.match(roster.innerHTML,/aria-pressed="false"[^>]*data-guild-player="0"/);
+ assert.match(host.innerHTML,/<h2>Выбери игрока<\/h2>/);
+ assert.doesNotMatch(host.innerHTML,/guild-profile-heading/);
+ button.onclick();f.flush();
+ assert.match(host.innerHTML,/<h2>First Player<\/h2>/);
+ assert.match(f.location.hash,/#\/guild\/players\/first%20player\?/);
+ f.run("$('guildTab').onclick()");f.flush();
+ assert.equal(f.run('GuildView.state.selected'),null);
+ assert.match(host.innerHTML,/<h2>Выбери игрока<\/h2>/);
+ f.run("AppRoutes.apply({parts:['guild','players','unavailable']})");f.flush();
+ assert.match(host.innerHTML,/<h2>Игрок не найден<\/h2>/);
+ assert.doesNotMatch(host.innerHTML,/guild-profile-heading/);
+});
 test('Guild player deep links preserve identity and filters until reports arrive',()=>{
  const f=fixture('#/guild/players/ace%20rangers?realm=pvp&raid=3002&boss=Kathris%20the%20Haunted&spec=Affliction&result=all&fight=abc:7&tree=2&panels=talents');
  assert.equal(f.run('state.tab'),'guild');assert.equal(f.run('GuildView.state.selected'),'["ace rangers","pvp"]');assert.equal(f.run('GuildView.state.boss'),'Kathris the Haunted');assert.equal(f.run('GuildView.state.fight'),'abc:7');assert.doesNotMatch(f.location.hash,/tree=/);assert.match(f.location.hash,/panels=talents/);
@@ -94,10 +119,10 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  assert.match(host.innerHTML,/<dt>Нанесено урона<\/dt><dd>96[^\d<]?000<small class="guild-fight-rank"/);
  const outputTable=()=>host.innerHTML.match(/<table class="battle-table guild-output-table">([\s\S]*?)<\/table>/)?.[1]??'';
  assert.match(host.innerHTML,/<\/section><section class="guild-output" aria-labelledby="guildOutputTitle">/);
- const consumablesFollowOutput=()=>assert.match(host.innerHTML,/<\/table>\s*<\/div>\s*<\/div>\s*<\/section><section class="player-consumables">[^]*?<\/section><section class="guild-fight-support"[^>]*><h3[^>]*>Полученные усиления<\/h3>/);
+ const supportFollowsOutput=()=>assert.match(host.innerHTML,/<\/table>\s*<\/div>\s*<\/div>\s*<\/section><section class="guild-output" aria-labelledby="guildFightSpellsTitle">[^]*?<\/section><section class="guild-fight-support"[^>]*><h3[^>]*>Усиления поддержки<\/h3>[^]*?<h4>Получено<\/h4>[^]*?<h4>Применено<\/h4>[^]*?<\/section><section class="player-consumables">/);
  assert.match(outputTable(),/aria-sort="descending">DPS/);
  assert.match(host.innerHTML,/<option value="dtps">Получено урона<\/option><option value="hps">HPS<\/option><option value="dps" selected>DPS<\/option>/);
- consumablesFollowOutput();
+ supportFollowsOutput();
  assert.match(outputTable(),/aria-current="page">[^]*<span>Name<\/span>[^]*57[.,]1%[^]*href="#\/guild\/players\/peer\?realm=pvp[^"]+fight=abc%3A8[^"]+profileTab=history/);
  f.run("member.className='Warrior';member.specName='Protection';GuildView.mount($('guildView'));");
  assert.doesNotMatch(host.innerHTML,/<dt>Parse %<\/dt>/);
@@ -110,7 +135,7 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  assert.match(host.innerHTML,/<dt>Эффективное лечение<\/dt><dd>36[^\d<]?000<small class="guild-fight-rank"/);
  assert.match(outputTable(),/aria-sort="descending">HPS/);
  assert.match(host.innerHTML,/<option value="hps" selected>HPS<\/option>/);
- consumablesFollowOutput();
+ supportFollowsOutput();
  assert.match(outputTable(),/<span>Peer<\/span>[^]*62[.,]5%[^]*<span>Name<\/span>/);
  assert.doesNotMatch(outputTable(),/Off Role/);
  f.run("const report=GuildView.state.reports.get('abc');report.fights.push({...savedFight,id:9,key:'abc:9',date:30000},{...savedFight,id:10,key:'abc:10',date:40000,name:'Second boss'},{...savedFight,id:11,key:'abc:11',date:10000+GuildLockouts.WEEK});GuildView.state.result='kill';GuildView.mount($('guildView'));");
@@ -118,6 +143,102 @@ test('A populated guild profile renders and retains a deep-linked fight',()=>{
  assert.match(host.innerHTML,/<option value="abc:9"[^>]*>[^<]* • Boss #3 • Килл/);
  assert.match(host.innerHTML,/<option value="abc:10"[^>]*>[^<]* • Second boss #1 • Килл/);
  assert.match(host.innerHTML,/<option value="abc:11"[^>]*>[^<]* • Boss #1 • Килл/);
+});
+
+test('A consumables deep link scrolls once to the section when the exact fight loads',()=>{
+ const f=fixture('#/guild/players/name?fight=abc%3A7&profileTab=history&focus=consumables');
+ const host=f.elements.get('guildView'),scrolls=[],section={isConnected:true,scrollIntoView:options=>scrolls.push(options.block)};
+ host.querySelector=selector=>selector==='.guild-fight .player-consumables'&&host.innerHTML.includes('class="player-consumables"')?section:
+  selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
+ f.context.requestAnimationFrame=f.context.setTimeout;
+ f.run(source('consumables-ui.js'));
+ f.run('const member={key:\'["name","pvp"]\',name:"Name",className:"Druid",specName:"Restoration",actorID:1};GuildView.state.index={players:[{...member,reports:["abc"]}],reports:[{code:"abc"}]};GuildView.mount($("guildView"));');
+ f.flush();assert.deepEqual(scrolls,[]);
+ f.run('const fight={key:"abc:7",id:7,reportCode:"abc",name:"Boss",date:10000,durationMs:60000,kill:true,players:[member],deaths:[]};GuildView.state.reports.set("abc",{code:"abc",fights:[fight]});GuildView.mount($("guildView"));');
+ f.flush();assert.deepEqual(scrolls,['start']);assert.match(f.location.hash,/focus=consumables/);
+ f.run('GuildView.mount($("guildView"));');f.flush();assert.deepEqual(scrolls,['start']);
+});
+
+test('Support buffs link the other player in each direction and show the current player as text',async()=>{
+ const f=fixture('#/guild/players/current?realm=pvp&fight=abc:7');
+ const host=f.elements.get('guildView'),performance={isConnected:true},support={innerHTML:''};
+ host.querySelector=selector=>selector==='.guild-fight-performance'?performance:selector==='.guild-fight-support'?support:
+  selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
+ for(const file of ['raid-effects.js','guild-mechanic-view.js'])f.run(source(file));
+ f.run(`const current={key:'["current","pvp"]',name:'Current',className:'Druid',specName:'Restoration',actorID:1};
+ const provider={key:'provider',name:'Provider',className:'Priest',actorID:2};
+ const recipient={key:'recipient',name:'Recipient',className:'Mage',actorID:3};
+ const fight={id:7,key:'abc:7',reportCode:'abc',name:'Boss',date:10000,durationMs:60000,kill:true,
+  players:[current,provider,recipient],deaths:[],timeline:{file:'timelines/abc-7.json'}};
+ GuildView.state.index={players:[{...current,reports:['abc']}],reports:[{code:'abc'}]};
+ GuildView.state.reports.set('abc',{code:'abc',fights:[fight]});
+ globalThis.BattleTimeline={load:async()=>({status:'available',events:[[1000,'applybuff',2,1,10060],[2000,'applybuff',1,3,29166],[3000,'applybuff',1,1,6346]]})};
+ GuildView.mount($('guildView'));`);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(support.innerHTML,/<h4>Получено<\/h4>[^]*?<span>От кого<\/span> <a href="#\/guild\/players\/provider\?[^"]*">Provider<\/a>[^]*?<span>Кому<\/span> <span>Current<\/span>/);
+ assert.match(support.innerHTML,/<h4>Применено<\/h4>[^]*?<span>От кого<\/span> <span>Current<\/span>[^]*?<span>Кому<\/span> <a href="#\/guild\/players\/recipient\?[^"]*">Recipient<\/a>/);
+ const selfBuffs=[...support.innerHTML.matchAll(/<li>[^]*?<\/li>/g)].map(([card])=>card).filter(card=>card.includes('Fear Ward'));
+ assert.equal(selfBuffs.length,2);
+ for(const card of selfBuffs){
+  assert.match(card,/<span>От кого<\/span> <span>Current<\/span>[^]*?<span>Кому<\/span> <span>Current<\/span>/);
+  assert.match(card,/<strong>×1<\/strong>/);
+ }
+ assert.doesNotMatch(support.innerHTML,/#\/guild\/players\/current\?/);
+});
+
+test('Raid History shows the selected player’s spell breakdown and switches between ranked DPS and HPS',async()=>{
+ const f=fixture('#/guild/players/ace?fight=abc%3A7');
+ const host=f.elements.get('guildView'),performance={isConnected:true},spells={innerHTML:''};
+ host.querySelector=selector=>selector==='.guild-fight-performance'?performance:selector==='[data-guild-fight-spells]'?spells:
+  selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
+ for(const file of ['battle-timeline.js','player-actions.js','item-links.js'])f.run(source(file));
+ const select=f.context.document.getElementById('guildFightSpellMetric');
+ select.value='dps';
+ f.run(`const member={key:'["ace","pvp"]',name:'Ace',className:'Hunter',specName:'Marksmanship',actorID:1};
+  const fight={key:'abc:7',id:7,reportCode:'abc',name:'Boss',date:10000,durationMs:10000,kill:true,players:[member],deaths:[],timeline:{file:'timelines/abc-7.json'}};
+  GuildView.state.index={players:[{...member,reports:['abc']}],reports:[{code:'abc'}]};
+  GuildView.state.reports.set('abc',{code:'abc',fights:[fight]});
+  BattleTimeline.load=async()=>({status:'available',abilities:[{gameID:100,name:'Heavy shot'},{gameID:101,name:'Light shot'},{gameID:102,name:'Mend'},{gameID:103,name:'Other player'}],
+   events:[[200,'cast',1,9,100],[250,'damage',1,9,101,200],[500,'damage',1,9,100,600],[600,'damage',1,8,100,200],[700,'heal',1,1,102,300],[800,'heal',1,1,102,100],[900,'damage',2,9,103,2000]]});
+  GuildView.mount($('guildView'));`);
+ assert.match(host.innerHTML,/id="guildOutputTitle"[^]*?id="guildFightSpellsTitle"[^]*?id="guildFightSpellMetric"[^]*?value="dps" selected/);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(spells.innerHTML,/Heavy shot[^]*?<td>1<\/td><td>800<\/td>[^]*?80%[^]*?<td>80<\/td>[^]*?Light shot[^]*?20%[^]*?<td>20<\/td>/);
+ assert.doesNotMatch(spells.innerHTML,/Other player|Mend/);
+ select.value='hps';select.onchange();
+ assert.match(spells.innerHTML,/Эффективное лечение[^]*?HPS[^]*?Mend[^]*?<td>400<\/td>[^]*?100%[^]*?<td>40<\/td>/);
+ assert.doesNotMatch(spells.innerHTML,/Heavy shot|Light shot/);
+ f.run('GuildView.mount($("guildView"));');
+ assert.match(host.innerHTML,/id="guildFightSpellMetric"[^]*?value="hps" selected/);
+});
+
+test('Raid Performance can include other roles on each table and shows DTPS on tank performance',async()=>{
+ const f=fixture('#/guild/players/tank?realm=pvp&fight=abc:7');
+ const host=f.elements.get('guildView'),performance={isConnected:true},results={innerHTML:''};
+ const metric=f.context.document.getElementById('guildOutputMetric'),otherRoles=f.context.document.getElementById('guildOutputOtherRoles');
+ metric.value='dtps';otherRoles.checked=false;
+ host.querySelector=selector=>selector==='.guild-fight-performance'?performance:selector==='[data-guild-output-results]'?results:
+  selector.startsWith('#')?f.context.document.getElementById(selector.slice(1)):null;
+ for(const file of ['battle-timeline.js','combat-details.js'])f.run(source(file));
+ f.run(`const tank={key:'["tank","pvp"]',name:'Tank',className:'Warrior',specName:'Protection',actorID:1,dps:100,hps:20};
+ const healer={key:'healer',name:'Healer',className:'Priest',specName:'Holy',actorID:2,dps:200,hps:200};
+ const damage={key:'damage',name:'Damage',className:'Mage',specName:'Fire',actorID:3,dps:300,hps:10};
+ const fight={id:7,key:'abc:7',reportCode:'abc',name:'Boss',date:10000,durationMs:60000,kill:true,
+  players:[tank,healer,damage],deaths:[],timeline:{file:'timelines/abc-7.json'}};
+ GuildView.state.index={players:[{...tank,reports:['abc']}],reports:[{code:'abc'}]};
+ GuildView.state.reports.set('abc',{code:'abc',fights:[fight]});
+ BattleTimeline.load=async()=>({status:'available',events:[[1000,'damage',4,1,1,12000],[2000,'damage',4,2,1,6000]]});
+ GuildView.mount($('guildView'));`);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(performance.innerHTML,/<dt>DTPS<\/dt><dd>200/);
+ assert.doesNotMatch(performance.innerHTML,/<dt>Parse %<\/dt>/);
+ const visibleNames=()=>[...results.innerHTML.matchAll(/<th scope="row"><span>([^<]+)<\/span>/g)].map(row=>row[1]);
+ for(const [value,defaultRole] of [['dtps','Tank'],['hps','Healer'],['dps','Damage']]){
+  otherRoles.checked=false;otherRoles.onchange();metric.value=value;metric.onchange();
+  assert.deepEqual(visibleNames(),[defaultRole]);
+  otherRoles.checked=true;otherRoles.onchange();
+  assert.deepEqual(visibleNames().sort(),['Damage','Healer','Tank']);
+ }
 });
 
 test('A click render waits until bubbling ends before committing its history entry',()=>{

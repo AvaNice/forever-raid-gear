@@ -56,14 +56,26 @@ globalThis.GuildBattle=(()=>{
   const targets=f.targetDamage?.targets??[];
   if(!f.targetDamage)return '<section class="battle-targets"><h3>Урон по целям</h3><p class="description">Данные по целям загружаются.</p></section>';
   const selected=ids===null?targets.map(t=>t.id):ids.filter(id=>targets.some(t=>t.id===id)),ready=targets.filter(t=>selected.includes(t.id)).every(t=>Array.isArray(t.players)),rows=targetRows(f,selected,sort,direction),total=rows.reduce((n,p)=>n+(p.damage??0),0);
-  return '<section class="battle-targets"><h3>Урон по целям</h3><div class="battle-target-actions"><button data-target-action="all">Выбрать все цели</button><button data-target-action="none">Снять все цели</button>'+(targets.some(t=>/totem|тотем/i.test(t.name))?'<button data-target-action="totems">Все тотемы</button>':'')+'</div><div class="battle-target-options">'+targets.map(t=>'<label><input type="checkbox" data-damage-target="'+t.id+'" '+(selected.includes(t.id)?'checked':'')+'>'+esc(t.name)+'</label>').join('')+'</div>'+(!selected.length?'<p class="description">Выбери цели для сравнения урона.</p>':!ready?'<p class="description">Данные по выбранным целям загружаются.</p>':'<div class="battle-table-scroll"><table class="battle-table"><thead><tr><th><button data-target-sort="name">Игрок</button></th><th><button data-target-sort="damage">Урон'+(sort==='damage'?(direction==='asc'?' ↑':' ↓'):'')+'</button></th><th>DPS</th><th>Доля урона</th></tr></thead><tbody>'+rows.map(p=>'<tr><td><button class="battle-player" data-battle-player="'+p.index+'">'+esc(p.name)+'</button></td><td>'+num(p.damage)+'</td><td>'+num(p.targetDps,1)+'</td><td>'+num(total?p.damage/total*100:0,1)+'%</td></tr>').join('')+'</tbody></table></div>')+'</section>';
+  return '<section class="battle-targets"><h3>Урон по целям</h3><div class="battle-target-actions"><button data-target-action="all">Выбрать все цели</button><button data-target-action="none">Снять все цели</button>'+(targets.some(t=>/totem|тотем/i.test(t.name))?'<button data-target-action="totems">Все тотемы</button>':'')+'</div><div class="battle-target-options">'+targets.map(t=>'<label><input type="checkbox" data-damage-target="'+t.id+'" '+(selected.includes(t.id)?'checked':'')+'>'+esc(t.name)+'</label>').join('')+'</div>'+(!selected.length?'<p class="description">Выбери цели для сравнения урона.</p>':!ready?'<p class="description">Данные по выбранным целям загружаются.</p>':'<div class="battle-table-scroll"><table class="battle-table guild-output-table"><thead><tr><th><button data-target-sort="name">Игрок</button></th><th><button data-target-sort="damage">Урон'+(sort==='damage'?(direction==='asc'?' ↑':' ↓'):'')+'</button></th><th>DPS</th><th>Доля урона</th></tr></thead><tbody>'+rows.map(p=>'<tr data-class="'+esc(p.className)+'"><th scope="row">'+playerIdentity(f,p)+'</th><td>'+num(p.damage)+'</td><td>'+num(p.targetDps,1)+'</td><td>'+num(total?p.damage/total*100:0,1)+'%</td></tr>').join('')+'</tbody></table></div>')+'</section>';
  }
  function deathGroups(f){const groups=[],used=new Set();for(const d of [...f.deaths].sort((a,b)=>a.timeMs-b.timeMs)){if(used.has(d))continue;const rows=['group','wipe'].includes(d.status)?f.deaths.filter(e=>!used.has(e)&&e.status===d.status&&e.timeMs>=d.timeMs&&e.timeMs<=d.timeMs+8000&&(d.status==='wipe'||e.abilityID===d.abilityID)):[d];rows.forEach(e=>used.add(e));groups.push({timeMs:d.timeMs,status:d.status,ability:d.ability,rows});}return groups;}
- function consumes(p,during,flaskOnly=false){if(p.consumables?.status!=='available')return '<span class="battle-unknown">Нет данных</span>';const effects=[...new Map((p.consumables.effects??[]).filter(e=>flaskOnly?e.observedBuff&&flaskBuffs.has(Number(e.spellID)):during?e.casts>0:e.observedBuff&&e.activeAtStart).map(e=>[e.spellID,e])).values()];return effects.length?`<div class="battle-consumes">${effects.map(e=>{const valid=typeof e.iconURL==='string'&&/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(e.iconURL);return itemLink(e,`<span class="item-icon q-unknown">${valid?`<img src="${esc(e.iconURL)}" alt="${esc(e.name)}" loading="lazy">`:'✦'}</span>${during?`<small>×${Number(e.casts)}</small>`:''}`,`class="battle-consume" tabindex="0" title="${esc(e.name)}${during?' ×'+Number(e.casts):''}"`);}).join('')}</div>`:flaskOnly?'<span class="battle-unknown">Не замечена</span>':'—';}
+ function consumes(p,during){
+  if(p.consumables?.status!=='available')return '<span class="battle-unknown">Нет данных</span>';
+  const effects=new Map((p.consumables.effects??[]).filter(e=>during?e.casts>0:e.observedBuff&&(e.activeAtStart||flaskBuffs.has(Number(e.spellID))&&!(e.casts>0))).map(e=>[e.spellID,e]));
+  if(!effects.size)return '—';
+  return `<div class="battle-consumes">${[...effects.values()].map(e=>{
+   const icon=globalThis.ConsumeView?.consumableIconURL(e);
+   const image=icon?`<img src="${esc(icon)}" alt="${esc(e.name)}" loading="lazy">`:'✦';
+   const count=during?`<small>×${Number(e.casts)}</small>`:'';
+   const label=esc(e.name)+(during?' ×'+Number(e.casts):'');
+   return itemLink(e,`<span class="item-icon q-unknown">${image}</span>${count}`,`class="battle-consume" tabindex="0" title="${label}"`);
+  }).join('')}</div>`;
+ }
+ const raidPlayerKey=p=>p.key??JSON.stringify([p.name?.toLocaleLowerCase(),p.server?.toLocaleLowerCase()]);
  function raidModel(fights){
   const unique=[...new Map(fights.map(f=>[f.reportCode+':'+f.id,f])).values()],players=new Map();
   for(const f of unique)for(const p of f.players){
-   const key=p.key??JSON.stringify([p.name?.toLocaleLowerCase(),p.server?.toLocaleLowerCase()]),row=players.get(key)??{key,name:p.name,server:p.server,cases:[]};players.set(key,row);
+   const key=raidPlayerKey(p),row=players.get(key)??{key,name:p.name,server:p.server,cases:[]};players.set(key,row);
    row.cases.push({fight:f,player:p,parse:f.kill?parse(p):undefined});
   }
   const rows=[...players.values()].map(row=>{
@@ -78,26 +90,124 @@ globalThis.GuildBattle=(()=>{
   if(!['Warrior','Hunter','Paladin','Druid','Rogue','Mage','Shaman','Priest','Warlock'].includes(name))return '';
   return `<img class="guild-class-icon" alt="" width="28" height="28" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://wow.zamimg.com/images/wow/icons/large/classicon_${name.toLowerCase()}.jpg">`;
  }
+ function playerHistoryURL(f,p){
+  const week=Number.isFinite(f.date)?globalThis.GuildLockouts?.id(f.date):undefined;
+  return p.name&&globalThis.GuildMechanicView?.playerURL(f,p,week);
+ }
+ function playerIdentity(f,p){
+  const name=classIcon(p.className)+`<span>${esc(p.name)}</span>`;
+  const href=playerHistoryURL(f,p);
+  return href?`<a class="battle-identity" href="${esc(href)}">${name}</a>`:name;
+ }
+ function fightDispels(f,packet){
+  if(packet?.status!=='available'||!Array.isArray(packet.events))return null;
+  const counts=new Map(f.players.map(player=>[player.actorID,0]));
+  for(const [time,type,source] of packet.events){
+   if(type==='dispel'&&Number.isFinite(time)&&time>=0&&time<=f.durationMs&&counts.has(source))counts.set(source,counts.get(source)+1);
+  }
+  return counts;
+ }
+ const dispelRequests=new Map();
+ function loadDispels(f,cache){
+  if(!f.timeline?.file||!globalThis.BattleTimeline)return Promise.resolve(null);
+  const key=JSON.stringify([f.reportCode,f.id,f.endTime,f.timeline.updatedAt??f.timeline.eventCount]);
+  if(!dispelRequests.has(key)){
+   const request=BattleTimeline.load(f,{cache}).then(packet=>fightDispels(f,packet)).catch(()=>null).then(counts=>{
+    if(!counts)dispelRequests.delete(key);
+    return counts;
+   });
+   dispelRequests.set(key,request);
+  }
+  return dispelRequests.get(key);
+ }
+ function mountDispels(root,fights,direction){
+  const cells=[...(root?.querySelectorAll('[data-raid-dispels]')??[])];
+  if(!cells.length||!fights.length)return;
+  const table=cells[0].closest?.('table')??root;
+  const totals=new Map(cells.map(cell=>[cell.dataset.raidDispels,{value:0,complete:true}]));
+  let next=0;
+  async function loadNext(){
+   while(table.isConnected!==false&&next<fights.length){
+    const fight=fights[next++],counts=await loadDispels(fight,fights.length===1);
+    for(const player of fight.players){
+     const row=totals.get(raidPlayerKey(player));
+     if(!row)continue;
+     if(counts)row.value+=counts.get(player.actorID)??0;
+     else row.complete=false;
+    }
+   }
+  }
+  function load(){
+   const workers=Array.from({length:Math.min(3,fights.length)},loadNext);
+   return Promise.all(workers).then(()=>{
+    if(table.isConnected===false)return;
+    for(const cell of cells){
+     const row=totals.get(cell.dataset.raidDispels);
+     cell.textContent=num(row.complete?row.value:null);
+    }
+    if(direction){
+     const ordered=[...cells].sort((a,b)=>{
+      const x=totals.get(a.dataset.raidDispels),y=totals.get(b.dataset.raidDispels);
+      if(x.complete!==y.complete)return Number(y.complete)-Number(x.complete);
+      return x.complete?(direction==='asc'?x.value-y.value:y.value-x.value):0;
+     });
+     table.tBodies[0].append(...ordered.map(cell=>cell.parentElement));
+    }
+   });
+  }
+  if(typeof IntersectionObserver==='undefined')return load();
+  const observer=new IntersectionObserver(entries=>{
+   if(table.isConnected===false){observer.disconnect();return;}
+   if(!entries.some(entry=>entry.isIntersecting))return;
+   observer.disconnect();load();
+  },{rootMargin:'200px'});
+  observer.observe(table);
+ }
+ const dispelsCell=player=>`<td data-raid-dispels="${esc(raidPlayerKey(player))}">—</td>`;
  function rateColumns(rows){
   const max=field=>rows.reduce((n,p)=>Number.isFinite(p[field])?Math.max(n,p[field]):n,0);
   const ceiling={dps:max('dps'),hps:max('hps')};
   return p=>['dps','hps'].map(field=>{
    const value=p[field],percent=ceiling[field]&&Number.isFinite(value)?100*Math.max(0,value)/ceiling[field]:0;
-   return `<td class="battle-rate rate-${field}" style="--rate:${percent.toFixed(2)}%">${num(value)}</td>`;
+   return `<td class="guild-fight-rate">${num(value)}<span class="guild-output-track" aria-hidden="true"><i style="width:${percent.toFixed(2)}%"></i></span></td>`;
   }).join('');
  }
  function raidSummary(fights,{sort='damage',direction='desc',specName=v=>v,lockout='all',fightParams={}}={}){
   const m=raidModel(fights),rows=[...m.rows].sort((a,b)=>{if(sort==='name')return (direction==='asc'?1:-1)*String(a.name).localeCompare(String(b.name));const x=a[sort],y=b[sort];if(!Number.isFinite(x))return Number.isFinite(y)?1:0;if(!Number.isFinite(y))return -1;return (direction==='asc'?1:-1)*(x-y);});
   const rates=rateColumns(rows);
   const th=(field,label)=>`<th scope="col" aria-sort="${sort===field?direction==='asc'?'ascending':'descending':'none'}"><button data-raid-performance-sort="${field}">${label}${sort===field?direction==='asc'?' ↑':' ↓':''}</button></th>`;
-  const profile=p=>'#/guild/players/'+encodeURIComponent(p.name.toLocaleLowerCase())+'?realm='+encodeURIComponent((p.server??'pvp').toLocaleLowerCase())+'&lockout='+encodeURIComponent(lockout);
-  return `<section class="raid-performance battle-detail"><h2>Результаты рейда</h2><div class="battle-summary"><span>Попытки<strong>${m.fights.length}</strong></span><span>Убийства<strong>${m.kills}</strong></span><span>Урон<strong>${num(m.damage)}</strong></span><span>Время в бою<strong>${time(m.durationMs)}</strong></span><span>Смерти<strong>${num(m.deaths)}</strong></span></div><p class="description">DPS и HPS — с учётом времени участия в боях. Parse — средний по убийствам: HPS для лекарей, DPS для остальных.</p>${rows.length?`<div class="battle-table-scroll"><table class="battle-table raid-performance-table"><thead><tr>${th('name','Игрок')}${th('attempts','Бои')}${th('damage','Урон')}${th('dps','DPS')}${th('hps','HPS')}${th('parse','Средний Parse %')}${th('itemLevel','ilvl')}${th('deaths','Смерти')}${th('early','Ранние смерти')}<th>2ч фласка</th><th>На старте</th><th>В бою</th></tr></thead><tbody>${rows.map(p=>`<tr><td><a class="battle-identity" href="${esc(profile(p))}">${classIcon(p.cases[0].player.className)}${esc(p.name)}</a><small>${p.specs.map(v=>esc(specName(v))).join(', ')}</small></td><td>${p.attempts}</td><td>${num(p.damage)}</td>${rates(p)}<td title="${p.parseCount} из ${p.kills} убийств с Parse">${num(p.parse,1)}${Number.isFinite(p.parse)?'%':''}</td><td>${num(p.itemLevel,1)}</td><td>${num(p.deaths)}</td><td>${num(p.early)}</td><td title="${p.chemistryCount} из ${p.attempts} боёв с данными химии">${p.chemistryCount?`<small>${p.flaskCount} / ${p.chemistryCount}</small>`:''}${consumes(p,false,true)}</td><td>${consumes(p,false)}</td><td>${consumes(p,true)}</td></tr>`).join('')}</tbody></table></div><details class="raid-performance-attempts"><summary>Результаты по отдельным боям</summary><div class="battle-table-scroll"><table class="battle-table"><thead><tr><th>Босс / бой</th><th>Результат</th><th>Длительность</th><th>DPS рейда</th><th>HPS рейда</th><th>Смерти</th><th></th></tr></thead><tbody>${m.fights.map((f,i)=>{const s=summary(f);return `<tr><td>${i+1} · ${esc(f.name)}</td><td>${f.kill?'✓ Убийство':'Вайп'}${remainingHealth(f)}</td><td>${time(f.durationMs)}</td><td>${num(s.dps)}</td><td>${num(s.hps)}</td><td>${num(s.deaths)}</td><td><a href="#/guild/fights/${esc(f.reportCode)}/${Number(f.id)}?${esc(Object.entries({...fightParams,lockout}).filter(([,v])=>v!==undefined).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&'))}">Открыть бой →</a></td></tr>`;}).join('')}</tbody></table></div></details>`:'<p class="description">Нет боёв с выбранными фильтрами.</p>'}</section>`;
+  const profile=p=>{
+   const latest=p.cases.reduce((a,b)=>b.fight.date>a.fight.date?b:a);
+   return playerIdentity(latest.fight,latest.player);
+  };
+  return `<section class="raid-performance battle-detail"><h2>Результаты рейда</h2><div class="battle-summary"><span>Попытки<strong>${m.fights.length}</strong></span><span>Убийства<strong>${m.kills}</strong></span><span>Урон<strong>${num(m.damage)}</strong></span><span>Время в бою<strong>${time(m.durationMs)}</strong></span><span>Смерти<strong>${num(m.deaths)}</strong></span></div><p class="description">DPS и HPS — с учётом времени участия в боях. Parse — средний по убийствам: HPS для лекарей, DPS для остальных.</p>${rows.length?`<div class="battle-table-scroll"><table class="battle-table raid-performance-table guild-output-table guild-fight-roster-table"><thead><tr>${th('name','Игрок')}${th('attempts','Бои')}${th('damage','Урон')}${th('dps','DPS')}${th('hps','HPS')}${th('parse','Средний Parse %')}${th('itemLevel','ilvl')}${th('deaths','Смерти')}${th('early','Ранние смерти')}${th('dispels','Диспелы')}</tr></thead><tbody>${rows.map(p=>`<tr data-class="${esc(p.cases[0].player.className)}"><th scope="row">${profile(p)}<small>${p.specs.map(v=>esc(specName(v))).join(', ')}</small></th><td>${p.attempts}</td><td>${num(p.damage)}</td>${rates(p)}<td title="${p.parseCount} из ${p.kills} убийств с Parse">${num(p.parse,1)}${Number.isFinite(p.parse)?'%':''}</td><td>${num(p.itemLevel,1)}</td><td>${num(p.deaths)}</td><td>${num(p.early)}</td>${dispelsCell(p)}</tr>`).join('')}</tbody></table></div><details class="raid-performance-attempts"><summary>Результаты по отдельным боям</summary><div class="battle-table-scroll"><table class="battle-table"><thead><tr><th>Босс / бой</th><th>Результат</th><th>Длительность</th><th>DPS рейда</th><th>HPS рейда</th><th>Смерти</th><th></th></tr></thead><tbody>${m.fights.map((f,i)=>{const s=summary(f);return `<tr><td>${i+1} · ${esc(f.name)}</td><td>${f.kill?'✓ Убийство':'Вайп'}${remainingHealth(f)}</td><td>${time(f.durationMs)}</td><td>${num(s.dps)}</td><td>${num(s.hps)}</td><td>${num(s.deaths)}</td><td><a href="#/guild/fights/${esc(f.reportCode)}/${Number(f.id)}?${esc(Object.entries({...fightParams,lockout}).filter(([,v])=>v!==undefined).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&'))}">Открыть бой →</a></td></tr>`;}).join('')}</tbody></table></div></details>`:'<p class="description">Нет боёв с выбранными фильтрами.</p>'}</section>`;
+ }
+ function fightConsumables(f,{roleFor=()=>undefined,packet}={}){
+  const rows=sortedPlayers(f,'name','asc');
+  function recommendations(review,phase,href){
+   if(!review||!href)return '';
+   const missing=review.checks[phase].filter(entry=>!entry.used).length;
+   const better=new Set(review.better.filter(entry=>entry[phase]).map(entry=>entry.item.itemID)).size;
+   const counts=[missing?'<span>Пропущено</span> '+num(missing):'',better?'<span>Более сильные варианты</span> '+num(better):''].filter(Boolean);
+   return counts.length?`<a class="battle-consume-review" href="${esc(href+'&focus=consumables')}">${counts.join(' · ')}</a>`:'';
+  }
+  return `<div class="battle-table-scroll"><table class="battle-table guild-output-table guild-fight-consumables-table">
+   <thead><tr><th scope="col">Игрок</th><th scope="col">На старте</th><th scope="col">В бою</th></tr></thead>
+   <tbody>${rows.map(row=>{
+    const p=packet&&globalThis.ConsumeView?ConsumeView.withFightConsumables(row,packet):row;
+    const review=globalThis.ConsumeView?.consumableReview({...p,role:roleFor(p)},{zoneID:f.zoneID,packet});
+    const href=playerHistoryURL(f,p);
+    return `<tr data-class="${esc(p.className)}"><th scope="row">${playerIdentity(f,p)}</th>
+     <td>${consumes(p,false)}${recommendations(review,'prep',href)}</td><td>${consumes(p,true)}${recommendations(review,'combat',href)}</td></tr>`;
+   }).join('')}</tbody>
+  </table></div>`;
  }
  function render(f,report,options={}){
   const s=summary(f),sort=options.sort??'dps',direction=options.direction??'desc',spec=options.specName??(v=>v),rows=sortedPlayers(f,sort,direction),findings=(report.review?.findings??[]).filter(item=>item.fightID===f.id||item.cases?.some(c=>c.fightID===f.id&&(!c.reportCode||c.reportCode===report.code)));
   const rates=rateColumns(rows);
+  const flaskSummary=options.showFlaskSummary===false?'':`<span title="${esc(s.flaskMissing.length?'Фласка не замечена: '+s.flaskMissing.join(', '):'Фласка замечена у всех игроков с данными')}${s.flaskUnknown?' · Нет данных: '+s.flaskUnknown:''}">Фласка · 2 ч <strong>${s.flasks}/${s.players}</strong>${s.flaskUnknown?`<small>Нет данных: ${s.flaskUnknown}</small>`:''}</span>`;
   const th=(field,label)=>`<th scope="col" aria-sort="${sort===field?direction==='asc'?'ascending':'descending':'none'}"><button data-battle-sort="${field}">${label}${sort===field?direction==='asc'?' ↑':' ↓':''}</button></th>`;
-  return `<section class="battle-detail"><div class="section-heading"><div><h2>${esc(f.name)} <span class="battle-outcome ${f.kill?'kill':'wipe'}">${f.kill?'✓ Убийство':'Вайп'}</span></h2><p>${esc(f.raidName)} · ${time(f.durationMs)}${remainingHealth(f)}</p></div><a href="${source(f)}" target="_blank" rel="noopener">Открыть бой ↗</a></div><div class="battle-summary"><span>Участники <strong>${s.players}</strong></span><span>DPS рейда <strong>${num(s.dps)}</strong></span><span>HPS рейда <strong>${num(s.hps)}</strong></span><span title="По ${s.levelCount} участникам с данными">Средний ilvl <strong>${num(s.itemLevel,1)}</strong></span><span title="${esc(s.flaskMissing.length?'Фласка не замечена: '+s.flaskMissing.join(', '):'Фласка замечена у всех игроков с данными')}${s.flaskUnknown?' · Нет данных: '+s.flaskUnknown:''}">Фласка · 2 ч <strong>${s.flasks}/${s.players}</strong>${s.flaskUnknown?`<small>Нет данных: ${s.flaskUnknown}</small>`:''}</span><span>Ранние смерти <strong>${num(s.early)}</strong></span></div>${globalThis.RaidEffects?'<div data-raid-effects></div>':''}${findings.length?`<div class="battle-findings">${findings.map(item=>`<div><strong>${esc(item.title)}</strong><span>${item.type==='group-death'?`${time(item.timeMs)} · ${item.affected} игроков`:`${esc(item.player)} · ${item.cases.length} случаев`}${item.ability?' · '+esc(item.ability):''}</span></div>`).join('')}</div>`:''}<h3>Участники боя</h3><div class="battle-table-scroll"><table class="battle-table"><thead><tr>${th('name','Игрок')}<th scope="col">Специализация</th>${th('itemLevel','ilvl')}${th('dps','DPS')}${th('hps','HPS')}${th('parse','Parse %')}${th('deaths','Смерти')}${th('flask','2ч фласка')}<th scope="col">На старте</th><th scope="col">В бою</th></tr></thead><tbody>${rows.map(p=>{const deaths=f.deaths.filter(d=>d.actorID===p.actorID),early=deaths.some(d=>d.status==='review');return `<tr><td><button class="battle-player" data-battle-player="${p.index}">${classIcon(p.className)}${esc(p.name)}</button></td><td>${esc(spec(p.specName))}</td><td>${num(p.itemLevel,1)}</td>${rates(p)}<td title="${healer(p)?'HPS':'DPS'}">${num(parse(p))}${Number.isFinite(parse(p))?'%':''}</td><td class="${early?'battle-early':''}" title="${deaths.map(d=>time(d.timeMs)+' '+statuses[d.status]).join(', ')}">${f.deathsComplete?deaths.length:'—'}</td><td class="battle-flask-cell">${consumes(p,false,true)}</td><td>${consumes(p,false)}</td><td>${consumes(p,true)}</td></tr>`;}).join('')}</tbody></table></div>${f.deaths.length?`<details class="battle-deaths"><summary><h3>Хронология смертей</h3> <b>${f.deaths.length}</b></summary><div class="battle-timeline">${deathGroups(f).map(group=>`<details class="battle-death ${esc(group.status)}"><summary><time>${time(group.timeMs)}</time><strong>${statuses[group.status]??'Смерть'}</strong><span>${group.rows.length>1?new Set(group.rows.map(d=>d.actorID)).size+' игроков':esc(f.players.find(p=>p.actorID===group.rows[0].actorID)?.name??'Игрок')}${group.ability?' · '+esc(group.ability):''}</span></summary><div>${group.rows.map(d=>`<p>${time(d.timeMs)} · ${esc(f.players.find(p=>p.actorID===d.actorID)?.name??'Игрок')}${d.ability?' · '+esc(d.ability):''} · до конца ${time(d.remainingMs??Math.max(0,f.durationMs-d.timeMs))}</p>`).join('')}</div></details>`).join('')}</div></details>`:`<h3>Хронология смертей</h3><p class="description">${f.deathsComplete?'Смерти не зарегистрированы.':'События смертей ещё не получены.'}</p>`}</section>`;
+  return `<section class="battle-detail"><div class="section-heading"><div><h2>${esc(f.name)} <span class="battle-outcome ${f.kill?'kill':'wipe'}">${f.kill?'✓ Убийство':'Вайп'}</span></h2><p>${esc(f.raidName)} · ${time(f.durationMs)}${remainingHealth(f)}</p></div><a href="${source(f)}" target="_blank" rel="noopener">Открыть бой ↗</a></div><div class="battle-summary"><span>Участники <strong>${s.players}</strong></span><span>DPS рейда <strong>${num(s.dps)}</strong></span><span>HPS рейда <strong>${num(s.hps)}</strong></span><span title="По ${s.levelCount} участникам с данными">Средний ilvl <strong>${num(s.itemLevel,1)}</strong></span>${flaskSummary}<span>Ранние смерти <strong>${num(s.early)}</strong></span></div>${globalThis.RaidEffects?'<div data-raid-effects></div>':''}${findings.length?`<div class="battle-findings">${findings.map(item=>`<div><strong>${esc(item.title)}</strong><span>${item.type==='group-death'?`${time(item.timeMs)} · ${item.affected} игроков`:`${esc(item.player)} · ${item.cases.length} случаев`}${item.ability?' · '+esc(item.ability):''}</span></div>`).join('')}</div>`:''}<h3>Участники боя</h3><div class="battle-table-scroll"><table class="battle-table guild-output-table guild-fight-roster-table"><thead><tr>${th('name','Игрок')}<th scope="col">Специализация</th>${th('itemLevel','ilvl')}${th('dps','DPS')}${th('hps','HPS')}${th('parse','Parse %')}${th('deaths','Смерти')}${th('dispels','Диспелы')}</tr></thead><tbody>${rows.map(p=>{const deaths=f.deaths.filter(d=>d.actorID===p.actorID),early=deaths.some(d=>d.status==='review');return `<tr data-class="${esc(p.className)}"><th scope="row">${playerIdentity(f,p)}</th><td>${esc(spec(p.specName))}</td><td>${num(p.itemLevel,1)}</td>${rates(p)}<td title="${healer(p)?'HPS':'DPS'}">${num(parse(p))}${Number.isFinite(parse(p))?'%':''}</td><td class="${early?'battle-early':''}" title="${deaths.map(d=>time(d.timeMs)+' '+statuses[d.status]).join(', ')}">${f.deathsComplete?deaths.length:'—'}</td>${dispelsCell(p)}</tr>`;}).join('')}</tbody></table></div>${f.deaths.length?`<details class="battle-deaths"><summary><h3>Хронология смертей</h3> <b>${f.deaths.length}</b></summary><div class="battle-timeline">${deathGroups(f).map(group=>`<details class="battle-death ${esc(group.status)}"><summary><time>${time(group.timeMs)}</time><strong>${statuses[group.status]??'Смерть'}</strong><span>${group.rows.length>1?new Set(group.rows.map(d=>d.actorID)).size+' игроков':esc(f.players.find(p=>p.actorID===group.rows[0].actorID)?.name??'Игрок')}${group.ability?' · '+esc(group.ability):''}</span></summary><div>${group.rows.map(d=>`<p>${time(d.timeMs)} · ${esc(f.players.find(p=>p.actorID===d.actorID)?.name??'Игрок')}${d.ability?' · '+esc(d.ability):''} · до конца ${time(d.remainingMs??Math.max(0,f.durationMs-d.timeMs))}</p>`).join('')}</div></details>`).join('')}</div></details>`:`<h3>Хронология смертей</h3><p class="description">${f.deathsComplete?'Смерти не зарегистрированы.':'События смертей ещё не получены.'}</p>`}</section>`;
  }
- return {classIcon,remainingHealth,render,summary,sortedPlayers,deathGroups,targetPanel,targetRows,mechanics,mechanicLink,dispelEvidence,targetLimitEvidence,targetApplications,raidModel,raidSummary};
+ return {classIcon,remainingHealth,render,summary,sortedPlayers,deathGroups,targetPanel,targetRows,mechanics,mechanicLink,dispelEvidence,targetLimitEvidence,targetApplications,raidModel,raidSummary,mountDispels,fightConsumables};
 })();

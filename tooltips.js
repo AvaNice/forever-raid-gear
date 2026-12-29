@@ -55,6 +55,12 @@ globalThis.ItemTooltips=(()=>{
     const title=meta?.name??fallback.name??`Предмет #${id}`;
     if(meta?.kind==='talent')return talentHtml(meta,fallback.rank??0);
     if(meta?.kind==='armory')return armoryHtml(meta,q);
+    if(meta?.kind==='spell'){
+      const rank=meta.rank?`<div><span>Ранг заклинания</span> ${esc(meta.rank)}</div>`:'';
+      const description=meta.description?`<p class="tt-consumable-description tt-effect">${esc(meta.description)}</p>`:
+       '<p class="tt-note">Описание заклинания пока недоступно.</p>';
+      return `<div class="tt-name">${esc(title)}</div>${rank}${description}`;
+    }
     if(meta?.kind==='enchant')return `<div class="tt-name">${esc(title)}</div><p class="tt-consumable-description tt-effect">${esc(meta.description)}</p>`;
     if(meta?.kind==='consumable'){
       const level=meta.requiredLevel?'<div>Требуется уровень '+esc(meta.requiredLevel)+'</div>':'';
@@ -112,7 +118,7 @@ globalThis.ItemTooltips=(()=>{
     clearTimeout(timer);if(anchor&&anchor!==element)anchor.removeAttribute('aria-describedby');
     anchor=element;pointer=event&&event.type.startsWith('pointer')?{x:event.clientX,y:event.clientY}:null;
     const kind=catalog[element.dataset.tooltipItem]?.kind;
-    box.classList.toggle('wow-detail-tooltip',kind==='armory'||kind==='talent'||kind==='consumable'||kind==='enchant');
+    box.classList.toggle('wow-detail-tooltip',kind==='armory'||kind==='talent'||kind==='consumable'||kind==='enchant'||kind==='spell');
     if(kind==='talent')loadTalentDescriptions();
     let enchants=[];
     if(element.dataset.tooltipEnchants){
@@ -140,5 +146,5 @@ globalThis.ItemTooltips=(()=>{
     window.addEventListener('resize',hide);window.addEventListener('scroll',event=>{if(!box.contains(event.target))hide();},true);
   }
   if(typeof document!=='undefined')install();
-  return {configure(items){catalog={...items};hide();},register(records){Object.assign(catalog,records);},html,quality,hide};
+  return {configure(items){const spells=Object.fromEntries(Object.entries(catalog).filter(([,meta])=>meta?.kind==='spell'));catalog={...items,...spells};hide();},register(records){Object.assign(catalog,records);if(anchor?.isConnected&&records[anchor.dataset.tooltipItem]?.kind==='spell')show(anchor);},html,quality,hide};
 })();

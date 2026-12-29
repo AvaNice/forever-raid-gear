@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const context=vm.createContext({});for(const file of ['item-links.js','consumables-ui.js','guild-battle.js','raid-plan.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),context);
+const context=vm.createContext({});for(const file of ['raid-consumables.js','item-links.js','consumables-ui.js','guild-battle.js','raid-plan.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),context);
 test('Wowhead links use known Forever item IDs and link unknown consumables to actual spell IDs',()=>{
  assert.equal(context.ItemLinks.url({itemID:13444}),'https://www.wowhead.com/forever/item=13444');assert.equal(context.ItemLinks.url({itemID:null,id:123}),null);assert.equal(context.ItemLinks.url({spellID:123}),'https://www.wowhead.com/forever/spell=123');assert.equal(context.ItemLinks.url('javascript:alert(1)'),null);assert.equal(context.ItemLinks.url(-1),null);
  assert.match(context.ItemLinks.render(13444,'Potion'),/target="_blank" rel="noopener noreferrer"/);
@@ -34,7 +34,9 @@ test('Player consumable links expose descriptions across logs, weapon coatings a
 });
 
 test('Consumable icons and names link to the same item while unidentified food links to its effect',()=>{
- const p={name:'Name',rank:1,consumables:{status:'available',castsAvailable:true,effects:[{spellID:1,itemID:13444,name:'Major Mana Potion',casts:1,category:'potion'},{spellID:2,itemID:null,name:'Well Fed',observedBuff:true,activeAtStart:true,category:'food'}]}};
+ const placeholder='https://wow.zamimg.com/images/wow/icons/large/temp.jpg';
+ const p={name:'Name',rank:1,consumables:{status:'available',castsAvailable:true,effects:[{spellID:17531,itemID:13444,name:'Major Mana Potion',casts:1,category:'potion',iconURL:placeholder},{spellID:9512,itemID:7676,name:'Thistle Tea',casts:1,category:'regen',iconURL:placeholder},{spellID:2,itemID:null,name:'Well Fed',observedBuff:true,activeAtStart:true,category:'food'}]}};
  const player=context.ConsumeView.player(p),aggregate=context.ConsumeView.render([p]);assert.equal((player.match(/href="https:\/\/www.wowhead.com\/forever\/item=13444"/g)??[]).length,2);assert.equal((aggregate.match(/href="https:\/\/www.wowhead.com\/forever\/item=13444"/g)??[]).length,2);assert.ok(!player.includes('item=2"'));assert.match(player,/href="https:\/\/www.wowhead.com\/forever\/spell=2"/);
- const fight={reportCode:'abc',name:'Boss',durationMs:120000,kill:true,players:[p],deaths:[],deathsComplete:true};assert.match(context.GuildBattle.render(fight,{}),/href="https:\/\/www.wowhead.com\/forever\/item=13444"/);
+ const fight={reportCode:'abc',name:'Boss',durationMs:120000,kill:true,players:[p],deaths:[],deathsComplete:true};const battle=context.GuildBattle.fightConsumables(fight);assert.match(battle,/href="https:\/\/www.wowhead.com\/forever\/item=13444"/);
+ for(const html of [player,aggregate,battle]){assert.match(html,/inv_potion_76\.jpg/);assert.match(html,/inv_drink_milk_05\.jpg/);assert.doesNotMatch(html,/temp\.jpg/);}
 });

@@ -240,15 +240,15 @@ test('What to Improve shows kill deaths and excludes deaths in the final 15 seco
  assert.doesNotMatch(mixed,/Tank parse/);
 });
 
-test('Raid overview routes retain report, filters and ranking order and restore individual fight mode',()=>{
- View.applyRoute({parts:['guild','review','abc'],params:{raid:'3002',boss:'Boss',result:'wipe',reviewSort:'damage'}});let route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','fights','abc']);assert.equal(route.params.reviewSort,'damage');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
- View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battleOverview,false);assert.equal(View.state.battleFight,'abc:2');
+test('Legacy report URLs retain filters and exact fight URLs retain selection',()=>{
+ View.applyRoute({parts:['guild','review','abc'],params:{raid:'3002',boss:'Boss',result:'wipe',reviewSort:'damage'}});let route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','fights','abc']);assert.equal(route.params.reviewSort,undefined);assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
+ View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battleFight,'abc:2');
 });
 test('Mechanic selection survives overview and fight routes',()=>{
  const mechanic=JSON.stringify(['Sonya Darkhallow','targets:Fan of Knives']);View.applyRoute({parts:['guild','review','abc'],params:{mechanic}});assert.equal(View.captureRoute().params.mechanic,mechanic);View.applyRoute({parts:['guild','fights','abc','13'],params:{mechanic}});assert.equal(View.captureRoute().params.mechanic,mechanic);
 });
-test('Mechanic detail routes retain display controls and expanded application',()=>{
- const key=JSON.stringify(['Sonya Darkhallow','Fan of Knives']),caseKey=JSON.stringify(['abc',13,'targets:Fan of Knives',1000,null]);View.applyRoute({parts:['guild','review','abc'],params:{mechanic:key,normal:'1',context:'1',case:caseKey}});const r=View.captureRoute();assert.equal(r.params.mechanic,key);assert.equal(r.params.normal,'1');assert.equal(r.params.context,'1');assert.equal(r.params.case,caseKey);
+test('Legacy mechanic links select the fight from the linked episode',()=>{
+ const key=JSON.stringify(['Sonya Darkhallow','Fan of Knives']),caseKey=JSON.stringify(['abc',13,'targets:Fan of Knives',1000,null]);View.applyRoute({parts:['guild','review','abc'],params:{mechanic:key,normal:'1',context:'1',case:caseKey}});const r=View.captureRoute();assert.equal(r.params.mechanic,key);assert.deepEqual(Array.from(r.parts),['guild','fights','abc','13']);
 });
 test('Charts reject legacy rankings and old parse imports, and duplicate merge prefers the new table Parse',()=>{
  const a=fight(10000),b=fight(10500,'second');View.state.selected='one';
@@ -351,14 +351,14 @@ test('Item level uses a 40 to 80 axis while Parse remains zero to one hundred',(
 });
 
 
-test('Raid performance sorting survives copied overview URLs',()=>{
- View.applyRoute({parts:['guild','review','abc'],params:{performanceSort:'parse',performanceDirection:'asc'}});const r=View.captureRoute();assert.equal(r.params.performanceSort,'parse');assert.equal(r.params.performanceDirection,'asc');
+test('Roster sorting survives copied fight URLs',()=>{
+ View.applyRoute({parts:['guild','fights','abc','2'],params:{sort:'dispels',direction:'asc'}});const r=View.captureRoute();assert.equal(r.params.sort,'dispels');assert.equal(r.params.direction,'asc');
 });
 
 
 test('Individual fight links preserve independently collapsed sections, including all closed',()=>{
  for(const panels of ['results,targets','']){View.applyRoute({parts:['guild','fights','abc','2'],params:{panels}});assert.equal(View.captureRoute().params.panels,panels);}
- View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.equal(View.state.battlePanels.length,8);assert.ok(View.state.battlePanels.includes('timeline'));assert.ok(View.state.battlePanels.includes('damage'));assert.ok(View.state.battlePanels.includes('healing'));assert.ok(View.state.battlePanels.includes('utility'));
+ View.applyRoute({parts:['guild','fights','abc','2'],params:{}});assert.deepEqual(Array.from(View.state.battlePanels),['results']);
 });
 
 
@@ -371,8 +371,12 @@ test('Lockout URLs round-trip for players and fights while legacy links to a spe
 });
 
 
-test('Lockout selector offers All and explicit dates without duplicate caption or relative labels',()=>{
- View.state.lockout='current';const html=View.lockoutControls('guildLockout');assert.match(html,/>Все</);assert.doesNotMatch(html,/Текущее КД|Прошлое КД|Общее|<small>|optgroup/);assert.match(html,/value="20[0-9-]+" selected/);View.state.lockout='2026-01-07';assert.match(View.lockoutControls('guildLockout'),/value="2026-01-07" selected/);
+test('Shared week selector offers all weeks and explicit dates for both views',()=>{
+ const now=Date.parse('2026-12-29T12:00:00Z');
+ View.state.lockout='current';const html=View.historyWeekControl(now);
+ assert.match(html,/id="guildLockout"/);assert.match(html,/>Все недели</);assert.match(html,/value="2026-12-23" selected/);
+ View.state.lockout='2026-12-16';
+ assert.match(View.historyWeekControl(now,'battleLockout'),/id="battleLockout"[^]*value="2026-12-16" selected/);
 });
 
 
@@ -402,23 +406,50 @@ test('A role change with no Parse does not borrow another metric or invent an ex
  const a=fight(10000),b=fight(20000);a.players[0]={...a.players[0],className:'Warrior',specName:'Protection',parses:{Today:{dps:{version:6,timeframe:'Today',compare:'Parses',value:60}}}};b.players[0]={...b.players[0],className:'Warrior',specName:'Fury',parses:undefined};View.state.selected='one';const html=View.resultsChart([a,b]);assert.equal((html.match(/class="guild-parse-dot"/g)??[]).length,1);assert.match(html,/data-parse-role="damage"[^>]*><path class="guild-parse-line" d="\s*"/);assert.match(html,/data-parse-role="tank"/);
 });
 
-test('All attempts and one attempt share the canonical fight route and keep scope and summary preferences',()=>{
- View.applyRoute({parts:['guild','fights','abc'],params:{raid:'3003',boss:'Boss',result:'wipe',performanceSort:'parse',performanceDirection:'asc'}});assert.equal(View.state.battleOverview,true);assert.equal(View.state.battleFight,null);
- View.selectAttempt('abc:2');let route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','fights','abc','2']);assert.equal(route.params.raid,'3003');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');assert.equal(route.params.performanceSort,'parse');
- View.selectAttempt('');route=View.captureRoute();assert.equal(View.state.battleOverview,true);assert.deepEqual(Array.from(route.parts),['guild','fights','abc']);assert.equal(route.params.boss,'Boss');assert.equal(route.params.performanceDirection,'asc');
- View.applyRoute({parts:['guild','review','abc'],params:{mechanic:'legacy',case:'episode',normal:'1',context:'1'}});route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','fights','abc']);assert.equal(route.params.case,'episode');assert.equal(route.params.normal,'1');assert.equal(route.params.context,'1');
+test('Selecting a fight produces an exact URL and keeps the filters',()=>{
+ View.applyRoute({parts:['guild','fights','abc'],params:{raid:'3003',boss:'Boss',result:'wipe'}});assert.equal(View.state.battleFight,null);
+ View.selectAttempt('abc:2');const route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','fights','abc','2']);assert.equal(route.params.raid,'3003');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
 });
 
-test('Unified fight view retains summary chemistry and all five detail panels; mechanic selection never replaces the fight',()=>{
- const elements=new Map(),timeline=[],actions=[],mechanics=[],element=()=>({value:'',scrollTop:0,querySelectorAll:()=>[],addEventListener(){}}),host={hidden:false,innerHTML:'',querySelector:s=>{if(!elements.has(s))elements.set(s,element());return elements.get(s);},querySelectorAll:s=>s==='[data-battle-attempt]'?[...host.innerHTML.matchAll(/data-battle-attempt="([^"]*)"/g)].map(m=>{const key='attempt:'+m[1];if(!elements.has(key))elements.set(key,{dataset:{battleAttempt:m[1]}});return elements.get(key);}):[]};
- const ctx=vm.createContext({URLSearchParams,setInterval:()=>1,fetch:()=>new Promise(()=>{})});for(const file of ['guild-lockouts.js','guild-battle.js','guild-raid-review.js','guild-ui.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);
+test('Guild Fights opens the latest matching fight and shows only its detail panels',()=>{
+ const elements=new Map(),timeline=[],actions=[],mechanics=[],element=()=>({value:'',scrollTop:0,focus(){},querySelectorAll:()=>[],addEventListener(){}}),host={hidden:false,innerHTML:'',querySelector:s=>{if(!elements.has(s))elements.set(s,element());return elements.get(s);},querySelectorAll:s=>s==='[data-battle-attempt]'?[...host.innerHTML.matchAll(/data-battle-attempt="([^"]*)"/g)].map(m=>{const key='attempt:'+m[1];if(!elements.has(key))elements.set(key,{dataset:{battleAttempt:m[1]}});return elements.get(key);}):[]};
+ const ctx=vm.createContext({URLSearchParams,setInterval:()=>1,fetch:()=>new Promise(()=>{})});for(const file of ['guild-lockouts.js','guild-battle.js','guild-raid-review.js','guild-mechanic-view.js','guild-ui.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);
+ vm.runInContext("const raids=[{zone:3003,name:'Raid'}]",ctx);
  const V=ctx.GuildView,original=ctx.GuildBattle.mechanics;ctx.GuildBattle.mechanics=f=>{mechanics.push(f);return original(f);};ctx.BattleTimeline={mount:(root,f)=>timeline.push(f)};ctx.PlayerActions={mount:(root,f)=>actions.push(f)};
- const review={version:2,analysisVersion:6,status:'available',rules:[{id:'one',name:'One'},{id:'two',name:'Two'}],episodes:[],dispels:[],targetChecks:[],damageEvents:[]},a={...fight(Date.parse('2026-12-22T20:00:00Z')),key:'abc:1',zoneID:3003,raidName:'Raid',deathsComplete:true,mechanicReview:review},b={...a,key:'abc:2',id:2,date:a.date+200000,kill:false};a.players=b.players=a.players.map(p=>({...p,name:p.name??'Other',consumables:{status:'available',effects:[]}}));
- V.state.index={reports:[{code:'abc',title:'Report',startTime:a.date,endTime:b.date+120000,raids:[{id:3003,name:'Raid'}]}],players:[],queue:{}};V.state.reports.set('abc',{code:'abc',fights:[a,b]});V.applyRoute({parts:['guild','fights','abc'],params:{lockout:'all'}});V.mount(host);
- assert.match(host.innerHTML,/data-battle-attempt=""/);assert.doesNotMatch(host.innerHTML,/raidReviewMode|raidAttemptsMode|id="battleAttempt"/);assert.match(host.innerHTML,/Результаты рейда/);for(const label of ['Средний Parse %','2ч фласка','На старте','В бою','Результаты по отдельным боям'])assert.ok(host.innerHTML.includes(label));
- elements.get('attempt:abc:1').onclick();for(const panel of ['results','timeline','actions','mechanics','targets'])assert.match(host.innerHTML,new RegExp('data-battle-panel="'+panel+'"'));assert.equal(timeline.at(-1),a);assert.equal(actions.at(-1),a);
+ const review={version:2,analysisVersion:6,status:'available',rules:[{id:'one',name:'One'},{id:'two',name:'Two'}],episodes:[],dispels:[],targetChecks:[],damageEvents:[]},a={...fight(Date.parse('2026-12-22T20:00:00Z')),key:'abc:1',zoneID:3003,raidName:'Raid',deathsComplete:true,mechanicReview:review},b={...a,key:'abc:2',id:2,date:a.date+200000,kill:false,bossPercentage:0.3};a.players=b.players=a.players.map(p=>({...p,name:p.name??'Other',consumables:{status:'available',effects:[]}}));
+ V.state.index={reports:[{code:'abc',title:'Report',startTime:a.date,endTime:b.date+120000,raids:[{id:3003,name:'Raid'}]}],players:[],queue:{}};V.state.reports.set('abc',{code:'abc',fights:[a,b]});
+ const extra={...b,key:'other:4',reportCode:'other',id:4,name:'Another Boss',date:b.date+1000,kill:true};
+ V.state.index.reports.push({code:'other',startTime:extra.date,endTime:extra.date+120000,raids:[{id:3003,name:'Raid'}]});
+ V.state.reports.set('other',{code:'other',fights:[extra]});
+ V.applyRoute({parts:['guild','fights','abc'],params:{lockout:'all'}});V.mount(host);
+ assert.match(host.innerHTML,/id="battleLockout"[^]*data-history-filter="raid"[^]*id="battleKillsOnly"/);
+ assert.match(host.innerHTML,/<button type="button" id="battleCompare">/);assert.doesNotMatch(host.innerHTML,/guild-jumps|data-guild-jump/);
+ assert.deepEqual([...host.innerHTML.matchAll(/data-battle-attempt="([^"]*)"/g)].map(m=>m[1]),['other:4','abc:2','abc:1']);assert.equal(V.state.battleFight,'other:4');
+ assert.match(host.innerHTML,/data-battle-attempt="abc:2"[^>]*>[^]*?<small>Вайп · 2:00 · 0[.,]3%<\/small>/);
+ assert.match(host.innerHTML,/#\/guild\/players\/player\?realm=pvp[^"]*fight=other%3A4[^"]*profileTab=history/);
+ elements.get('#battleKillsOnly').checked=true;elements.get('#battleKillsOnly').onchange();
+ assert.doesNotMatch(host.innerHTML,/data-battle-attempt="abc:2"/);
+ assert.match(host.innerHTML,/data-battle-attempt="other:4"/);
+ assert.doesNotMatch(host.innerHTML,/data-battle-attempt=""|raid-performance-table|Фласка · 2 ч/);
+ assert.deepEqual([...host.innerHTML.matchAll(/data-battle-panel="([^"]+)"\s+open>/g)].map(match=>match[1]),['results']);
+ elements.get('attempt:abc:1').onclick();
+ assert.match(host.innerHTML,/class="battle-table guild-output-table guild-fight-roster-table"/);
+ const roster=host.innerHTML.split('guild-fight-roster-table"')[1].split('</table>')[0];
+ assert.doesNotMatch(roster,/2ч фласка|На старте|В бою|battle-consumes/);
+ assert.match(host.innerHTML,/data-battle-panel="consumables"\s*><summary>Расходники<\/summary>[^]*?guild-fight-consumables-table[^]*?На старте/);
+ assert.match(host.innerHTML,/#\/guild\/players\/player\?realm=pvp[^"]*fight=abc%3A1[^"]*profileTab=history/);
+ for(const panel of ['results','timeline','actions','mechanics','targets'])assert.match(host.innerHTML,new RegExp('data-battle-panel="'+panel+'"'));assert.equal(timeline.at(-1),a);assert.equal(actions.at(-1),a);
  elements.get('#battleMechanic').onchange({target:{value:JSON.stringify(['Boss','One'])}});assert.equal(V.state.battleFight,'abc:1');assert.equal(timeline.at(-1),a);assert.equal(actions.at(-1),a);assert.equal(mechanics.at(-1).mechanicReview.rules.length,1);assert.equal(a.mechanicReview.rules.length,2);
- elements.get('attempt:').onclick();assert.equal(V.state.battleOverview,true);assert.match(host.innerHTML,/Результаты рейда/);assert.doesNotMatch(host.innerHTML,/data-battle-panel="timeline"/);
+ V.state.reports.get('other').fights.push(...Array.from({length:12},(_,i)=>({...extra,id:5+i,key:'other:'+(5+i),date:extra.date+10000*(i+1)})));
+ V.selectAttempt(null);V.mount(host);
+ const cards=()=>[...host.innerHTML.matchAll(/data-battle-attempt="([^"]+)"/g)];
+ assert.equal(cards().length,10);
+ assert.equal(cards()[0][1],'other:16');assert.equal(V.state.battleFight,'other:16');
+ assert.match(host.innerHTML,/<span class="battle-attempt-more" aria-hidden="true">\.\.\.<\/span><\/div>[^]*?id="battleShowAttempts"[^>]*aria-expanded="false"/);
+ elements.get('#battleShowAttempts').onclick();assert.equal(cards().length,14);
+ assert.match(host.innerHTML,/id="battleShowAttempts"[^>]*aria-expanded="true"/);
+ assert.doesNotMatch(host.innerHTML,/battle-attempt-more/);
+ elements.get('#battleShowAttempts').onclick();assert.equal(cards().length,10);
 });
 
 

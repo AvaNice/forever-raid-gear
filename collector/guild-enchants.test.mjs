@@ -7,12 +7,16 @@ test('Fight gear keeps permanent and temporary enchants with explicit unenchante
  const gear=normalizeGear([
   {slot:15,id:83,permanentEnchant:2504,permanentEnchantName:'+30 Spell Power',temporaryEnchant:44,temporaryEnchantName:'Oil'},
   {slot:0,id:2,permanentEnchant:0},
-  {slot:1,id:3}
+  {slot:1,id:3},
+  {slot:16,id:4,temporaryEnchant:44}
  ]);
  assert.deepEqual(gear.weapon[0].enchants,[
   {kind:'permanent',id:2504,name:'+30 Spell Power'},{kind:'temporary',id:44,name:'Oil'}
  ]);
  assert.deepEqual(gear.head[0].enchants,[]);
+ assert.equal(gear.head[0].hasPermanentEnchant,false);
+ assert.equal(gear.weapon[0].hasPermanentEnchant,true);
+ assert.equal(gear.offhand[0].hasPermanentEnchant,undefined);
  assert.equal(gear.neck[0].enchants,undefined);
 });
 
@@ -27,6 +31,7 @@ test('Historical refresh matches the same actor and gear and skips ambiguous dup
  assert.equal(fight.gearEnchantVersion,fightEnchantVersion);
  const equipment=fight.players[0].equipment;
  assert.equal(equipment.weapon[0].enchants[0].id,2504);
+ assert.equal(equipment.weapon[0].hasPermanentEnchant,true);
  assert.equal(equipment.rings[0].enchants,undefined);
  assert.equal(equipment.neck[0].enchants,undefined);
 });

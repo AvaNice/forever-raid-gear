@@ -4,6 +4,7 @@
 // lower compares the indicated primary effect, while situational choices depend on the fight or gear.
 const RaidConsumables = {
  sources: {
+  "wowtbcClassGuides": "https://wowtbc.gg/warcraftforever/class-guides/",
   "stacking": "https://www.wowhead.com/forever/guide/consumables-elixirs-stacking-overview-guide",
   "profiles": "https://www.hardcorehelper.com/forever/guides/wow-forever-raid-consumables-by-class",
   "crossCheck": "https://wow.estockpost.com/en/stack/",
@@ -31,6 +32,18 @@ const RaidConsumables = {
       "Prayer of Fortitude"
     ]
   },
+  // These are optional substitutes for missing raid buffs, even where their effects can stack.
+  "classBuffFallbacks": {
+   "8410": "strength",
+   "8411": "health",
+   "8412": "agility",
+   "8423": "intellect",
+   "8424": "spirit"
+  },
+  "fallbackBuffs": {
+   "strength": ["Strength of Earth Totem", "Strength of Earth"],
+   "agility": ["Grace of Air Totem", "Grace of Air"]
+  },
   "sharedSecondary": [
     "elixirCrit"
   ],
@@ -51,6 +64,32 @@ const RaidConsumables = {
   ]
 },
  items: [
+  {"itemID":6887,"name":"Spotted Yellowtail","category":"food","groups":["wellFed"],"spellIDs":[1249513],"icon":"inv_misc_fish_01","requiredLevel":35,"description":"Well Fed. +22 spell damage for 15 minutes."},
+  {"itemID":8008,"name":"Mana Ruby","category":"regen","groups":["regen"],"spellIDs":[10058],"icon":"inv_misc_gem_ruby_01","requiredLevel":58,"description":"Restores 1,000–1,200 mana. Shares a cooldown with runes and Healthstones."},
+  {"itemID":8928,"name":"Instant Poison VI","category":"weapon","groups":["poison"],"spellIDs":[11340],"icon":"ability_poisons","requiredLevel":60,"description":"Coats a weapon for 30 minutes. Chance on hit to deal instant Nature damage."},
+  {"itemID":12212,"name":"Jungle Stew","category":"food","groups":["wellFed"],"spellIDs":[1248395],"icon":"inv_drink_17","requiredLevel":35,"description":"Well Fed. +15 Agility for 15 minutes."},
+  {"itemID":13455,"name":"Greater Stoneshield Potion","category":"potion","groups":["potion"],"spellIDs":[17540],"icon":"inv_potion_69","requiredLevel":46,"description":"+2,000 Armor for 2 minutes."},
+  {"itemID":13603,"name":"Major Spellstone","category":"weapon","groups":["warlockImbue"],"spellIDs":[1237159],"icon":"inv_misc_gem_sapphire_01","requiredLevel":60,"description":"+2% spell haste and +21 Shadow spell damage."},
+  {"itemID":13701,"name":"Major Firestone","category":"weapon","groups":["warlockImbue"],"spellIDs":[17949],"icon":"inv_misc_gem_bloodstone_02","requiredLevel":56,"description":"+2% spell critical strike chance and +21 Fire spell damage."},
+  {"itemID":13928,"name":"Grilled Squid","category":"food","groups":["wellFed"],"spellIDs":[1249522],"icon":"inv_misc_fish_13","requiredLevel":35,"description":"Well Fed. +1% critical strike chance for 15 minutes."},
+  {"itemID":13929,"name":"Hot Smoked Bass","category":"food","groups":["wellFed"],"spellIDs":[1249522],"icon":"inv_misc_fish_03","requiredLevel":35,"description":"Well Fed. +1% critical strike chance for 15 minutes."},
+  {"itemID":13933,"name":"Lobster Stew","category":"food","groups":["wellFed"],"spellIDs":[1249516],"icon":"inv_drink_17","requiredLevel":45,"description":"Well Fed. +28 spell damage for 15 minutes."},
+  {"itemID":13934,"name":"Mightfish Steak","category":"food","groups":["wellFed"],"spellIDs":[1249515],"icon":"inv_misc_food_47","requiredLevel":45,"description":"Well Fed. +40 Attack Power for 15 minutes."},
+  {"itemID":18045,"name":"Tender Wolf Steak","category":"food","groups":["wellFed"],"spellIDs":[1248395],"icon":"inv_misc_food_47","requiredLevel":35,"description":"Well Fed. +15 Agility for 15 minutes."},
+  {"itemID":20452,"name":"Smoked Desert Dumplings","category":"food","groups":["wellFed"],"spellIDs":[1248401],"icon":"inv_misc_food_64","requiredLevel":45,"description":"Well Fed. +20 Strength for 15 minutes."},
+  {"itemID":20844,"name":"Deadly Poison V","category":"weapon","groups":["poison"],"spellIDs":[25351],"icon":"ability_rogue_dualweild","requiredLevel":60,"description":"Coats a weapon for 30 minutes. Chance on hit to apply stacking Nature damage."},
+  {"itemID":250066,"name":"Soaring Pamplona","category":"food","groups":["wellFed"],"spellIDs":[1248400],"icon":"inv_misc_food_meat_cooked_05","requiredLevel":45,"description":"Well Fed. +20 Intellect for 15 minutes."},
+  {"itemID":250067,"name":"Bat Hachee","category":"food","groups":["wellFed"],"spellIDs":[1248400],"icon":"inv_misc_food_115_condorsoup","requiredLevel":45,"description":"Well Fed. +20 Intellect for 15 minutes."},
+  {"itemID":250068,"name":"Savory Turtle Stew","category":"food","groups":["wellFed"],"spellIDs":[1248398],"icon":"inv_misc_food_cooked_braisedturtle","requiredLevel":45,"description":"Well Fed. +20 Stamina for 15 minutes."},
+  {"itemID":250071,"name":"Steaming Stag Steak","category":"food","groups":["wellFed"],"spellIDs":[1248401],"icon":"inv_misc_food_meat_cooked_01","requiredLevel":45,"description":"Well Fed. +20 Strength for 15 minutes."},
+  {"itemID":250072,"name":"Swiftstrike Steak","category":"food","groups":["wellFed"],"spellIDs":[1248399],"icon":"inv_misc_food_49","requiredLevel":45,"description":"Well Fed. +20 Agility for 15 minutes."},
+  {"itemID":250075,"name":"Prehistoric Pulled Raptor","category":"food","groups":["wellFed"],"spellIDs":[1248400],"icon":"inv_misc_food_124_skewer","requiredLevel":45,"description":"Well Fed. +20 Intellect for 15 minutes."},
+  {"itemID":250081,"name":"Clam Linguine","category":"food","groups":["wellFed"],"spellIDs":[1248398],"icon":"inv_misc_bowl_01","requiredLevel":45,"description":"Well Fed. +20 Stamina for 15 minutes."},
+  {"itemID":250943,"name":"Major Frenzy Potion","category":"potion","groups":["potion"],"spellIDs":[1251940],"icon":"inv_potione_6","requiredLevel":55,"description":"+80 Attack Power for 30 seconds."},
+  {"itemID":250951,"name":"Caustic Smog Potion","category":"potion","groups":["potion"],"spellIDs":[1252525,1252526,1252543],"icon":"trade_alchemy_dpotion_c26","requiredLevel":45,"description":"Creates a cloud for 12 seconds that deals Nature damage to enemies inside."},
+  {"itemID":277500,"name":"Scroll of Imbue Greater Flame","category":"weapon","groups":["staffImbue"],"spellIDs":[1302311],"icon":"inv_10_inscription2_repcontracts_scroll_02_uprez_color2","requiredLevel":46,"description":"Staff imbue. +20 Fire spell damage for 1 hour.","requiresStaff":true},
+  {"itemID":277501,"name":"Scroll of Imbue Greater Frost","category":"weapon","groups":["staffImbue"],"spellIDs":[1302312],"icon":"inv_10_inscription2_repcontracts_scroll_02_uprez","requiredLevel":46,"description":"Staff imbue. +20 Frost spell damage for 1 hour.","requiresStaff":true},
+  {"itemID":277502,"name":"Scroll of Imbue Precision","category":"weapon","groups":["staffImbue"],"spellIDs":[1302310],"icon":"inv_10_inscription2_repcontracts_scroll_02_uprez_color4","requiredLevel":46,"description":"Staff imbue. +1% critical strike chance for 1 hour.","requiresStaff":true},
   {"itemID":1710,"name":"Greater Healing Potion","category":"potion","groups":["potion"],"spellIDs":[2024],"icon":"inv_potion_52","requiredLevel":21},
   {"itemID":2454,"name":"Elixir of Minor Strength","category":"elixir","groups":["strength"],"spellIDs":[2367],"icon":"inv_potion_56","requiredLevel":1,"effects":{"strength":4}},
   {"itemID":2455,"name":"Minor Mana Potion","category":"potion","groups":["potion"],"spellIDs":[437],"icon":"inv_potion_70","requiredLevel":5},
@@ -720,7 +759,8 @@ const RaidConsumables = {
   "tankFood": {"preferred":21023},
   "meleeFood": {"preferred":13932,"situational":[250070,250069]},
   "hunterFood": {"preferred":250069,"situational":[13932]},
-  "casterFood": {"preferred":13935,"situational":[13931]},
+  "casterFood": {"preferred":13935,"equal":[13933],"lower":[6887],"situational":[13931]},
+  "agilityFood": {"preferred":250069,"equal":[250072],"lower":[12212,18045]},
   "healerFood": {"preferred":249870,"situational":[249876,13931]},
   "casterOil": {"preferred":20750,"lower":[20746,20744]},
   "healerOil": {"preferred":20747,"lower":[20745],"situational":[20750]},
@@ -746,6 +786,141 @@ const RaidConsumables = {
   "blastedLands": {"preferred":8411,"situational":[8410,8412,8423,8424]},
   "chili": {"preferred":12217},
   "sapper": {"preferred":10646,"note":"Requires Engineering."}
+ },
+ // WoWTBC.gg level 60 PvE recommendations, reviewed 2026-12-29.
+ // Each prep row is a choice of one item. Potion and regen lists use separate shared cooldowns.
+ // Rank and applicability rules below use the shared item and choice metadata.
+ guideLoadouts:{
+  Druid:{
+   Balance:{source:"balance-druid",
+    prep:[[13512],[13454,9155],[250343],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[8423]],
+    potion:[250937,13444],regen:[20520,12662]
+   },
+   Guardian:{source:"feral-tank-druid",
+    prep:[[13510,274275],[13452,250351],[250329,250335],[12451,9206,250350,9187],[21023,250068,250081],[18262,12404],[8411],[12460,12820]],
+    potion:[13455,13442],regen:[]
+   },
+   Feral:{source:"feral-dps-druid",
+    prep:[[274274,274275],[13452,250351],[250341,250340],[12451,9206,250350,9187],[250069,250072,20452,250070,250071],[12643,18262],[12460,12820],[8412]],
+    potion:[13442,250943],regen:[20520,12662]
+   },
+   Restoration:{source:"restoration-druid",
+    prep:[[13511,274276],[250333,250332],[250337,250338,13452,250351],[250341,250340],[249870,250067,250075,250066],[20750,20747],[8423]],
+    potion:[13444],regen:[20520,12662]
+   },
+  },
+  Hunter:{
+   BeastMastery:{source:"beast-mastery-hunter",
+    prep:[[274274,274275],[13452,250351],[250341,250340],[12451,9206,250350,9187],[250069,250072,12212,18045],[20747],[12460,12820],[8412]],
+    potion:[250943,250951],regen:[20520,12662]
+   },
+   Marksmanship:{source:"marksmanship-hunter",
+    prep:[[274274,274275],[13452,250351],[250341,250340],[12451,9206,250350,9187],[250069,250072,12212,18045],[20747],[12460,12820],[8412]],
+    potion:[250943,250951],regen:[20520,12662]
+   },
+   Survival:{source:"survival-hunter",
+    prep:[[274274,274275],[13452,250351],[250341,250340],[12451,9206,250350,9187],[13454,9155],[6373],[250069,250072,13932,13934],[18262,12404],[12460,12820],[8412]],
+    potion:[250943,250951],regen:[20520,12662]
+   },
+  },
+  Mage:{
+   Arcane:{source:"arcane-mage",
+    prep:[[13512],[13454,9155],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[277502],[8423]],
+    potion:[13444,250937],regen:[8008]
+   },
+   Fire:{source:"fire-mage",
+    prep:[[13512],[13454,9155],[6373],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[277500,277502],[8423]],
+    potion:[250937,13444],regen:[8008]
+   },
+   Frost:{source:"frost-mage",
+    prep:[[13512],[13454,9155],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[277501,277502],[8423]],
+    potion:[250937,13444],regen:[8008]
+   },
+  },
+  Paladin:{
+   Holy:{source:"holy-paladin",
+    prep:[[13511,274276],[250333,250332],[250337,250338,13452,250351],[250341,250340],[249870,250067,250075,250066],[20750,20747],[8423]],
+    potion:[13444],regen:[20520,12662]
+   },
+   Protection:{source:"protection-paladin",
+    prep:[[13512,274275],[13452,250351],[13454,9155],[21546],[9264],[250341,250340],[12451,9206,250350,9187],[13933,13935,6887,13931],[3824,20750],[8410],[12460,12820]],
+    potion:[250937,250943],regen:[20520,12662]
+   },
+   Retribution:{source:"retribution-paladin",
+    prep:[[13512,274275],[13452,250351],[13454,9155],[21546],[9264],[250341,250340],[12451,9206,250350,9187],[13933,13935,20452,250070,250071],[3824,20750],[8410],[12460,12820]],
+    potion:[250937,250943],regen:[20520,12662]
+   },
+  },
+  Priest:{
+   Discipline:{source:"discipline-priest",
+    prep:[[13511,274276],[250333,250332],[250337,250338,13452,250351],[250341,250340],[249870,250067,250075,250066],[20750,20747],[8423]],
+    potion:[13444],regen:[20520,12662]
+   },
+   Holy:{source:"holy-priest",
+    prep:[[13511,274276],[250333,250332],[250337,250338,13452,250351],[250341,250340],[249870,250067,250075,250066],[20750,20747],[8423]],
+    potion:[13444],regen:[20520,12662]
+   },
+   Shadow:{source:"shadow-priest",
+    prep:[[13512],[13454,9155],[9264],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[8423]],
+    potion:[250937,13444],regen:[20520,12662]
+   },
+  },
+  Rogue:{
+   Assassination:{source:"assassination-rogue",
+    prep:[[274274,274275],[13452,250351],[12451,9206,250350,9187],[250069,250072,13932,13934],[8928,20844],[12404,18262],[12460,12820],[8412]],
+    potion:[250943,250951],regen:[7676]
+   },
+   Combat:{source:"combat-rogue",
+    prep:[[274275,274274],[13452,250351],[12451,9206,250350,9187],[13932,13934,250069,250072],[8928,20844],[18262,12404],[12460,12820],[8412]],
+    potion:[250943,250951],regen:[7676]
+   },
+   Subtlety:{source:"subtlety-rogue",
+    prep:[[274275,274274],[13452,250351],[12451,9206,250350,9187],[13932,13934,250069,250072],[8928,20844],[12404,18262],[12460,12820],[8412]],
+    potion:[250943,250951],regen:[7676]
+   },
+  },
+  Shaman:{
+   Elemental:{source:"elemental-shaman",
+    prep:[[13512],[13454,9155],[250343],[6373],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[13701],[8423]],
+    potion:[13444,250937],regen:[20520,12662]
+   },
+   Enhancement:{source:"enhancement-shaman",
+    prep:[[13512,274275],[13452,250351],[12451,9206,250350,9187],[13454,9155],[250343],[6373],[250341,250340],[20452,250070,250071,13928,13929],[20750,18262],[8410],[12460,12820]],
+    potion:[13444,250937],regen:[20520,12662]
+   },
+   Restoration:{source:"restoration-shaman",
+    prep:[[13511,274276],[250333,250332],[250337,250338,13452,250351],[250341,250340],[249870,250067,250075,250066],[20750,20747],[8423]],
+    potion:[13444],regen:[20520,12662]
+   },
+  },
+  Warlock:{
+   Affliction:{source:"affliction-warlock",
+    prep:[[13512],[13454,9155],[9264],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[13603],[8423]],
+    potion:[250937,13444],regen:[20520,12662]
+   },
+   Demonology:{source:"demonology-warlock",
+    prep:[[13512],[13454,9155],[9264],[6373],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[13701],[8423]],
+    potion:[250937,13444],regen:[20520,12662]
+   },
+   Destruction:{source:"destruction-warlock",
+    prep:[[13512],[13454,9155],[9264],[6373],[250337,250338,13452,250351],[250341,250340],[13933,13935,6887,13931],[20750],[13701],[8423]],
+    potion:[250937,13444],regen:[20520,12662]
+   },
+  },
+  Warrior:{
+   Arms:{source:"arms-warrior",
+    prep:[[274274,274275],[13452,250351],[12451,9206,250350,9187],[20452,250070,250071,13932,13934],[18262,12404],[8410],[12460,12820]],
+    potion:[13442,250943],regen:[]
+   },
+   Fury:{source:"fury-warrior",
+    prep:[[274274,274275],[13452,250351],[12451,9206,250350,9187],[20452,250070,250071,13932,13934],[18262,12404],[8410],[12460,12820]],
+    potion:[13442,250943],regen:[]
+   },
+   Protection:{source:"protection-warrior",
+    prep:[[13510,274275],[13452,250351],[250329,250335],[12451,9206,250350,9187],[21023,250068,250081],[18262,12404],[8411],[12460,12820]],
+    potion:[13455,13442],regen:[]
+   },
+  },
  },
  profiles: {
   "tank": {"flask":"tankFlask","elixirs":["armorHealth","health","strength","agility","attackPower","healthRegen","arthas"],"extras":["tankFood","healPotion","fireProtection","magicResistance","healthstone","alcohol","blastedLands","sapper"]},

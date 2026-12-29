@@ -22,6 +22,9 @@ globalThis.GuildMechanicPolicy=(()=>{
   const episodes=(r.episodes??[]).flatMap(e=>{const assessment=assess(f,e);return assessment?.status==='allowed'?[]:[assessment?{...e,roleAssessment:assessment}:e];});
   return {...r,episodes,note:r.note?.includes(wildKingRule)?r.note:[r.note,wildKingRule].filter(Boolean).join(' ')};
  }
- return {role,assess,review,wildKingRule};
+ // Keep every victim in the application, but do not score allowed tank hits
+ // in personal summaries, spacing counts or actor-specific mechanic reviews.
+ const countsForPlayer=(f,e,actorID)=>!assess(f,e)?.tanks.includes(actorID);
+ return {role,assess,review,countsForPlayer,wildKingRule};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.GuildMechanicPolicy;

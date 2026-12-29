@@ -27,7 +27,7 @@ globalThis.GuildRaidReview=(()=>{
     if(e.context){ids.forEach(id=>context.add(id));continue;}
     boss.episodes++;ids.forEach(id=>main.add(id));
     if(e.kind==='spill'&&e.confidence!=='source')ids.forEach(id=>uncertain.add(id));
-    const involved=new Map();const involve=(actorID,role)=>{const p=byActor.get(actorID);if(!p)return;let roles=involved.get(actorID);if(!roles){roles=new Set();involved.set(actorID,roles);}roles.add(role);};
+    const involved=new Map();const involve=(actorID,role)=>{const p=byActor.get(actorID);if(!p||globalThis.GuildMechanicPolicy?.countsForPlayer(f,e,actorID)===false)return;let roles=involved.get(actorID);if(!roles){roles=new Set();involved.set(actorID,roles);}roles.add(role);};
     if(e.kind==='dispel'&&e.required&&['missed-confirmed','expired-no-dispel','died-with-effect'].includes(e.dispelOutcome))missedDispels.push({fight:f,episode:e});
     if(e.kind==='target-limit')for(const v of e.victims)involve(v.actorID,'target-limit');
     if(e.kind==='damage')for(const v of e.victims)involve(v.actorID,'hit');

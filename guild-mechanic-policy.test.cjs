@@ -31,3 +31,24 @@ test('Real I SHO Wild King attempt 64 excludes four tank-only chains and keeps s
  const {fight:f}=require('./fixtures/wild-king-chain.json'),r=Policy.review(f);assert.equal(f.mechanicReview.episodes.length,10);assert.equal(r.episodes.length,6);assert.ok(r.episodes.every(e=>e.roleAssessment.status==='non-tank-hit'));
  const normal=f.mechanicReview.episodes.filter(e=>Policy.assess(f,e).status==='allowed');assert.equal(normal.length,4);assert.ok(normal.every(e=>e.victims.every(v=>Policy.role(f.players.find(p=>p.actorID===v.actorID))==='tank')));
 });
+
+test('Mixed chains score only non-tanks in personal and raid-player summaries, preserving the full application',()=>{
+ const ctx=vm.createContext({URLSearchParams});for(const file of ['guild-mechanic-policy.js','guild-battle.js','guild-raid-review.js','guild-lockouts.js','guild-mechanic-view.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);
+ const e={...chain([1,3],20000),spacing:{mode:'chain'}},f=fight([e]),before=JSON.stringify(f);
+ const tank=ctx.GuildMechanicView.playerModel([f],'war'),dd=ctx.GuildMechanicView.playerModel([f],'dd');assert.equal(tank.involved,0);assert.equal(tank.affectedFights,0);assert.equal(tank.damage,0);assert.equal(dd.involved,1);assert.equal(dd.damage,100);
+ const raid=ctx.GuildRaidReview.aggregate([f]),tankRow=raid.players.find(p=>p.key==='war'),ddRow=raid.players.find(p=>p.key==='dd');assert.equal(tankRow.affected,0);assert.equal(tankRow.spacing,0);assert.equal(tankRow.damage,0);assert.equal(tankRow.cases.length,0);assert.equal(ddRow.affected,1);assert.equal(ddRow.spacing,1);assert.equal(ddRow.damage,100);
+ assert.equal(raid.damage,200);assert.equal(raid.spacingDamage,200);assert.equal(raid.spacingEpisodes[0].participants.length,2);
+ const full=ctx.GuildBattle.mechanics(f),personalTank=ctx.GuildBattle.mechanics(f,1),personalDD=ctx.GuildBattle.mechanics(f,3);assert.match(full,/Warrior tank/);assert.match(full,/Damage/);assert.match(full,/2 пострадавших/);assert.doesNotMatch(personalTank,/class="mechanic-episode /);assert.match(personalDD,/Warrior tank/);assert.match(personalDD,/class="mechanic-episode /);assert.equal(JSON.stringify(f),before);
+});
+
+test('The personal exception follows the fight role and affects neither other mechanics nor other bosses',()=>{
+ const f=fight([chain([1,3])]);assert.equal(Policy.countsForPlayer(f,f.mechanicReview.episodes[0],1),false);assert.equal(Policy.countsForPlayer(f,f.mechanicReview.episodes[0],3),true);
+ const ddFight={...f,players:players.map(p=>p.actorID===1?{...p,specName:'Fury'}:p)};assert.equal(Policy.countsForPlayer(ddFight,f.mechanicReview.episodes[0],1),true);
+ assert.equal(Policy.countsForPlayer({...f,name:'Elder Tangleclaw'},f.mechanicReview.episodes[0],1),true);assert.equal(Policy.countsForPlayer(f,{...chain([1]),mechanic:'Assimilation',ruleID:'damage:Assimilation'},1),true);assert.equal(Policy.countsForPlayer(f,chain([1,5]),5),true);
+});
+
+test('Real I SHO mixed applications remain visible but produce no Chain Lightning cases for either tank',()=>{
+ const ctx=vm.createContext({URLSearchParams});for(const file of ['guild-mechanic-policy.js','guild-battle.js','guild-raid-review.js','guild-lockouts.js','guild-mechanic-view.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);
+ const {fight:f}=require('./fixtures/wild-king-chain.json');for(const p of f.players.filter(p=>Policy.role(p)==='tank')){assert.equal(ctx.GuildMechanicView.playerModel([f],p.key).involved,0);assert.equal(ctx.GuildRaidReview.aggregate([f]).players.find(row=>row.key===p.key).affected,0);}
+ assert.equal(Policy.review(f).episodes.length,6);assert.ok(Policy.review(f).episodes.some(e=>e.victims.some(v=>Policy.role(f.players.find(p=>p.actorID===v.actorID))==='tank')));
+});

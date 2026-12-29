@@ -57,7 +57,7 @@ globalThis.GuildMechanicView=(()=>{
   const groups=new Map(),seen=new Set(),damage=new Map(),affectedFights=new Set();let checked=0,pending=0,early=0,involved=0,missed=0;
   for(const f of fights){const p=f.players.find(p=>p.key===playerKey),fightKey=f.reportCode+':'+f.id;if(!p||seen.has(fightKey))continue;seen.add(fightKey);early+=(f.deaths??[]).filter(d=>d.actorID===p.actorID&&d.status==='review').length;
    if(!ready(f)){pending++;continue;}checked++;const r=globalThis.GuildMechanicPolicy?.review(f)??f.mechanicReview,events=new Map((r.damageEvents??[]).map(e=>[e.id,e]));
-   for(const e of r.episodes??[]){if(e.context)continue;
+   for(const e of r.episodes??[]){if(e.context||globalThis.GuildMechanicPolicy?.countsForPlayer(f,e,p.actorID)===false)continue;
     const victim=(e.victims??[]).some(v=>v.actorID===p.actorID),target=e.carrierActorID===p.actorID,source=e.kind==='spill'&&e.confidence==='source'&&target,possible=e.kind==='spill'&&e.confidence!=='source'&&(e.candidates??[]).includes(p.actorID),delayed=e.kind==='dispel'&&target;
     if(!victim&&!source&&!possible&&!delayed)continue;
     const role=delayed?'Эффект на игроке':source?'Источник побочного урона':possible?'Возможный носитель':'Получил урон';

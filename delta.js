@@ -5,10 +5,31 @@ globalThis.Delta=(()=>{
  const stamp=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
  const cdn='https://wow.zamimg.com/images/wow/icons/large/';
  const iconName=name=>/^[a-z0-9_]+(?:\.jpg)?$/i.test(name??'')?name.toLowerCase().replace(/\.jpg$/,''):'';
- const image=name=>iconName(name)?`<img alt="" loading="lazy" referrerpolicy="no-referrer" src="${cdn+iconName(name)}.jpg">`:'';
+ const image=name=>iconName(name)&&!['temp','inv_misc_questionmark'].includes(iconName(name))?`<img alt="" loading="lazy" referrerpolicy="no-referrer" src="${cdn+iconName(name)}.jpg">`:'';
  // Only request visible icons. Never insert remote tooltip HTML.
  const cache=new Map(),pending=new Set();
  let loading=0;
+ function spellDetails(data){
+  if(typeof data?.tooltip!=='string')return {};
+  const template=document.createElement('template');
+  template.innerHTML=data.tooltip;
+  const content=template.content;
+  const label=content.querySelector('.q0')?.textContent??'';
+  const rank=label.match(/\bRank\s+(\d+)/i)?.[1];
+  const description=content.querySelector('div.q')?.textContent?.replace(/\s+/g,' ').trim();
+  return {rank,description};
+ }
+ function applyTooltip(el,data){
+  if(!el.isConnected||!data)return;
+  const icon=image(data.icon);
+  if(!el.hasAttribute('data-delta-spell-details')){if(icon)el.innerHTML=icon;return;}
+  const meta=spellDetails(data);
+  const iconSlot=el.querySelector('.delta-icon');
+  if(icon&&iconSlot)iconSlot.innerHTML=icon;
+  const rank=el.querySelector('[data-fight-spell-rank]');
+  if(meta.rank&&rank){rank.querySelector('[data-spell-value]').textContent=meta.rank;rank.hidden=false;}
+  globalThis.ItemTooltips?.register({[el.dataset.tooltipItem]:{kind:'spell',name:el.dataset.spellName,...meta}});
+ }
  function drain(){
   while(loading<4&&pending.size){
    const el=pending.values().next().value;
@@ -20,10 +41,10 @@ globalThis.Delta=(()=>{
    if(!cache.has(key)){
     loading++;
     cache.set(key,fetch('https://nether.wowhead.com/forever/tooltip/'+key,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)})
-     .then(r=>r.ok?r.json():null).then(data=>image(data?.icon)).catch(()=>'')
+     .then(r=>r.ok?r.json():null).catch(()=>null)
      .finally(()=>{loading--;drain();}));
    }
-   cache.get(key).then(html=>{if(html&&el.isConnected)el.innerHTML=html;});
+   cache.get(key).then(data=>applyTooltip(el,data));
   }
  }
  const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
@@ -36,9 +57,9 @@ globalThis.Delta=(()=>{
   if(!observer||!root)return;
   for(const node of root.querySelectorAll('[data-delta-spell],[data-delta-item]'))observer.observe(node);
  }
- function spellIcon(id,name,icon){
+ function spellIcon(id,name,icon,lookup=true){
   const html=image(icon);
-  return `<span class="delta-icon" ${html?'':`data-delta-spell="${Number(id)}"`}>${html||esc(String(name||'?').slice(0,2))}</span>`;
+  return `<span class="delta-icon" ${html||!lookup?'':`data-delta-spell="${Number(id)}"`}>${html||esc(String(name||'?').slice(0,2))}</span>`;
  }
  function spell(cast,compact=false){
   const {id,name,icon,time}=cast;

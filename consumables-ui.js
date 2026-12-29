@@ -13,9 +13,9 @@ globalThis.ConsumeView=(()=>{
   const castAvailable=players.filter(p=>p.consumables?.status==='available'&&p.consumables.castsAvailable).length;
   function section(title,description,during){const rows=aggregate(players,during),denominator=during?castAvailable:available;
    return `<section class="consume-section"><h2>${title}</h2><p class="consume-description">${description}</p>${rows.length?rows.map(row=>{
-    const icon=typeof row.iconURL==='string'&&/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(row.iconURL)?`<img src="${esc(row.iconURL)}" alt="" decoding="async">`:'';
+    const icon=consumableIcon(row);
     const percent=denominator?Math.round(row.players.length/denominator*100):0;
-    return `<details class="consume-row"><summary>${itemLink(row,`<span class="item-icon">${icon||"✦"}</span>`,`aria-label="${esc(row.name)} · Wowhead"`)}<span class="consume-name">${itemLink(row,`<strong>${esc(row.name)}</strong>`)}<small>${groups[row.category]??'Расходник'}${!row.itemID?' · точный предмет не определён':''}${!during&&row.atStart?' · с начала боя у '+row.atStart:''}</small><span class="consume-meter" aria-hidden="true"><i style="width:${Math.min(percent,100)}%"></i></span></span><span class="item-count">${percent}%<small>${row.players.length} из ${denominator}</small></span></summary><div class="consume-owners">${row.players.map(index=>`<button data-consumer="${index}">#${players[index].rank} ${esc(players[index].rawName??players[index].name)}</button>`).join('')}</div></details>`;
+    return `<details class="consume-row"><summary>${itemLink(row,icon,`aria-label="${esc(row.name)} · Wowhead"`)}<span class="consume-name">${itemLink(row,`<strong>${esc(row.name)}</strong>`)}<small>${groups[row.category]??'Расходник'}${!row.itemID?' · точный предмет не определён':''}${!during&&row.atStart?' · с начала боя у '+row.atStart:''}</small><span class="consume-meter" aria-hidden="true"><i style="width:${Math.min(percent,100)}%"></i></span></span><span class="item-count">${percent}%<small>${row.players.length} из ${denominator}</small></span></summary><div class="consume-owners">${row.players.map(index=>`<button data-consumer="${index}">#${players[index].rank} ${esc(players[index].rawName??players[index].name)}</button>`).join('')}</div></details>`;
    }).join(''):'<div class="empty-state">Подтверждённые применения не найдены в доступных данных.</div>'}</section>`;
   }
   return `<div class="section-heading"><div><h2>Расходники топа на этом боссе</h2><p>Раскрой строку, чтобы увидеть игроков.</p></div></div>${section('Подготовка к боссу','Фласки, эликсиры и еда, действовавшие в выбранных боях. Отметка «с начала боя» подтверждает наличие эффекта на старте.',false)}${section('Применения в бою','Зелья и другие расходники с подтверждённым событием применения.',true)}`;
@@ -70,9 +70,22 @@ globalThis.ConsumeView=(()=>{
   const focusable=globalThis.ItemLinks?.url(item)?'':' tabindex="0"';
   return itemLink(item,content,attrs+' data-tooltip-item="'+esc(key)+'"'+focusable);
  }
+ const iconBase='https://wow.zamimg.com/images/wow/icons/large/';
+ const placeholderIcon=/^(temp|inv_misc_questionmark)$/i;
+ const validIcon=icon=>typeof icon==='string'&&/^[a-zA-Z0-9_]+$/.test(icon)&&!placeholderIcon.test(icon);
+ function consumableIconURL(item){
+  const catalog=globalThis.RaidConsumables?.items??[];
+  const known=item.icon??catalog.find(record=>record.itemID===Number(item.itemID))?.icon;
+  if(validIcon(known))return iconBase+known+'.jpg';
+  const reported=/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/([a-zA-Z0-9_]+)\.jpg$/.exec(item.iconURL);
+  if(reported&&validIcon(reported[1]))return item.iconURL;
+  const matchingIcons=new Set(catalog.filter(record=>record.spellIDs.includes(Number(item.spellID))).map(record=>record.icon));
+  const [icon]=matchingIcons;
+  return matchingIcons.size===1&&validIcon(icon)?iconBase+icon+'.jpg':'';
+ }
  function consumableIcon(item){
-  const url=item.iconURL??(item.icon?'https://wow.zamimg.com/images/wow/icons/large/'+item.icon+'.jpg':'');
-  const image=/^https:\/\/wow\.zamimg\.com\/images\/wow\/icons\/large\/[a-zA-Z0-9_]+\.jpg$/.test(url)?
+  const url=consumableIconURL(item);
+  const image=url?
    '<img src="'+esc(url)+'" alt="" decoding="async" loading="lazy">':'✦';
   return '<span class="item-icon" aria-hidden="true">'+image+'</span>';
  }
@@ -256,7 +269,7 @@ globalThis.ConsumeView=(()=>{
   const better=effects.flatMap(effect=>{
    if(!effect.observedBuff&&!effect.activeAtStart&&!(effect.casts>0))return [];
    const item=strongerOption(effect,upgrades);
-   return item?[{name:effect.name,item}]:[];
+   return item?[{name:effect.name,item,prep:effect.activeAtStart||!(effect.casts>0),combat:effect.casts>0}]:[];
   });
   return {prep,combat,checks,alternatives,better,roleLabel,specLabel,incomplete:p.consumables.castsAvailable!==true||p.consumables.buffsAvailable===false};
  }
@@ -329,5 +342,5 @@ globalThis.ConsumeView=(()=>{
  function player(p,limit=20,context={}){
   return `<section class="player-consumables"><h3>Расходники игрока</h3>${recordedConsumables(p,limit,context)}${missingConsumables(p,context)}</section>`;
  }
- return {render,aggregate,player,withFightConsumables,consumableReview,pullClassBuffs,suggestionCards,recordedConsumables};
+ return {render,aggregate,player,withFightConsumables,consumableReview,pullClassBuffs,suggestionCards,recordedConsumables,consumableIconURL};
 })();

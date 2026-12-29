@@ -26,7 +26,40 @@ test('Flask coverage counts all eight two-hour buffs observed anywhere in the fi
  const players=buffs.map((id,i)=>player('Flask '+i,[active(id),active(id)]));
  players.push(player('Elixir',[active(17538)]),player('Drank later',[{...active(17626),activeAtStart:false,casts:1}]),player('Cast only',[{spellID:17626,casts:1}]),player('Unknown',[],'unavailable'));
  const f={...fight,players},s=Battle.summary(f);assert.equal(s.flasks,9);assert.equal(s.chemistry,11);assert.equal(s.flaskUnknown,1);assert.deepEqual([...s.flaskMissing],['Elixir','Cast only']);
- const html=Battle.render(f,{});assert.match(html,/Фласка · 2 ч/);assert.match(html,/>9\/12</);assert.match(html,/Нет данных: 1/);assert.ok(!html.includes('<span>Химия'));assert.match(html,/2ч фласка/);assert.match(html,/Не замечена/);assert.equal(Battle.sortedPlayers(f,'flask','asc')[0].name,'Elixir');assert.equal(Battle.sortedPlayers(f,'flask','desc')[0].name,'Flask 0');assert.equal(Battle.sortedPlayers(f,'flask','asc').at(-1).name,'Unknown');
+ const html=Battle.render(f,{});assert.match(html,/Фласка · 2 ч/);assert.match(html,/>9\/12</);assert.match(html,/Нет данных: 1/);assert.ok(!html.includes('<span>Химия'));assert.doesNotMatch(html,/2ч фласка/);const consumables=Battle.fightConsumables(f);assert.doesNotMatch(consumables,/2ч фласка/);assert.match(consumables,/<th scope="col">На старте<\/th><th scope="col">В бою<\/th>/);assert.equal(Battle.sortedPlayers(f,'flask','asc')[0].name,'Elixir');assert.equal(Battle.sortedPlayers(f,'flask','desc')[0].name,'Flask 0');assert.equal(Battle.sortedPlayers(f,'flask','asc').at(-1).name,'Unknown');
+});
+
+test('Guild fight consumables show per-phase recommendations that link to the exact player fight',()=>{
+ const env=vm.createContext({URLSearchParams});
+ for(const file of ['raid-consumables.js','item-links.js','consumables-ui.js','guild-battle.js','guild-mechanic-view.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),env);
+ const player={name:'Test Druid',server:'PvP',className:'Druid',specName:'Restoration',actorID:1,
+  consumables:{status:'available',castsAvailable:true,classBuffsAtPull:[],effects:[
+   {name:'Rumsey Rum Black Label',itemID:21151,spellID:25804,category:'alcohol',observedBuff:true,activeAtStart:true},
+   {name:'Flask of Distilled Wisdom',itemID:13511,spellID:17627,category:'flask',observedBuff:true,activeAtStart:true},
+   {name:'Superior Mana Potion',itemID:13443,spellID:17530,category:'potion',casts:2}
+  ]}};
+ const f={...fight,zoneID:3002,players:[player]};
+ const review=env.ConsumeView.consumableReview(player,{zoneID:f.zoneID});
+ const cells=[...env.GuildBattle.fightConsumables(f).matchAll(/<td>([^]*?)<\/td>/g)].map(m=>m[1]);
+ assert.equal(cells.length,2);
+ assert.match(cells[0],/item=13511[^]*item=21151|item=21151[^]*item=13511/);
+ assert.match(cells[1],/item=13443[^]*×2/);
+ for(const [i,phase] of ['prep','combat'].entries()){
+  const missing=review.checks[phase].filter(entry=>!entry.used).length;
+  assert.ok(missing>0);
+  assert.ok(cells[i].includes('Пропущено</span> '+missing+' · <span>Более сильные варианты</span> 1'));
+  assert.match(cells[i],/#\/guild\/players\/test%20druid\?[^\x22]*fight=abc%3A2[^\x22]*profileTab=history[^\x22]*focus=consumables/);
+ }
+ const noCasts={...player,consumables:{...player.consumables,castsAvailable:false,effects:[]}};
+ const missingOnly=env.GuildBattle.fightConsumables({...f,players:[noCasts]});
+ assert.equal((missingOnly.match(/focus=consumables/g)??[]).length,1);
+ assert.match(missingOnly,/Пропущено<\/span> \d+<\/a>/);
+ assert.doesNotMatch(missingOnly,/Более сильные варианты/);
+ const noBuffCoverage={...noCasts,consumables:{...noCasts.consumables,buffsAvailable:false}};
+ const alternativesOnly=env.GuildBattle.fightConsumables({...f,players:[{...noBuffCoverage,consumables:{...noBuffCoverage.consumables,effects:[player.consumables.effects[0]]}}]});
+ assert.match(alternativesOnly,/focus=consumables"><span>Более сильные варианты<\/span> 1<\/a>/);
+ assert.doesNotMatch(alternativesOnly,/Пропущено/);
+ assert.doesNotMatch(env.GuildBattle.fightConsumables({...f,players:[noBuffCoverage]}),/battle-consume-review/);
 });
 
 test('Selected target totals sum each target once and preserve player links, while incomplete data stays unknown',()=>{
@@ -60,10 +93,29 @@ test('Raid results weight rates by participation time, use kill Parses by role a
 });
 
 
+test('Raid results count completed dispels across each player’s fights and keep incomplete data unknown',async()=>{
+ const a={...fight,id:6,timeline:{file:'timelines/abc-6.json'},players:fight.players.map((p,i)=>({...p,key:'player-'+i}))};
+ const b={...a,id:7,timeline:{file:'timelines/abc-7.json'},players:[{...a.players[0],actorID:20}]};
+ const packets=new Map([[6,{status:'available',events:[[10,'dispel',1,2],[20,'dispel',1,2],[30,'cast',1,2],[40,'steal',2,1]]}],
+  [7,{status:'available',events:[[50,'dispel',20,3]]}]]);
+ ctx.BattleTimeline={load:async f=>packets.get(f.id)};
+ const cells=a.players.map(p=>({dataset:{raidDispels:p.key},parentElement:p.key}));
+ const rendered=[];
+ const root={querySelectorAll:()=>cells,tBodies:[{append:(...rows)=>rendered.push(rows)}]};
+ assert.match(Battle.raidSummary([a,b]),/<button data-raid-performance-sort="dispels">Диспелы<\/button>/);
+ assert.match(Battle.render(a,{}),/data-raid-dispels="player-0"/);
+ await Battle.mountDispels(root,[a,b],'asc');assert.deepEqual(cells.map(cell=>cell.textContent),['3','0','0']);
+ assert.deepEqual(rendered.at(-1),['player-1','player-2','player-0']);
+ const incomplete={...b,id:8,timeline:{file:'timelines/abc-8.json'}};
+ packets.set(8,{status:'partial',events:[[50,'dispel',20,3]]});
+ await Battle.mountDispels(root,[a,incomplete],'desc');assert.deepEqual(cells.map(cell=>cell.textContent),['—','0','0']);
+ assert.deepEqual(rendered.at(-1),['player-1','player-2','player-0']);
+});
+
 test('Raid chemistry preserves pull effects and sums casts across fights without hiding unknown coverage',()=>{
  const effects=[{spellID:17626,name:'Flask',observedBuff:true,activeAtStart:true,casts:0},{spellID:123,name:'Potion',casts:2}];
  const a={...fight,id:1,players:[{...fight.players[0],key:'one',consumables:{status:'available',effects}}]},b={...a,id:2,players:[{...a.players[0],consumables:{status:'available',effects:[{spellID:123,name:'Potion',casts:3}]}}]},c={...a,id:3,players:[{...a.players[0],consumables:null}]};
- const p=Battle.raidModel([a,b,c]).rows[0];assert.equal(p.chemistryCount,2);assert.equal(p.flaskCount,1);assert.equal(p.consumables.effects.find(e=>e.spellID===123).casts,5);assert.equal(p.consumables.effects.find(e=>e.spellID===17626).activeAtStart,true);const html=Battle.raidSummary([a,b,c]);assert.match(html,/2ч фласка/);assert.match(html,/На старте/);assert.match(html,/В бою/);assert.match(html,/×5/);
+ const p=Battle.raidModel([a,b,c]).rows[0];assert.equal(p.chemistryCount,2);assert.equal(p.flaskCount,1);assert.equal(p.consumables.effects.find(e=>e.spellID===123).casts,5);assert.equal(p.consumables.effects.find(e=>e.spellID===17626).activeAtStart,true);const html=Battle.raidSummary([a,b,c]);assert.doesNotMatch(html,/2ч фласка|На старте|В бою|×5/);
 });
 
 test('Opening an attempt from the summary retains the common scope and collapsed panels',()=>{

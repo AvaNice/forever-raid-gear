@@ -1,6 +1,22 @@
 const test=require('node:test'),assert=require('node:assert/strict');const effects=require('./raid-effects.js');
 const players=[{actorID:1,name:'Tank',className:'Warrior',specName:'Protection'},{actorID:2,name:'Rogue',className:'Rogue',specName:'Combat'},{actorID:3,name:'Druid',className:'Druid',specName:'Restoration'},{actorID:4,name:'Warlock',className:'Warlock',specName:'Affliction'},{actorID:5,name:'Hunter',className:'Hunter',specName:'Marksmanship'},{actorID:6,name:'Tank2',className:'Paladin',specName:'Protection'}];
 const fight={id:1,reportCode:'TestReport',durationMs:60000,endTime:60000,name:'Boss',players},actors=[...players.map(p=>({id:p.actorID,name:p.name,type:'Player',subType:p.className})),{id:20,name:'Boss',type:'NPC',subType:'Boss'},{id:21,name:'Add',type:'NPC'}],pack=events=>({status:'available',actors,events:[[0,'damage',20,1,1,100],...events]}),row=(a,id)=>a.rows.find(r=>r.id===id);
+test('Player support counts confirmed applications and refreshes on the selected player only',()=>{
+ const packet={...pack([
+  [1000,'cast',3,1,29166],[1002,'applybuff',3,1,29166],[1002,'applybuff',3,1,29166],
+  [2000,'refreshbuff',3,1,456195],[2000,'removebuff',3,1,29166],[2200,'applybuff',3,2,29166],
+  [2500,'applybuff',6,1,29166],[2700,'applybuff',6,1,10901],[2800,'applybuff',6,1,974],
+  [3000,'applybuff',1,1,10060],[4000,'applybuff',5,1,10060],[4100,'applybuff',20,1,10060],
+  [5000,'cast',5,1,1022],[60001,'applybuff',6,1,1022],
+  [6000,'cast',3,1,20748],[6001,'resurrect',3,1,20748],[6001,'resurrect',3,1,20748],
+  [7000,'cast',3,1,20748],[7001,'applybuff',3,1,20748],[8000,'resurrect',1,1,20608]
+ ]),status:'partial',initialAuras:[{actorID:1,sourceID:3,abilityID:29166}]};
+ const buffs=effects.playerSupport(packet,1,fight.durationMs);
+ assert.deepEqual(buffs.map(({name,count})=>[name,count]),[['Innervate',3],['Power Infusion',1],['Rebirth',1]]);
+ assert.deepEqual(buffs[2].casters,[{actorID:3,count:1}]);
+ assert.deepEqual(buffs[0].casters,[{actorID:3,count:2},{actorID:6,count:1}]);
+ assert.deepEqual(effects.playerSupport(null,1,fight.durationMs),[]);
+});
 test('Effects use fight composition: absent class is not a missing mandatory debuff',()=>{
  const f={...fight,players:[players[4]]},a=effects.model(pack([]),f);assert.equal(row(a,'armor').status,'unavailable');assert.equal(row(a,'elements').status,'unavailable');assert.equal(row(a,'serpent').status,'missing');
  assert.equal(row(effects.model(null,f),'serpent').status,'unknown');assert.equal(row(effects.model({...pack([]),actors:actors.filter(a=>a.id!==1)},{...fight,players:[{actorID:1}]}),'elements').status,'unknown');

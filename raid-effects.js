@@ -11,6 +11,42 @@ globalThis.RaidEffects=(()=>{
   {id:'recklessness',ru:'Проклятие безрассудства',en:'Curse of Recklessness',spellID:11717,icon:'spell_shadow_unholystrength',variants:[variant(['curse of recklessness'],['Warlock'],[704,7658,7659,11717])]},
   {id:'serpent',ru:'Укус змеи',en:'Serpent Sting',spellID:13555,icon:'ability_hunter_quickshot',optional:true,variants:[variant(['serpent sting'],['Hunter'],[1978,13549,13550,13551,13552,13553,13554,13555,25295])]}
  ];
+ // Targeted support abilities. Keep rank and aura IDs grouped under the same spell.
+ const playerSupportSpells=[
+  {name:'Innervate',icon:'spell_nature_lightning',ids:[29166,456195]},
+  {name:'Power Infusion',icon:'spell_holy_powerinfusion',ids:[10060]},
+  {name:'Blessing of Protection',icon:'spell_holy_sealofprotection',ids:[1022,5599,10278,442948]},
+  {name:'Blessing of Sacrifice',icon:'spell_holy_sealofsacrifice',ids:[6940,20729]},
+  {name:'Hand of Sacrifice',icon:'spell_holy_sealofsacrifice',ids:[409935,462853]},
+  {name:'Blessing of Freedom',icon:'spell_holy_sealofvalor',ids:[1044]},
+  {name:'Fear Ward',icon:'spell_holy_excorcism',ids:[6346,459699]},
+  {name:'Pain Suppression',icon:'spell_holy_painsupression',ids:[402004,402839]},
+  {name:'Divine Intervention',icon:'spell_nature_timestop',ids:[19752,19753]},
+  {name:'Intervene',icon:'ability_warrior_victoryrush',ids:[403437]},
+  {name:'Rebirth',icon:'spell_nature_reincarnation',ids:[20484,20739,20742,20747,20748],resurrection:true}
+ ];
+ const supportBySpell=new Map(playerSupportSpells.flatMap(spell=>spell.ids.map(id=>[id,spell])));
+ function playerSupport(packet,actorID,durationMs){
+  if(!Number.isSafeInteger(actorID)||!['available','partial'].includes(packet?.status))return [];
+  const applications=new Map();
+  const nonPlayers=new Set((packet.actors??[]).filter(actor=>actor.type&&actor.type!=='Player').map(actor=>actor.id));
+  for(const [time,type,source,target,id] of packet.events??[]){
+   if(target!==actorID||!Number.isSafeInteger(source)||source<=0||source===actorID||nonPlayers.has(source)||
+    !Number.isFinite(time)||time<0||time>durationMs)continue;
+   const spell=supportBySpell.get(id);
+   if(!spell||(spell.resurrection?type!=='resurrect':type!=='applybuff'&&type!=='refreshbuff'))continue;
+   if(!applications.has(spell))applications.set(spell,new Map());
+   const sources=applications.get(spell);
+   if(!sources.has(source))sources.set(source,new Set());
+   sources.get(source).add(time);
+  }
+  return [...applications].map(([{name,icon,ids},sources])=>{
+   const casters=[...sources].map(([actorID,times])=>({actorID,count:times.size}));
+   const count=casters.reduce((total,caster)=>total+caster.count,0);
+   return {name,icon,spellID:ids[0],count,casters};
+  })
+   .sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+ }
  const canonical=s=>String(s??'').replace(/\s*\(Rank \d+\)$/i,'').replace(/\s*\(Feral\)$/i,'').trim().toLowerCase();
  const tank=p=>p.role==='tank'||p.role==='Tank'||['Warrior:Protection','Paladin:Protection','Druid:Guardian'].includes(p.className+':'+p.specName);
  const merge=intervals=>{const out=[];for(const [a,b] of intervals.filter(([a,b])=>b>a).sort((a,b)=>a[0]-b[0])){const last=out.at(-1);if(last&&a<=last[1])last[1]=Math.max(last[1],b);else out.push([a,b]);}return out;};
@@ -84,6 +120,6 @@ globalThis.RaidEffects=(()=>{
   const render=()=>{if(root.isConnected===false)return;root.innerHTML=html(model(packet,{...f,masterData:report?.masterData??f.masterData}),f)+(failed?'<p class="description">'+tr('События эффектов не удалось загрузить.','Could not load effect events.')+'</p>':'');};mounted.add({root,render});render();
   if(f.timeline?.file&&globalThis.BattleTimeline)BattleTimeline.load(f).then(p=>{packet=p;render();}).catch(()=>{failed=true;render();});
  }
- return {definitions,model,html,mount,tank};
+ return {definitions,model,html,mount,tank,playerSupport};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RaidEffects;

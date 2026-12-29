@@ -782,6 +782,7 @@ const RaidConsumables = {
   "healthstone": {"preferred":9421},
   "thistleTea": {"preferred":7676},
   "alcohol": {"preferred":21151,"lower":[21114,20709],"situational":[18284,18269]},
+  "tankAlcohol": {"preferred":21151,"situational":[18269],"preferredOver":[18284],"note":"Stamina for tank survivability."},
   "restorationDruidAlcohol": {"preferred":18284,"situational":[21151,18269,21114,20709,17048],"preferredOver":[21151,18269,21114,20709,17048],"note":"Spirit for Restoration Druid mana sustain. Stamina drinks remain useful when extra health is needed."},
   "blastedLands": {"preferred":8411,"situational":[8410,8412,8423,8424]},
   "chili": {"preferred":12217},

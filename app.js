@@ -160,7 +160,11 @@ function renderMain(){
   $('mentorView').hidden=!mentorMode;$('mentorTab').classList.toggle('active',mentorMode);$('mentorTab').setAttribute('aria-pressed',mentorMode);document.querySelector('.app').classList.toggle('mentor-mode',mentorMode);$('reportsView').hidden=!reportsMode;$('reportsTab').classList.toggle('active',reportsMode);$('reportsTab').setAttribute('aria-pressed',reportsMode);
   $('topTab').classList.toggle('active',!planning&&!guildMode&&!reportsMode&&!mentorMode);$('topTab').setAttribute('aria-pressed',!planning&&!guildMode&&!reportsMode&&!mentorMode);
   document.querySelector('.app').classList.toggle('guild-mode',guildMode||reportsMode||mentorMode);
-  $('guildView').hidden=!guildMode;$('guildTab').classList.toggle('active',guildMode);$('guildTab').setAttribute('aria-pressed',guildMode);
+  $('guildView').hidden=!guildMode;
+  const guildFights=guildMode&&globalThis.GuildView?.state.mode==='fights';
+  for(const [id,active] of [['guildTab',guildMode&&!guildFights],['guildFightsTab',guildFights]]){
+   $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',active);
+  }
   document.querySelector('.sample-control').hidden=planning||guildMode||reportsMode||mentorMode;
   document.querySelector('.app').classList.toggle('planner-mode',planning);
   $('raidPlanView').hidden=!planning;$('raidPlanTab').classList.toggle('active',planning);$('raidPlanTab').setAttribute('aria-pressed',planning);
@@ -177,7 +181,10 @@ function renderMain(){
   $('gearTab').setAttribute('aria-pressed',state.tab==='gear');$('playersTab').setAttribute('aria-pressed',state.tab==='players');
   if(mentorMode){$('crumb').textContent='Ментор';$('raidCrumb').textContent='';if(typeof MentorView!=='undefined')MentorView.mount($('mentorView'));return;}
   if(reportsMode){$('crumb').textContent='Логи и сравнение';$('raidCrumb').textContent='';ReportView.mount($('reportsView'));return;}
-  if(guildMode){$('bossName').textContent='Гильдия I SHO';$('crumb').textContent='I SHO';$('heroHint').textContent='История игроков и разбор рейдов';if(typeof GuildView!=='undefined')GuildView.mount($('guildView'));return;}
+  if(guildMode){
+   $('raidCrumb').textContent='';$('crumb').textContent=globalThis.GuildView?.pageTitle()??'';
+   globalThis.GuildView?.mount($('guildView'));return;
+  }
   if(!liveDataset){for(const id of ['items','players','consumables','raidPlanView']){$(id).innerHTML=liveMessage();bindLiveRetry($(id));}return;}
   if(planning){renderRaidPlan();return;}
   $('slots').innerHTML=slots.map(([key,label])=>`<button class="slot-button ${state.slot===key?'active':''}" data-slot="${key}" title="${slotLabel(key)}" aria-label="${slotLabel(key)}" aria-pressed="${state.slot===key}">${svg(key)}</button>`).join('');
@@ -309,7 +316,8 @@ $('classSelect').onchange=event=>{state.classIndex=Number(event.target.value);st
 $('specSelect').onchange=event=>{state.specIndex=Number(event.target.value);contextChanged();};
 $('consumablesTab').onclick=()=>setTab('consumables');
 $('raidPlanTab').onclick=()=>setTab('raidPlan');
-$('guildTab').onclick=()=>setTab('guild');
+$('guildTab').onclick=()=>AppRoutes.apply({parts:['guild','players']});
+$('guildFightsTab').onclick=()=>AppRoutes.apply({parts:['guild','fights']});
 $('mentorTab').onclick=()=>setTab('mentor');
 $('reportsTab').onclick=()=>setTab('reports');
 $('topTab').onclick=()=>setTab(state.topTab??'gear');

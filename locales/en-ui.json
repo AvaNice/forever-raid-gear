@@ -1002,5 +1002,6 @@
   "Выбери игрока.": "Select a player.",
   "Для этой специализации разбор пока недоступен.": "Analysis is not yet available for this specialization.",
   "Как считается": "How it works",
-  "Приоритет способностей": "Ability priority"
+  "Приоритет способностей": "Ability priority",
+  "Цепная молния: попадания только по танкам допустимы. Если среди целей есть не-танк, применение нужно разобрать. Неопределённая роль требует проверки.": "Chain Lightning: hits on tanks alone are allowed. An application hitting any non-tank needs review. Unknown roles require verification."
 }

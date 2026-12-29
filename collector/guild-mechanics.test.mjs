@@ -73,3 +73,9 @@ test('Spacing checks require a multi-player chain from one source, not a single 
  const r={masterData:{abilities:[{gameID:40,name:'Chain Lightning'}]}},f=fixture('Elder Tangleclaw',{damage:[event('damage',2000,1,40,{amount:100}),event('damage',2200,2,40,{amount:200}),event('damage',10000,1,40,{amount:100}),event('damage',15000,1,40,{amount:100}),event('damage',15000,2,40,{sourceID:100,amount:200})]});
  const a=analyzeMechanics(r,f);assert.equal(a.episodes.filter(e=>e.spacing).length,1);assert.equal(a.episodes.find(e=>e.spacing).spacing.mode,'chain');assert.equal(a.episodes.find(e=>e.spacing).carrierActorID,null);
 });
+
+test('Wild King tank-only chains are normal; any non-tank retains the whole problematic application',()=>{
+ const r={masterData:{abilities:[{gameID:40,name:'Chain Lightning'}]}},f=fixture('The Wild King',{damage:[event('damage',2000,1,40,{amount:100}),event('damage',10000,1,40,{amount:100}),event('damage',10200,2,40,{amount:100}),event('damage',20000,1,40,{amount:100}),event('damage',20200,3,40,{amount:100}),event('damage',30000,3,40,{amount:100})]});
+ f.players[0]={actorID:1,className:'Warrior',specName:'Protection'};f.players[1]={actorID:2,className:'Paladin',specName:'Protection'};f.players[2]={actorID:3,className:'Mage',specName:'Fire'};
+ const a=analyzeMechanics(r,f);assert.deepEqual(a.episodes.map(e=>e.timeMs),[20000,30000]);assert.equal(a.damageEvents.length,6);assert.equal(a.episodes[0].victims.length,2);assert.equal(a.episodes[1].victims.length,1);assert.equal(a.analysisVersion,7);
+});

@@ -1,7 +1,8 @@
 import {dispelReview} from './dispel-review.mjs';
 import {targetLimitChecks} from './target-limit.mjs';
+import MechanicPolicy from '../guild-mechanic-policy.js';
 import {mechanicsVersion,mechanicsDataVersion,resolveMechanics} from './mechanics-rules.mjs';
-export const mechanicAnalysisVersion=6;
+export const mechanicAnalysisVersion=7;
 // WCL returns an empty range for startTime without endTime, even with fightIDs.
 export const mechanicEventQuery='query($code:String!,$fight:Int!,$kind:EventDataType!,$filter:String,$start:Float!,$end:Float!){reportData{report(code:$code){events(fightIDs:[$fight],dataType:$kind,filterExpression:$filter,startTime:$start,endTime:$end,limit:10000){data nextPageTimestamp}}}}';
 export function mechanicRequest(report,f,spec,stream){return {query:mechanicEventQuery,variables:{code:report.code,fight:f.id,kind:spec.kind,filter:mechanicFilter(spec.ids),start:stream.cursor??f.startTime,end:f.endTime}};}
@@ -83,5 +84,5 @@ export function analyzeMechanics(report,f,plan=resolveMechanics(report,f)){
   }
   for(const packet of packets){const victims=victimsFor(packet.events);episodes.push({...base(rule,packet.start),kind:rule.kind==='carry'?'spill':'damage',endMs:packet.end-f.startTime,abilityID:packet.events[0].abilityGameID,carrierActorID:packet.candidateIDs.length===1?packet.candidateIDs[0]:null,candidates:packet.candidateIDs,confidence:rule.kind==='damage'?'observed':packet.direct?'source':packet.candidateIDs.length===1?'time-linked':'unattributed',victims,totalDamage:victims.reduce((n,p)=>n+p.damage,0),damageEventIDs:packet.events.map(e=>damageIDs.get(e)),...(rule.spacing&&(rule.kind==='carry'||victims.length>1)?{spacing:rule.spacing}:{})});}
  }
- return {version:mechanicsVersion,dataVersion:mechanicsDataVersion(f),targetChecks,analysisVersion:mechanicAnalysisVersion,damageEvents:damage.map((e,id)=>({id,timeMs:e.timestamp-f.startTime,actorID:e.targetID,sourceID:e.sourceID,abilityID:e.abilityGameID,amount:e.amount})),status:plan.boss?'available':'unsupported',checkedAt:new Date().toISOString(),guide:plan.boss?.source??null,guideCheckedAt:plan.boss?.checkedAt??null,note:plan.boss?.note??'',rules:plan.rules.map(r=>({id:r.id,name:r.name,kind:r.kind,thresholdMs:r.reviewAfterMs,mode:r.mode,deadlineMs:r.deadlineMs,observed:r.auraIDs.length>0||r.damageIDs.length>0})),episodes:episodes.sort((a,b)=>a.timeMs-b.timeMs),dispels:dispelRecords};
+ return MechanicPolicy.review(f,{version:mechanicsVersion,dataVersion:mechanicsDataVersion(f),targetChecks,analysisVersion:mechanicAnalysisVersion,damageEvents:damage.map((e,id)=>({id,timeMs:e.timestamp-f.startTime,actorID:e.targetID,sourceID:e.sourceID,abilityID:e.abilityGameID,amount:e.amount})),status:plan.boss?'available':'unsupported',checkedAt:new Date().toISOString(),guide:plan.boss?.source??null,guideCheckedAt:plan.boss?.checkedAt??null,note:plan.boss?.note??'',rules:plan.rules.map(r=>({id:r.id,name:r.name,kind:r.kind,thresholdMs:r.reviewAfterMs,mode:r.mode,deadlineMs:r.deadlineMs,observed:r.auraIDs.length>0||r.damageIDs.length>0})),episodes:episodes.sort((a,b)=>a.timeMs-b.timeMs),dispels:dispelRecords});
 }

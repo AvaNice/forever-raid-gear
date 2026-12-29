@@ -14,7 +14,7 @@ globalThis.GuildRaidReview=(()=>{
   const players=new Map(),bosses=new Map(),seen=new Set(),spacingEpisodes=[],targetApplications=[],missedDispels=[];let spacingDamage=0,pending=0,unscored=0,checked=0,damage=0,contextDamage=0,ambiguousDamage=0;
   for(const f of fights){
    const key=f.reportCode+':'+f.id;if(seen.has(key))continue;seen.add(key);
-   const r=f.mechanicReview;if(r?.version!==2||(['Sonya Darkhallow','Kathris the Haunted'].includes(f.name)&&r.dataVersion!==3)||!(r?.analysisVersion>=3)||!Array.isArray(r.damageEvents)){pending++;continue;}
+   const r=globalThis.GuildMechanicPolicy?.review(f)??f.mechanicReview;if(r?.version!==2||(['Sonya Darkhallow','Kathris the Haunted'].includes(f.name)&&r.dataVersion!==3)||!(r?.analysisVersion>=3)||!Array.isArray(r.damageEvents)){pending++;continue;}
    for(const check of r.targetChecks??[])targetApplications.push({fight:f,check});
    checked++;if(r.status!=='available'||!r.rules.length){unscored++;continue;}
    const boss=bosses.get(f.name)??{name:f.name,attempts:0,episodes:0,damage:0,contextDamage:0,ambiguousDamage:0};bosses.set(f.name,boss);boss.attempts++;

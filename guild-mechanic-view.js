@@ -50,13 +50,13 @@ globalThis.GuildMechanicView=(()=>{
  }
  function overview(fights){
   const choices=GuildRaidReview.choices(fights),groups=new Map();
-  for(const choice of choices){const [boss,name]=JSON.parse(choice.key),m=model(fights,choice.key),matching=GuildRaidReview.selectMechanic(fights,choice.key),count=m?m.problems.length:matching.reduce((n,f)=>n+(f.mechanicReview?.episodes??[]).filter(e=>!e.context).length,0);let rows=groups.get(boss);if(!rows){rows=[];groups.set(boss,rows);}rows.push({...choice,mechanic:name,count,pending:m?.pending??0,special:!!m});}
+  for(const choice of choices){const [boss,name]=JSON.parse(choice.key),m=model(fights,choice.key),matching=GuildRaidReview.selectMechanic(fights,choice.key),count=m?m.problems.length:matching.reduce((n,f)=>n+((globalThis.GuildMechanicPolicy?.review(f)??f.mechanicReview)?.episodes??[]).filter(e=>!e.context).length,0);let rows=groups.get(boss);if(!rows){rows=[];groups.set(boss,rows);}rows.push({...choice,mechanic:name,count,pending:m?.pending??0,special:!!m});}
   return `<section class="mechanic-overview"><h2>Что разобрать в рейде</h2><p class="description">Выберите босса и механику. Внутри — правило, проблемные применения и детали по клику.</p>${[...groups].map(([boss,rows])=>`<section class="mechanic-boss-group"><h3>${esc(boss)}</h3><div class="mechanic-card-grid">${rows.sort((a,b)=>Number(b.special)-Number(a.special)||b.count-a.count).map(r=>`<button class="mechanic-pick-card ${r.count?'has-problem':''}" data-review-mechanic="${esc(r.key)}"><strong>${esc(r.mechanic)}</strong><span>${r.count?'Для разбора: '+r.count:r.pending?'Ожидаем данные':'Проблемных эпизодов нет'}${r.pending?' · данные догружаются':''}</span><small>${r.special?'Правило и применения':'Открыть разбор'} →</small></button>`).join('')}</div></section>`).join('')||'<p class="description">Механики появятся после загрузки отчёта.</p>'}</section>`;
  }
  function playerModel(fights,playerKey){
   const groups=new Map(),seen=new Set(),damage=new Map(),affectedFights=new Set();let checked=0,pending=0,early=0,involved=0,missed=0;
   for(const f of fights){const p=f.players.find(p=>p.key===playerKey),fightKey=f.reportCode+':'+f.id;if(!p||seen.has(fightKey))continue;seen.add(fightKey);early+=(f.deaths??[]).filter(d=>d.actorID===p.actorID&&d.status==='review').length;
-   if(!ready(f)){pending++;continue;}checked++;const r=f.mechanicReview,events=new Map((r.damageEvents??[]).map(e=>[e.id,e]));
+   if(!ready(f)){pending++;continue;}checked++;const r=globalThis.GuildMechanicPolicy?.review(f)??f.mechanicReview,events=new Map((r.damageEvents??[]).map(e=>[e.id,e]));
    for(const e of r.episodes??[]){if(e.context)continue;
     const victim=(e.victims??[]).some(v=>v.actorID===p.actorID),target=e.carrierActorID===p.actorID,source=e.kind==='spill'&&e.confidence==='source'&&target,possible=e.kind==='spill'&&e.confidence!=='source'&&(e.candidates??[]).includes(p.actorID),delayed=e.kind==='dispel'&&target;
     if(!victim&&!source&&!possible&&!delayed)continue;

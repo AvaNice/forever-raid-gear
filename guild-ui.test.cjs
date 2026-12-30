@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const context=vm.createContext({URLSearchParams});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;vm.runInContext("const raids=[{zone:3002,name:'Hyjal Summit'},{zone:3003,name:'Barrow Deeps'},{zone:3001,name:'Onyxia'}]",context);
+const context=vm.createContext({URLSearchParams});vm.runInContext(fs.readFileSync(__dirname+'/guild-lockouts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/guild-ui.js','utf8'),context);const View=context.GuildView;vm.runInContext("const raids=[{zone:3002,name:'Hyjal Summit',bosses:['Boss']},{zone:3003,name:'Barrow Deeps',bosses:[]},{zone:3001,name:'Onyxia',bosses:['Onyxia']}]",context);
 test.beforeEach(()=>{View.state.lockout='all';});
 const fight=(date,code='abc')=>({key:code+':1',reportCode:code,id:1,name:'Boss',difficulty:3,date,durationMs:120000,kill:true,deaths:[],players:[{key:'one',name:'Player',className:'Hunter',specName:'Marksmanship',actorID:1,dps:1000},{key:'two',className:'Hunter',specName:'Marksmanship',dps:800}]});
 
@@ -547,15 +547,24 @@ test('Character Overview defaults to the most-played role and filters raid score
   )}});
   return f;
  });
- const html=View.profileRaidScores(records,raid,'one');
- assert.match(html,/id="guildScoreRaid"[\s\S]*<select id="guildScoreMetric">[\s\S]*<option value="hps" selected>HPS<\/option>/);
+ const onyxia={...fight(5000),zoneID:3001,name:'Onyxia'};
+ Object.assign(onyxia.players[0],records[1].players[0],{parses:{Today:{hps:{compare:'Parses',timeframe:'Today',version:6,value:90}}}});
+ const combined=View.profileRaidScores([...records,onyxia],'one','hps');
+ assert.match(combined,/<dl class="guild-score-summary">[^]*?70%[^]*?67[.,]5%[^]*?Записанные убийства<\/dt><dd>3<\/dd>[^]*?Боссов убито<\/dt><dd>2 \/ 2<\/dd>[^]*?<\/dl>/);
+ assert.equal((combined.match(/<dl class="guild-score-summary">/g)??[]).length,1);
+ assert.deepEqual([...combined.matchAll(/<h4 id="guildScoreRaidTitle-\d+">([^<]+)<\/h4>/g)].map(match=>match[1]),['Hyjal Summit','Barrow Deeps','Onyxia']);
+ assert.equal((combined.match(/<table class="battle-table guild-score-table">/g)??[]).length,3);
+ assert.doesNotMatch(combined,/id="guildScoreRaid"|guildCombinedScores/);
+ assert.match(combined,/Среднее по всем рейдам/);
+ const html=View.profileRaidScores(records,'one');
+ assert.match(html,/<select id="guildScoreMetric">[\s\S]*<option value="hps" selected>HPS<\/option>/);
  assert.match(html,/Макс\. HPS.*<td>950<\/td><td>2<\/td><td>0:46<\/td>/s);
- const damage=View.profileRaidScores(records,raid,'one','dps');
+ const damage=View.profileRaidScores(records,'one','dps');
  assert.match(damage,/<option value="dps" selected>DPS<\/option>/);
  assert.match(damage,/Макс\. DPS.*<td>400<\/td><td>1<\/td><td>0:45<\/td>/s);
- const onlyTank=View.profileRaidScores(records.slice(0,1),raid,'one','hps');
+ const onlyTank=View.profileRaidScores(records.slice(0,1),'one','hps');
  assert.match(onlyTank,/<select id="guildScoreMetric" disabled>\s*<option value="dps" selected>DPS<\/option>/);
- const onlyHealers=View.profileRaidScores(records.slice(1),raid,'one');
+ const onlyHealers=View.profileRaidScores(records.slice(1),'one');
  assert.match(onlyHealers,/<select id="guildScoreMetric" disabled>\s*<option value="hps" selected>HPS<\/option>/);
 });
 test('Current raid best averages exclude healer and tank DPS and preserve eligible off-spec scores',()=>{
@@ -660,14 +669,14 @@ test('Fight performance uses the fight role, cached table metrics, and complete 
  assert.equal(View.fightPerformance(encounter,{...dd,dps:undefined}).rankFor('dps'),null);
  assert.equal(View.fightPerformance(encounter,tank,{...packet,status:'partial'}).rankFor('damageTaken'),null);
 });
-test('Raid score color thresholds and selector route are independent of the fight raid',()=>{
+test('Raid score colors and links remain valid after removing the personal raid selector',()=>{
  for(const [score,color] of [[0,'grey'],[25,'green'],[50,'blue'],[75,'purple'],[95,'orange'],[99,'pink'],[100,'pink']]){
   assert.match(View.scorePercent(score),new RegExp('data-parse-color="'+color+'"'));
  }
  assert.equal(View.scorePercent(null),'—');
  View.applyRoute({parts:['guild','players','Player'],params:{raid:'3002',scoreRaid:'3001'}});
  assert.equal(View.captureRoute().params.raid,'3002');
- assert.equal(View.captureRoute().params.scoreRaid,'3001');
+ assert.equal(View.captureRoute().params.scoreRaid,undefined);
 });
 
 test('Guild profiles preserve their selected tab and open old fight links in Raid History',()=>{

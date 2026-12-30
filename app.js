@@ -161,8 +161,9 @@ function renderMain(){
   $('topTab').classList.toggle('active',!planning&&!guildMode&&!reportsMode&&!mentorMode);$('topTab').setAttribute('aria-pressed',!planning&&!guildMode&&!reportsMode&&!mentorMode);
   document.querySelector('.app').classList.toggle('guild-mode',guildMode||reportsMode||mentorMode);
   $('guildView').hidden=!guildMode;
-  const guildFights=guildMode&&globalThis.GuildView?.state.mode==='fights';
-  for(const [id,active] of [['guildTab',guildMode&&!guildFights],['guildFightsTab',guildFights]]){
+  const guildPage=guildMode?globalThis.GuildView?.state.mode:null;
+  for(const [id,page] of [['guildTab','players'],['guildFightsTab','fights'],['guildRankingsTab','rankings']]){
+   const active=guildPage===page;
    $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',active);
   }
   document.querySelector('.sample-control').hidden=planning||guildMode||reportsMode||mentorMode;
@@ -318,6 +319,7 @@ $('consumablesTab').onclick=()=>setTab('consumables');
 $('raidPlanTab').onclick=()=>setTab('raidPlan');
 $('guildTab').onclick=()=>AppRoutes.apply({parts:['guild','players']});
 $('guildFightsTab').onclick=()=>AppRoutes.apply({parts:['guild','fights']});
+$('guildRankingsTab').onclick=()=>AppRoutes.apply({parts:['guild','rankings']});
 $('mentorTab').onclick=()=>setTab('mentor');
 $('reportsTab').onclick=()=>setTab('reports');
 $('topTab').onclick=()=>setTab(state.topTab??'gear');

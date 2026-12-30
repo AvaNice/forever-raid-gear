@@ -36,6 +36,81 @@ test('Guild navigation opens separate players and fights pages',()=>{
  assert.match(f.location.hash,/#\/guild\/players\?/);
  assert.match(f.elements.get('guildView').innerHTML,/<h2>Игроки гильдии<\/h2>/);
 });
+test('Guild Rankings uses saved kill percentiles, omits players without scores and sorts by boss, average or score',()=>{
+ const f=fixture(),host=f.elements.get('guildView');
+ f.run(source('raid-scope.js'));f.run(source('guild-battle.js'));
+ const otherRoles={checked:false,focus(){}};
+ host.querySelector=selector=>selector==='#rankingsOtherRoles'?otherRoles:null;
+ const avg={dataset:{rankingsSort:'avg'},focus(){}},score={dataset:{rankingsSort:'score'},focus(){}},boss={dataset:{rankingsSort:'3337'},focus(){}},
+  median={dataset:{rankingOption:'summary',value:'median'},focus(){}},healing={dataset:{rankingOption:'metric',value:'hps'},focus(){}};
+ const filter=(historyFilter,value)=>({dataset:{historyFilter,value},focus(){}});
+ const hyjal=filter('raid','3002'),onyxia=filter('raid','3001'),allRaids=filter('raid',''),bandalar=filter('boss','3337'),gloomlurker=filter('boss','3338');
+ const mage=filter('classes','Mage'),rogue=filter('classes','Rogue'),combat=filter('specs','Rogue:Combat'),fire=filter('specs','Mage:Fire');
+ host.querySelectorAll=selector=>selector.includes('[data-rankings-sort]')?[avg,score,boss,median,healing,hyjal,onyxia,allRaids,bandalar,gloomlurker,mage,rogue,combat,fire]:[];
+ f.run(`{const roster=[
+  {key:'a',name:'One Boss',className:'Mage',specName:'Fire'},
+  {key:'b',name:'Two Bosses',className:'Rogue',specName:'Combat'},
+  {key:'c',name:'Guild Healer',className:'Druid',specName:'Restoration'},
+  {key:'d',name:'No Parse',className:'Mage',specName:'Fire'},
+  {key:'e',name:'Zero Parse',className:'Mage',specName:'Fire'},
+  {key:'f',name:'Guild Tank',className:'Paladin',specName:'Protection'}];
+ const parse=value=>({version:6,value,compare:'Parses',timeframe:'Today'});
+ const at=(player,metric,value,other)=>({...roster[player],parses:{Today:{[metric]:parse(value),...(other==null?{}:{[metric==='dps'?'hps':'dps']:parse(other)})}}});
+ const fight=(id,encounterID,kill,players)=>({id,key:'abc:'+id,encounterID,zoneID:3002,name:encounterID===3337?'Bandalar, Summit Guardian':'Old Gloomlurker',date:id*30000,durationMs:12000,kill,players});
+ const fights=[fight(1,3337,true,[at(0,'dps',99,42),at(1,'dps',50),at(2,'hps',95,22),at(4,'dps',0),at(5,'dps',67,55)]),
+  fight(2,3337,true,[at(0,'dps',81),{...at(1,'dps',70),specName:'Subtlety'},at(2,'hps',85)]),
+  fight(3,3338,true,[at(1,'dps',80)]),fight(4,3338,false,[at(0,'dps',100)])];
+ GuildView.state.index={players:roster,reports:[{code:'abc',raids:[{id:3002}]}]};
+ GuildView.state.reports.set('abc',{code:'abc',fights});$('guildRankingsTab').onclick();}`);
+ f.flush();
+ assert.match(f.location.hash,/#\/guild\/rankings\?[^]*metric=dps[^]*sort=score/);
+ assert.match(host.innerHTML,/Все рейды[^]*Все боссы[^]*data-role="damage"[^]*data-role="healer"/);
+ assert.match(host.innerHTML,/<details[^>]*data-rankings-selector="classes">\s*<summary[^]*?data-history-filter="classes" data-value="Mage"[^>]*><img src="[^"]*classicon_mage\.jpg"/);
+ assert.match(host.innerHTML,/<details[^>]*data-rankings-selector="specs">\s*<summary/);
+ const rows=()=>host.innerHTML.split('<tbody>')[1].split('</tbody>')[0];
+ assert.match(rows(),/Two Bosses[^]*75%[^]*80%[^]*One Boss[^]*99%/);
+ avg.onclick();assert.match(rows(),/One Boss[^]*99%[^]*Two Bosses[^]*75%[^]*80%/);
+ assert.doesNotMatch(rows(),/Guild Healer|Guild Tank|No Parse/);
+ assert.match(host.innerHTML,/<input id="rankingsOtherRoles" type="checkbox">/);
+ otherRoles.checked=true;otherRoles.onchange();f.flush();
+ assert.match(rows(),/Guild Tank[^]*67%[^]*Guild Healer[^]*22%/);
+ assert.match(f.location.hash,/includeOtherRoles=1/);
+ otherRoles.checked=false;otherRoles.onchange();f.flush();
+ assert.doesNotMatch(f.location.hash,/includeOtherRoles/);
+ assert.match(rows(),/<td>3<\/td><th scope="row">[^]*Zero Parse[^]*>0%<\/span>/);
+ assert.match(rows(),/href="#\/guild\/players\/one%20boss/);
+ assert.match(host.innerHTML,/<thead><tr><th scope="col">#<\/th><th scope="col">Игрок<\/th><th[^>]*><button[^>]*data-rankings-sort="score"/);
+ score.onclick();assert.match(rows(),/<tr[^>]*><td>1<\/td><th[^>]*>[^]*Two Bosses[^]*<td><span class="guild-score-percent" data-parse-color="grey">150<\/span><\/td>[^]*<td>2<\/td><th[^>]*>[^]*One Boss/);
+ boss.onclick();assert.match(rows(),/One Boss[^]*Two Bosses/);
+ boss.onclick();assert.match(rows(),/Two Bosses[^]*One Boss/);
+ median.onclick();assert.match(rows(),/Two Bosses[^]*60%[^]*One Boss[^]*90%/);
+ healing.onclick();assert.match(rows(),/Guild Healer[^]*90%/);assert.doesNotMatch(rows(),/99%|80%|Guild Tank|One Boss/);
+ otherRoles.checked=true;otherRoles.onchange();assert.match(rows(),/One Boss[^]*42%[^]*Guild Tank[^]*55%/);
+ otherRoles.checked=false;otherRoles.onchange();
+ f.run('GuildView.applyRoute({parts:["guild","rankings"],params:{raid:"3002",boss:"3338",sort:"3337"}})');f.flush();
+ assert.match(f.location.hash,/boss=3338/);assert.match(f.location.hash,/sort=score/);
+ assert.doesNotMatch(host.innerHTML.split('<thead>')[1].split('</thead>')[0],/Bandalar/);
+ assert.match(rows(),/Two Bosses[^]*80%/);assert.doesNotMatch(rows(),/100%/);
+ bandalar.onclick();onyxia.onclick();f.flush();
+ assert.match(f.location.hash,/raid=3002%2C3001/);assert.match(f.location.hash,/boss=3338%2C3337/);
+ const headers=()=>host.innerHTML.split('<thead>')[1].split('</thead>')[0];
+ assert.match(headers(),/<img[^>]*title="Bandalar, Summit Guardian" width="46" height="46"[^>]*>[^]*<img[^>]*title="Old Gloomlurker"/);
+ assert.doesNotMatch(headers(),/>[^<]*(?:Bandalar|Old Gloomlurker)|Onyxia|Chillhowl/);
+ assert.match(rows(),/Two Bosses[^]*data-parse-color="purple">150<\/span>/);
+ gloomlurker.onclick();hyjal.onclick();f.flush();
+ assert.match(f.location.hash,/raid=3001/);assert.match(f.location.hash,/boss=&/);
+ assert.match(host.innerHTML,/Нет результатов для выбранных фильтров/);assert.doesNotMatch(host.innerHTML,/<tbody>/);
+ allRaids.onclick();f.flush();assert.match(headers(),/Bandalar[^]*Chillhowl[^]*Onyxia/);
+ mage.onclick();assert.doesNotMatch(rows(),/Two Bosses/);
+ rogue.onclick();assert.match(rows(),/Two Bosses/);
+ combat.onclick();assert.doesNotMatch(rows(),/One Boss/);assert.match(rows(),/Two Bosses[^]*50%/);assert.doesNotMatch(rows(),/70%/);
+ fire.onclick();f.flush();assert.match(rows(),/Two Bosses[^]*One Boss/);
+ assert.match(f.location.hash,/classes=Mage%2CRogue/);assert.match(f.location.hash,/specs=Rogue%3ACombat%2CMage%3AFire/);
+ f.run('GuildView.applyRoute({parts:["guild","rankings"],params:{classes:"Mage,Rogue",specs:"Mage:Fire,Rogue:Combat"}})');
+ assert.match(rows(),/Two Bosses[^]*50%[^]*One Boss/);
+ rogue.onclick();f.flush();assert.match(f.location.hash,/specs=Mage%3AFire/);assert.doesNotMatch(rows(),/Two Bosses/);
+});
+
 test('Guild Players keeps its fallback until a player is selected',async()=>{
  const f=fixture();
  const host=f.context.document.getElementById('guildView'),roster=f.context.document.getElementById('guildPlayers');

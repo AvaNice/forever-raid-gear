@@ -365,6 +365,7 @@
 }
 :is(.guild-history-filters,.guild-battle-filters) h3,.guild-history-week>span {display:block;margin:0 0 6px;color:var(--text);font:650 14px/1.4 system-ui,sans-serif}
 .guild-history-week {display:block;width:min(100%,380px)}
+.guild-history-week.guild-battle-report {width:min(100%,720px)}
 .guild-history-cards {display:flex;flex-wrap:wrap;gap:6px}
 .guild-history-card {display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:5px 10px;text-align:left}
 .guild-history-card[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:var(--raised)}

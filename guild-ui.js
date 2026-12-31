@@ -818,18 +818,24 @@ globalThis.GuildView=(()=>{
  let showAllBattleAttempts,consumablesFocus;
  function selectLockout(value){showAllBattleAttempts=undefined;state.autoWeek=value==='current';state.lockout=GuildLockouts.normalize(value);Object.assign(state,{raid:'',boss:'',spec:'',difficulty:'',result:value==='current'?'':state.result,fight:null,battleReport:null,battleFight:null,battleRaid:'',battleBoss:'',battleResult:'',battleMechanic:''});if(state.index){render();loadReports();}}
  function bindLockout(id){const input=host.querySelector('#'+id);if(input)input.onchange=()=>selectLockout(input.value);}
- function selectAttempt(key){state.battleReport=key?key.split(':')[0]:null;state.battleFight=key||null;state.battleTargets=null;state.battleMechanic='';}
+ function selectAttempt(key){if(key)state.battleReport=key.split(':')[0];state.battleFight=key||null;state.battleTargets=null;state.battleMechanic='';}
  function battleReportHeaders(){
   const reports=(state.index?.reports??[]).filter(r=>!(r.catalogVersion===2&&r.fightCount===0&&r.collectedCount===0));
   if(!state.battleFight&&state.lockout==='current'&&!reports.some(r=>GuildLockouts.reportMatches(r,'current')))state.lockout='previous';
   return reports.filter(r=>GuildLockouts.reportMatches(r,state.lockout)).sort((a,b)=>b.startTime-a.startTime);
  }
- function renderBattles(){
+ function ensureBattleReport(){
   const headers=battleReportHeaders();
-  const ready=headers.every(({code})=>state.reports.has(code)&&!state.staleReports.has(code));
-  const loading=headers.some(({code})=>(!state.reports.has(code)||state.staleReports.has(code))&&!state.failures.has(code));
-  const available=headers.flatMap(({code})=>state.reports.get(code)?.fights??[]);
-  const all=canonicalFights(GuildLockouts.filter(available,state.lockout),state.battleFight);
+  if(state.index&&!headers.some(r=>r.code===state.battleReport)){
+   state.battleReport=headers[0]?.code??null;state.battleFight=null;state.battleTargets=null;state.battleMechanic='';
+  }
+  return headers;
+ }
+ function renderBattles(){
+  const headers=ensureBattleReport(),report=state.reports.get(state.battleReport);
+  const ready=!!report&&!state.staleReports.has(state.battleReport);
+  const loading=!!state.battleReport&&!ready&&!state.failures.has(state.battleReport);
+  const all=GuildLockouts.filter(report?.fights??[],state.lockout);
   const linkedRaid=!state.battleRaid&&state.battleBoss?all.find(f=>f.name===state.battleBoss)?.zoneID:null;
   const filters={raid:state.battleRaid||(linkedRaid?String(linkedRaid):''),boss:state.battleBoss};
   const context=filterContext(all,filters,ready);
@@ -840,19 +846,19 @@ globalThis.GuildView=(()=>{
   const selected=requested??(!state.battleFight||!loading?rawFights[0]:null);
   if(!loading){
    state.battleFight=selected?.key??null;
-   state.battleReport=selected?.reportCode??null;
   }
   const expanded=showAllBattleAttempts??(rawFights.indexOf(selected)>=battleAttemptPreviewLimit);
   const hasMore=rawFights.length>battleAttemptPreviewLimit;
   const visibleAttempts=expanded?rawFights:rawFights.slice(0,battleAttemptPreviewLimit);
-  const report=selected&&state.reports.get(selected.reportCode);
   const scope=selected?[selected]:[],mechanics=typeof GuildRaidReview!=='undefined'?GuildRaidReview.choices(scope):[];
   if(ready&&state.battleMechanic&&globalThis.GuildRaidReview)state.battleMechanic=GuildRaidReview.mechanicKey(scope,state.battleMechanic);
   const mechanicsFight=selected&&globalThis.GuildRaidReview?GuildRaidReview.selectMechanic(scope,state.battleMechanic)[0]??selected:selected;
   const battlePanel=(id,title,content)=>`<details class="battle-panel" data-battle-panel="${id}" ${state.battlePanels.includes(id)?'open':''}><summary>${title}</summary><div>${content}</div></details>`;
   const mechanicSelection=`<div class="mechanic-selection"><label for="battleMechanic">Механика для разбора</label><select id="battleMechanic"><option value="">Все механики</option>${mechanics.map(m=>`<option value="${esc(m.key)}" ${m.key===state.battleMechanic?'selected':''}>${esc(m.name)}</option>`).join('')}</select>${state.battleMechanic?`<strong>Показана только выбранная механика</strong>`:''}</div>`;
   const filterPanel=`<section class="guild-battle-filters" aria-label="Фильтры">
-   ${historyWeekControl(Date.now(),'battleLockout')}${filterControls(context,filters)}
+   ${historyWeekControl(Date.now(),'battleLockout')}
+   <label class="guild-history-week guild-battle-report" for="battleReport"><span>Отчёт</span><select id="battleReport" ${headers.length?'':'disabled'}>${headers.map(r=>`<option value="${esc(r.code)}" ${r.code===state.battleReport?'selected':''}>${esc(date(r.startTime))} · ${esc(r.title||r.code)}</option>`).join('')}</select></label>
+   ${filterControls(context,filters)}
    <div class="guild-history-fight"><div><h3>Отдельный бой</h3><label><input id="battleKillsOnly" type="checkbox" ${state.battleResult==='kill'?'checked':''}> Только убийства</label></div>
    <div id="guildBattleAttempts" class="battle-attempts" role="group" aria-label="Попытки">
    ${visibleAttempts.map((f,i)=>{
@@ -863,8 +869,8 @@ globalThis.GuildView=(()=>{
    ${selected?'<button type="button" id="battleCompare">Сравнить этот бой с другим</button>':''}
    </div>
   </section>`;
-  const notices=(headers.some(({code})=>state.failures.has(code))?'<p class="plan-warning">Часть отчётов не загрузилась. <button id="battleRetry">Повторить</button></p>':'')+
-   (loading?'<p class="description">Загружаются отчёты…</p>':'');
+  const notices=(state.failures.has(state.battleReport)?'<p class="plan-warning">Не удалось загрузить отчёт. <button id="battleRetry">Повторить</button></p>':'')+
+   (loading?'<p class="description">Загружается отчёт…</p>':'');
   let content=loading?'':'<p class="description">Нет боёв с выбранными фильтрами.</p>';
   if(selected&&globalThis.GuildBattle){
    content=battlePanel('results','Результаты боя',GuildBattle.render(selected,report,{sort:state.battleSort,direction:state.battleDirection,specName,showFlaskSummary:false}))+
@@ -895,6 +901,12 @@ globalThis.GuildView=(()=>{
   if(selected&&typeof PlayerActions!=='undefined')PlayerActions.mount(host.querySelector('#playerActions'),selected,report,{onChange:()=>globalThis.AppRouter?.refresh()});
   host.querySelectorAll('[data-battle-panel]').forEach(el=>el.addEventListener('toggle',()=>{state.battlePanels=[...host.querySelectorAll('[data-battle-panel]')].filter(d=>d.open).map(d=>d.dataset.battlePanel);if(typeof AppRouter!=='undefined')AppRouter.refresh();}));
   bindLockout('battleLockout');
+  const reportSelect=host.querySelector('#battleReport');
+  if(reportSelect)reportSelect.onchange=()=>{
+   if(reportSelect.value===state.battleReport||!headers.some(r=>r.code===reportSelect.value))return;
+   state.battleReport=reportSelect.value;state.battleRaid='';state.battleBoss='';showAllBattleAttempts=undefined;selectAttempt(null);
+   render();loadReports();host.querySelector('#battleReport')?.focus?.({preventScroll:true});
+  };
   const showAttempts=host.querySelector('#battleShowAttempts');
   if(showAttempts)showAttempts.onclick=()=>{
    showAllBattleAttempts=!expanded;
@@ -1680,7 +1692,7 @@ globalThis.GuildView=(()=>{
   }
   const retry=host.querySelector('#guildHistoryRetry');if(retry)retry.onclick=()=>{state.failures.clear();loadReports();};
  }
- async function loadReports(){const codes=state.mode==='fights'?[...new Set([state.battleReport,...battleReportHeaders().map(r=>r.code)].filter(Boolean))]:state.mode==='rankings'?rankingReports().map(r=>r.code):state.index?.players.find(p=>p.key===state.selected)?.reports??[];const reportCodes=state.mode==='players'?[...new Set([...codes,...legacyRosterReports()])]:codes;const todo=reportCodes.filter(code=>(!state.reports.has(code)||state.staleReports.has(code))&&!state.pending.has(code)&&!state.failures.has(code));for(const code of todo.slice(0,Math.max(0,3-state.pending.size))){state.pending.add(code);fetch(`./data/guild/${code}.json`,{cache:'no-cache'}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(globalThis.RaidScope)RaidScope.filterReport(data);if(data.code!==code||!Array.isArray(data.fights))throw Error('Invalid guild report');state.reports.set(code,data);state.staleReports.delete(code);}).catch(()=>state.failures.add(code)).finally(()=>{state.pending.delete(code);loadReports();});}render();}
+ async function loadReports(){if(state.mode==='fights')ensureBattleReport();const codes=state.mode==='fights'?[state.battleReport].filter(Boolean):state.mode==='rankings'?rankingReports().map(r=>r.code):state.index?.players.find(p=>p.key===state.selected)?.reports??[];const reportCodes=state.mode==='players'?[...new Set([...codes,...legacyRosterReports()])]:codes;const todo=reportCodes.filter(code=>(!state.reports.has(code)||state.staleReports.has(code))&&!state.pending.has(code)&&!state.failures.has(code));for(const code of todo.slice(0,Math.max(0,3-state.pending.size))){state.pending.add(code);fetch(`./data/guild/${code}.json`,{cache:'no-cache'}).then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(globalThis.RaidScope)RaidScope.filterReport(data);if(data.code!==code||!Array.isArray(data.fights))throw Error('Invalid guild report');state.reports.set(code,data);state.staleReports.delete(code);}).catch(()=>state.failures.add(code)).finally(()=>{state.pending.delete(code);loadReports();});}render();}
  function select(key){state.selected=key;state.raid='';state.boss='';state.spec='';state.difficulty='';state.fight=null;state.failures.clear();loadReports();}
  async function checkForUpdates(){
   if(polling||state.loading||!state.index||!host||host.hidden)return;polling=true;

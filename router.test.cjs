@@ -36,6 +36,24 @@ test('Guild navigation opens separate players and fights pages',()=>{
  assert.match(f.location.hash,/#\/guild\/players\?/);
  assert.match(f.elements.get('guildView').innerHTML,/<h2>Игроки гильдии<\/h2>/);
 });
+
+test('Guild fights load only the selected report and keep its deep link while another roster is cached',()=>{
+ const f=fixture(),requests=[];f.context.fetch=url=>{requests.push(url);return new Promise(()=>{});};
+ f.run(`{
+  const member={actorID:1,key:'one',name:'Selected roster'},at=Date.parse('2026-12-26T20:00:00Z');
+  const fight=(code,id)=>({id,key:code+':'+id,reportCode:code,name:'Sonya Darkhallow',date:at,durationMs:60000,kill:true,players:[member],deaths:[]});
+  GuildView.state.index={players:[],reports:[{code:'abc',title:'Honoko',startTime:at,endTime:at+60000},{code:'other',title:'Downfall',startTime:at+1000,endTime:at+61000}]};
+  GuildView.state.reports.set('other',{code:'other',fights:[fight('other',7)]});
+  GuildView.applyRoute({parts:['guild','fights','abc','7'],params:{lockout:'all'}});
+  $('guildView').hidden=true;GuildView.mount($('guildView'));
+ }`);
+ const host=f.elements.get('guildView'),V=f.context.GuildView;
+ assert.deepEqual(requests,['./data/guild/abc.json']);assert.equal(V.state.battleReport,'abc');assert.equal(V.state.battleFight,'abc:7');assert.match(host.innerHTML,/Загружается отчёт/);assert.doesNotMatch(host.innerHTML,/data-battle-attempt="other:/);
+ f.run(`GuildView.state.reports.set('abc',{code:'abc',fights:[{id:7,key:'abc:7',reportCode:'abc',name:'Sonya Darkhallow',date:Date.parse('2026-12-26T20:00:00Z'),durationMs:60000,kill:true,players:[{actorID:2,key:'two',name:'Another roster'}],deaths:[]}]});GuildView.state.pending.delete('abc');GuildView.mount($('guildView'));`);
+ assert.deepEqual([...host.innerHTML.matchAll(/data-battle-attempt="([^"]+)"/g)].map(m=>m[1]),['abc:7']);assert.equal(V.state.battleReport,'abc');assert.deepEqual(Array.from(V.captureRoute().parts),['guild','fights','abc','7']);
+ f.run(`GuildView.applyRoute({parts:['guild','fights'],params:{lockout:'all'}});`);
+ assert.equal(V.state.battleReport,'other');assert.deepEqual([...host.innerHTML.matchAll(/data-battle-attempt="([^"]+)"/g)].map(m=>m[1]),['other:7']);
+});
 test('Guild Rankings uses saved kill percentiles, omits players without scores and sorts by boss, average or score',()=>{
  const f=fixture(),host=f.elements.get('guildView');
  f.run(source('raid-scope.js'));f.run(source('guild-battle.js'));

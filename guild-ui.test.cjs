@@ -411,11 +411,11 @@ test('Selecting a fight produces an exact URL and keeps the filters',()=>{
  View.selectAttempt('abc:2');const route=View.captureRoute();assert.deepEqual(Array.from(route.parts),['guild','fights','abc','2']);assert.equal(route.params.raid,'3003');assert.equal(route.params.boss,'Boss');assert.equal(route.params.result,'wipe');
 });
 
-test('Guild Fights opens the latest matching fight and shows only its detail panels',()=>{
+test('Guild Fights keeps attempts and details inside the selected report',()=>{
  const elements=new Map(),timeline=[],actions=[],mechanics=[],element=()=>({value:'',scrollTop:0,focus(){},querySelectorAll:()=>[],addEventListener(){}}),host={hidden:false,innerHTML:'',querySelector:s=>{if(!elements.has(s))elements.set(s,element());return elements.get(s);},querySelectorAll:s=>s==='[data-battle-attempt]'?[...host.innerHTML.matchAll(/data-battle-attempt="([^"]*)"/g)].map(m=>{const key='attempt:'+m[1];if(!elements.has(key))elements.set(key,{dataset:{battleAttempt:m[1]}});return elements.get(key);}):[]};
  const ctx=vm.createContext({URLSearchParams,setInterval:()=>1,fetch:()=>new Promise(()=>{})});for(const file of ['guild-lockouts.js','guild-battle.js','guild-raid-review.js','guild-mechanic-view.js','guild-ui.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),ctx);
  vm.runInContext("const raids=[{zone:3003,name:'Raid'}]",ctx);
- const V=ctx.GuildView,original=ctx.GuildBattle.mechanics;ctx.GuildBattle.mechanics=f=>{mechanics.push(f);return original(f);};ctx.BattleTimeline={mount:(root,f)=>timeline.push(f)};ctx.PlayerActions={mount:(root,f)=>actions.push(f)};
+ const V=ctx.GuildView,original=ctx.GuildBattle.mechanics;ctx.GuildBattle.mechanics=f=>{mechanics.push(f);return original(f);};ctx.BattleTimeline={mount:(root,f)=>timeline.push(f),capture:()=>({})};ctx.PlayerActions={mount:(root,f)=>actions.push(f),capture:()=>({})};
  const review={version:2,analysisVersion:6,status:'available',rules:[{id:'one',name:'One'},{id:'two',name:'Two'}],episodes:[],dispels:[],targetChecks:[],damageEvents:[]},a={...fight(Date.parse('2026-12-22T20:00:00Z')),key:'abc:1',zoneID:3003,raidName:'Raid',deathsComplete:true,mechanicReview:review},b={...a,key:'abc:2',id:2,date:a.date+200000,kill:false,bossPercentage:0.3};a.players=b.players=a.players.map(p=>({...p,name:p.name??'Other',consumables:{status:'available',effects:[]}}));
  V.state.index={reports:[{code:'abc',title:'Report',startTime:a.date,endTime:b.date+120000,raids:[{id:3003,name:'Raid'}]}],players:[],queue:{}};V.state.reports.set('abc',{code:'abc',fights:[a,b]});
  const extra={...b,key:'other:4',reportCode:'other',id:4,name:'Another Boss',date:b.date+1000,kill:true};
@@ -424,12 +424,13 @@ test('Guild Fights opens the latest matching fight and shows only its detail pan
  V.applyRoute({parts:['guild','fights','abc'],params:{lockout:'all'}});V.mount(host);
  assert.match(host.innerHTML,/id="battleLockout"[^]*data-history-filter="raid"[^]*id="battleKillsOnly"/);
  assert.match(host.innerHTML,/<button type="button" id="battleCompare">/);assert.doesNotMatch(host.innerHTML,/guild-jumps|data-guild-jump/);
- assert.deepEqual([...host.innerHTML.matchAll(/data-battle-attempt="([^"]*)"/g)].map(m=>m[1]),['other:4','abc:2','abc:1']);assert.equal(V.state.battleFight,'other:4');
+ assert.match(host.innerHTML,/id="battleReport"/);assert.match(host.innerHTML,/value="abc" selected/);assert.match(host.innerHTML,/value="other"/);
+ assert.deepEqual([...host.innerHTML.matchAll(/data-battle-attempt="([^"]*)"/g)].map(m=>m[1]),['abc:2','abc:1']);assert.equal(V.state.battleFight,'abc:2');
  assert.match(host.innerHTML,/data-battle-attempt="abc:2"[^>]*>[^]*?<small>Вайп · 2:00 · 0[.,]3%<\/small>/);
- assert.match(host.innerHTML,/#\/guild\/players\/player\?realm=pvp[^"]*fight=other%3A4[^"]*profileTab=history/);
+ assert.match(host.innerHTML,/#\/guild\/players\/player\?realm=pvp[^"]*fight=abc%3A2[^"]*profileTab=history/);
  elements.get('#battleKillsOnly').checked=true;elements.get('#battleKillsOnly').onchange();
  assert.doesNotMatch(host.innerHTML,/data-battle-attempt="abc:2"/);
- assert.match(host.innerHTML,/data-battle-attempt="other:4"/);
+ assert.match(host.innerHTML,/data-battle-attempt="abc:1"/);assert.doesNotMatch(host.innerHTML,/data-battle-attempt="other:4"/);assert.equal(V.state.battleReport,'abc');
  assert.doesNotMatch(host.innerHTML,/data-battle-attempt=""|raid-performance-table|Фласка · 2 ч/);
  assert.deepEqual([...host.innerHTML.matchAll(/data-battle-panel="([^"]+)"\s+open>/g)].map(match=>match[1]),['results']);
  elements.get('attempt:abc:1').onclick();
@@ -441,15 +442,17 @@ test('Guild Fights opens the latest matching fight and shows only its detail pan
  for(const panel of ['results','timeline','actions','mechanics','targets'])assert.match(host.innerHTML,new RegExp('data-battle-panel="'+panel+'"'));assert.equal(timeline.at(-1),a);assert.equal(actions.at(-1),a);
  elements.get('#battleMechanic').onchange({target:{value:JSON.stringify(['Boss','One'])}});assert.equal(V.state.battleFight,'abc:1');assert.equal(timeline.at(-1),a);assert.equal(actions.at(-1),a);assert.equal(mechanics.at(-1).mechanicReview.rules.length,1);assert.equal(a.mechanicReview.rules.length,2);
  V.state.reports.get('other').fights.push(...Array.from({length:12},(_,i)=>({...extra,id:5+i,key:'other:'+(5+i),date:extra.date+10000*(i+1)})));
- V.selectAttempt(null);V.mount(host);
+ elements.get('#battleReport').value='other';elements.get('#battleReport').onchange();
  const cards=()=>[...host.innerHTML.matchAll(/data-battle-attempt="([^"]+)"/g)];
  assert.equal(cards().length,10);
  assert.equal(cards()[0][1],'other:16');assert.equal(V.state.battleFight,'other:16');
  assert.match(host.innerHTML,/<span class="battle-attempt-more" aria-hidden="true">\.\.\.<\/span><\/div>[^]*?id="battleShowAttempts"[^>]*aria-expanded="false"/);
- elements.get('#battleShowAttempts').onclick();assert.equal(cards().length,14);
+ elements.get('#battleShowAttempts').onclick();assert.equal(cards().length,13);assert.ok(cards().every(card=>card[1].startsWith('other:')));
  assert.match(host.innerHTML,/id="battleShowAttempts"[^>]*aria-expanded="true"/);
  assert.doesNotMatch(host.innerHTML,/battle-attempt-more/);
  elements.get('#battleShowAttempts').onclick();assert.equal(cards().length,10);
+ assert.deepEqual(Array.from(V.captureRoute().parts),['guild','fights','other','16']);
+ V.selectAttempt(null);V.mount(host);assert.equal(V.state.battleReport,'other');assert.ok(cards().every(card=>card[1].startsWith('other:')));
 });
 
 

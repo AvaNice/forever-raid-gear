@@ -325,6 +325,8 @@ $('reportsTab').onclick=()=>setTab('reports');
 $('topTab').onclick=()=>setTab(state.topTab??'gear');
 $('sampleSize').oninput=event=>{const size=Number(event.target.value);if(!Number.isInteger(size)||size<1||size>20)return;state.sampleSize=size;try{localStorage.setItem('forever-gear-sample-size',String(size));}catch{}generate();state.player=Math.max(0,Math.min(state.player,roster.length-1));render();};
 $('gearTab').onclick=()=>setTab('gear');$('playersTab').onclick=()=>setTab('players');
+const brandIcon=$('brandIcon'),siteFavicon=$('siteFavicon');
+if(brandIcon&&siteFavicon?.href)brandIcon.src=siteFavicon.href;
 renderSpecs();generate();render();
 
 async function loadLiveData(){

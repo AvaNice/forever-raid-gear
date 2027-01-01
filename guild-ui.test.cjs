@@ -194,7 +194,8 @@ test('What to Improve shows kill deaths and excludes deaths in the final 15 seco
  const [summary,fightDetails,deathDetails]=html.split('<details class="guild-improve-fights">');
  assert.match(summary,/Greater Cleric&#39;s Elixir<\/span><\/span><small class="player-consume-buff-hint"><span>Более сильная замена для<\/span> Cleric&#39;s Elixir<\/small><small class="player-consume-fight-count"><span><span>Использовано<\/span> 1<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 2/);
  assert.match(summary,/Elixir of the Owl<\/span><\/span><small class="player-consume-alternatives">[^]*Elixir of Sages[^]*Elixir of the Grizzly[^]*Здесь рекомендуется только ради \+2%[^]*<small class="player-consume-fight-count"><span><span>Использовано<\/span> 1<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 2<\/span><\/small><\/li>/);
- assert.match(summary,/Cerebral Cortex Compound<\/span><\/span><small class="player-consume-buff-hint"><span>Усиление на старте боя не зафиксировано<\/span> · Arcane Intellect \/ Arcane Brilliance<\/small><small class="player-consume-fight-count"><span><span>Использовано<\/span> 0<\/span><span class="player-consume-missed"><span>Пропущено<\/span> 1<\/span><\/small><\/li>/);
+ assert.match(summary,/Необязательные расходники Выжженных земель[^]*Cerebral Cortex Compound/);
+ assert.doesNotMatch(summary.split('Необязательные расходники Выжженных земель')[1],/Пропущено/);
  assert.doesNotMatch(summary,/Более сильные варианты|consumable-item-250332|Elixir of Greater Strength/);
  assert.match(summary,/data-tooltip-item="consumable-item-250333"/);
  assert.match(context.ItemTooltips.html('consumable-item-250333'),/healing done by spells and effects by up to 40/);
@@ -226,7 +227,7 @@ test('What to Improve shows kill deaths and excludes deaths in the final 15 seco
  const [legend,cards]=ranked.split('<div class="guild-improve-parse-grid">');
  assert.match(legend,/class="guild-improve-parse-legend"/);
  assert.deepEqual([...legend.matchAll(/data-parse-color="([^"]+)"/g)].map(match=>match[1]),
-  ['grey','green','blue','purple','orange','pink']);
+  ['grey','green','blue','purple','orange','pink','gold']);
  assert.match(legend,/Фиолетовый · Очень хороший<\/span> <small>75–&lt;95%/);
  assert.deepEqual([...cards.matchAll(/<h4>Parse (\d+)<\/h4>/g)].map(match=>Number(match[1])),[0,24,25,49,50,74]);
  assert.doesNotMatch(cards,/data-parse-color="(?:purple|orange|pink)"/);
@@ -288,7 +289,7 @@ test('Performance and deaths stay separate and Parse always uses the normal repo
  View.state.parseTimeframe='Historical';assert.match(View.chart([f],'dps',true),/82%/);
  const partial=View.deathChart([{...f,deathsComplete:false}]);assert.match(partial,/death-incomplete/);assert.ok(!partial.includes('<rect'));
 });
-test('Guild history offers raid cards with player records and boss cards for the selected raid',()=>{
+test('Guild history offers boss cards across all raids and narrows them to the selected raid',()=>{
  const first={...fight(10000),zoneID:3001,raidName:'Onyxia',name:'Onyxia',encounterID:251084};
  const second={...fight(20000),zoneID:3002,raidName:'Hyjal Summit',name:'Other',encounterID:3337};
  Object.assign(View.state,{selected:'one',raid:'',boss:''});
@@ -296,7 +297,13 @@ test('Guild history offers raid cards with player records and boss cards for the
  assert.match(html,/Все рейды/);
  assert.match(html,/zones\/zone-3002\.png/);
  assert.match(html,/bosses\/1084-icon\.jpg/);
- assert.doesNotMatch(html,/zone-3003|data-history-filter="boss"/);
+ assert.doesNotMatch(html,/zone-3003/);
+ assert.match(html,/data-history-filter="boss" data-value="" aria-pressed="true"/);
+ assert.match(html,/data-history-filter="boss" data-value="Onyxia"/);
+ assert.match(html,/data-history-filter="boss" data-value="Other"/);
+ View.state.boss="Other";
+ assert.deepEqual(Array.from(View.filterContext([first,second]).bossFights),[second]);
+ View.state.boss="";
  View.state.raid='3001';
  const filters=View.filterContext([first,second]);
  assert.deepEqual([...filters.bosses.keys()],['Onyxia']);
@@ -512,17 +519,18 @@ test('The player header ranks specs by recorded role usage across lockouts and l
 });
 test('Personal raid scores count unique recorded kills and average boss-level parse summaries',()=>{
  const raid={zone:3003,bosses:['Boss','Second Boss',"Del’lynar Songwood",'Unkilled']};
- function kill(date,{name='Boss',metric='dps',parse,rate=125,durationMs=45000,zoneID=3003,kill=true}={}){
+ function kill(date,{name='Boss',metric='dps',parse,rank,rate=125,durationMs=45000,zoneID=3003,kill=true}={}){
   const f={...fight(date,'report'+date),zoneID,name,durationMs,kill};
   const p=f.players[0];
   if(metric==='hps')Object.assign(p,{className:'Priest',specName:'Holy'});
   p[metric]=rate;
+  if(rank!==undefined)p.rankings={Today:{[metric]:{compare:'Rankings',timeframe:'Today',version:1,value:rank}}};
   if(parse!==undefined)p.parses={Today:{[metric]:{compare:'Parses',timeframe:'Today',version:6,value:parse}}};
   return f;
  }
  const first=kill(1000,{parse:40}),dupe=kill(2000,{parse:40});
  const fights=[first,dupe,kill(30000,{parse:80,rate:620}),kill(60000,{metric:'hps',rate:750,durationMs:31000}),
-  kill(90000,{name:'Second Boss',parse:0}),kill(120000,{name:"Del'lynar Songwood",parse:100}),
+  kill(90000,{name:'Second Boss',parse:0}),kill(120000,{name:"Del'lynar Songwood",parse:99,rank:100}),
   kill(150000,{name:'Unkilled',parse:99,kill:false}),kill(180000,{zoneID:3002,parse:99}),kill(210000,{parse:99})];
  fights.at(-1).players.shift();
  const score=View.raidScoreStats(View.canonicalFights(fights),raid,'one');
@@ -530,14 +538,17 @@ test('Personal raid scores count unique recorded kills and average boss-level pa
  assert.equal(score.bossesKilled,3);
  assert.equal(score.rows.length,4);
  assert.equal(score.bestAverage,60);
- assert.equal(score.medianAverage,160/3);
+ assert.equal(score.medianAverage,159/3);
+ assert.equal(score.rows[2].best,100);
+ assert.equal(score.rows[2].median,99);
+ assert.equal(score.rows[2].parseFallback,false);
  const {metrics,...boss}=score.rows[0];
- assert.deepEqual(boss,{name:'Boss',kills:3,dps:620,hps:750,fastest:31000,best:80,median:60});
- assert.deepEqual({...metrics.dps},{best:80,median:60});
+ assert.deepEqual(boss,{name:'Boss',kills:3,dps:620,hps:750,fastest:31000,best:80,median:60,parseFallback:true});
+ assert.deepEqual({...metrics.dps},{best:80,median:60,parseFallback:true});
  assert.equal(score.rows[1].best,0);
  assert.equal(score.rows[3].best,null);
 });
-test('Character Overview defaults to the most-played role and filters raid scores by metric',()=>{
+test('Character Overview defaults to the most-played role and allows either metric across all roles',()=>{
  const raid={zone:3002,bosses:['Boss']};
  const records=[
   {className:'Paladin',specName:'Protection',dps:400,hps:15},
@@ -553,7 +564,7 @@ test('Character Overview defaults to the most-played role and filters raid score
  const onyxia={...fight(5000),zoneID:3001,name:'Onyxia'};
  Object.assign(onyxia.players[0],records[1].players[0],{parses:{Today:{hps:{compare:'Parses',timeframe:'Today',version:6,value:90}}}});
  const combined=View.profileRaidScores([...records,onyxia],'one','hps');
- assert.match(combined,/<dl class="guild-score-summary">[^]*?70%[^]*?67[.,]5%[^]*?Записанные убийства<\/dt><dd>3<\/dd>[^]*?Боссов убито<\/dt><dd>2 \/ 2<\/dd>[^]*?<\/dl>/);
+ assert.match(combined,/<dl class="guild-score-summary">[^]*?70%[^]*?65%[^]*?Записанные убийства<\/dt><dd>4<\/dd>[^]*?Боссов убито<\/dt><dd>2 \/ 2<\/dd>[^]*?<\/dl>/);
  assert.equal((combined.match(/<dl class="guild-score-summary">/g)??[]).length,1);
  assert.deepEqual([...combined.matchAll(/<h4 id="guildScoreRaidTitle-\d+">([^<]+)<\/h4>/g)].map(match=>match[1]),['Hyjal Summit','Barrow Deeps','Onyxia']);
  assert.equal((combined.match(/<table class="battle-table guild-score-table">/g)??[]).length,3);
@@ -561,16 +572,19 @@ test('Character Overview defaults to the most-played role and filters raid score
  assert.match(combined,/Среднее по всем рейдам/);
  const html=View.profileRaidScores(records,'one');
  assert.match(html,/<select id="guildScoreMetric">[\s\S]*<option value="hps" selected>HPS<\/option>/);
- assert.match(html,/Макс\. HPS.*<td>950<\/td><td>2<\/td><td>0:46<\/td>/s);
+ assert.match(html,/Макс\. HPS.*<td>950<\/td><td>3<\/td><td>0:45<\/td>/s);
  const damage=View.profileRaidScores(records,'one','dps');
  assert.match(damage,/<option value="dps" selected>DPS<\/option>/);
- assert.match(damage,/Макс\. DPS.*<td>400<\/td><td>1<\/td><td>0:45<\/td>/s);
+ assert.match(damage,/Макс\. DPS.*<td>400<\/td><td>3<\/td><td>0:45<\/td>/s);
  const onlyTank=View.profileRaidScores(records.slice(0,1),'one','hps');
- assert.match(onlyTank,/<select id="guildScoreMetric" disabled>\s*<option value="dps" selected>DPS<\/option>/);
+ assert.match(onlyTank,/<select id="guildScoreMetric">\s*<option value="dps">DPS<\/option><option value="hps" selected>HPS<\/option>/);
+ assert.match(onlyTank,/Макс\. HPS[^]*<td>15<\/td><td>1<\/td><td>0:45<\/td>/);
  const onlyHealers=View.profileRaidScores(records.slice(1),'one');
- assert.match(onlyHealers,/<select id="guildScoreMetric" disabled>\s*<option value="hps" selected>HPS<\/option>/);
+ assert.match(onlyHealers,/<select id="guildScoreMetric">\s*<option value="dps">DPS<\/option><option value="hps" selected>HPS<\/option>/);
+ const healerDamage=View.profileRaidScores(records.slice(1),'one','dps');
+ assert.match(healerDamage,/Макс\. DPS[^]*<td>60<\/td><td>2<\/td><td>0:46<\/td>/);
 });
-test('Current raid best averages exclude healer and tank DPS and preserve eligible off-spec scores',()=>{
+test('Current raid averages include tank DPS and preserve eligible off-spec scores',()=>{
  const current=[{zone:3002,bosses:['A','B']},{zone:3001,bosses:['C']}];
  function ranked(zoneID,name,specName,dps,hps,kill=true){
   const f={...fight(1000),name,zoneID,kill};
@@ -591,17 +605,17 @@ test('Current raid best averages exclude healer and tank DPS and preserve eligib
  const partial=View.currentRaidSummary([records[0],records[1],extra,records.at(-1)],current,'one');
  assert.equal(partial.bossesKilled,1);
  assert.equal(partial.totalBosses,3);
- assert.deepEqual({...averages.dps},{best:80,median:75});
+ assert.deepEqual({...averages.dps},{best:95,median:80});
  assert.deepEqual({...averages.hps},{best:80,median:80});
  const {averages:healer}=View.currentRaidSummary(records.slice(2,4),current,'one');
  assert.deepEqual({...healer.dps},{best:null,median:null});
  assert.deepEqual({...healer.hps},{best:75,median:75});
  assert.equal(View.currentRaidSummary([tank],current,'one').bossesKilled,1);
  const tankCard=View.profileBestAverages([tank],current,'one','tank');
- assert.match(tankCard,/<strong>TANK<\/strong>[\s\S]*<progress [^>]*value="1" max="3">/);
- assert.doesNotMatch(tankCard,/<table/);
+ assert.match(tankCard,/<th scope="row">DPS<\/th>[^]*data-parse-color="gold">100%[^]*<progress [^>]*value="1" max="3">/);
+ assert.doesNotMatch(tankCard,/<strong>TANK<\/strong>/);
  const mixedCard=View.profileBestAverages([...records,tank],current,'one','tank');
- assert.match(mixedCard,/<th scope="row">DPS<\/th>.*80%/);
+ assert.match(mixedCard,/<th scope="row">DPS<\/th>.*95%.*80%/);
  assert.match(mixedCard,/<th scope="row">HPS<\/th>/);
 });
 test('Death recap shows damage and healing received in the eight seconds before death',()=>{
@@ -673,7 +687,7 @@ test('Fight performance uses the fight role, cached table metrics, and complete 
  assert.equal(View.fightPerformance(encounter,tank,{...packet,status:'partial'}).rankFor('damageTaken'),null);
 });
 test('Raid score colors and links remain valid after removing the personal raid selector',()=>{
- for(const [score,color] of [[0,'grey'],[25,'green'],[50,'blue'],[75,'purple'],[95,'orange'],[99,'pink'],[100,'pink']]){
+ for(const [score,color] of [[0,'grey'],[25,'green'],[50,'blue'],[75,'purple'],[95,'orange'],[99,'pink'],[99.99,'pink'],[100,'gold']]){
   assert.match(View.scorePercent(score),new RegExp('data-parse-color="'+color+'"'));
  }
  assert.equal(View.scorePercent(null),'—');

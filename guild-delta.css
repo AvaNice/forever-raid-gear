@@ -144,6 +144,7 @@
 .guild-fight-support .description {margin:8px 0 0}
 .guild-output-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px}
 .guild-output-heading h3 {margin:0}
+.guild-fight-spell-rank {color:var(--muted);white-space:nowrap}
 .guild-output-controls {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;margin-inline-start:auto;min-width:0}
 .guild-output-controls label {display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
 #guildView .guild-output-heading :is(select,.dd) {
@@ -460,6 +461,7 @@ html[lang="en"] .guild-improve-role-count [lang="ru"],html:not([lang="en"]) .gui
 .guild-score-percent[data-parse-color=purple] {color:#c389ff}
 .guild-score-percent[data-parse-color=orange] {color:#ff9a45}
 .guild-score-percent[data-parse-color=pink] {color:#ff80cf}
+.guild-score-percent[data-parse-color=gold] {color:#e5cc80}
 .guild-raid-scores .description {margin:12px 0 0}
 
 .guild-armory {

@@ -21,14 +21,19 @@ globalThis.Delta=(()=>{
  }
  function applyTooltip(el,data){
   if(!el.isConnected||!data)return;
-  const icon=image(data.icon);
+  const icon=image(el.dataset.spellIcon??data.icon);
   if(!el.hasAttribute('data-delta-spell-details')){if(icon)el.innerHTML=icon;return;}
   const meta=spellDetails(data);
   const iconSlot=el.querySelector('.delta-icon');
   if(icon&&iconSlot)iconSlot.innerHTML=icon;
-  const rank=el.querySelector('[data-fight-spell-rank]');
-  if(meta.rank&&rank){rank.querySelector('[data-spell-value]').textContent=meta.rank;rank.hidden=false;}
-  globalThis.ItemTooltips?.register({[el.dataset.tooltipItem]:{kind:'spell',name:el.dataset.spellName,...meta}});
+  const fallback=el.querySelector('[data-spell-value]');
+  const tooltipRank=el.dataset.spellRank??(fallback?meta.rank:undefined);
+  if(fallback&&tooltipRank){
+   fallback.textContent=tooltipRank;
+   fallback.parentElement.hidden=false;
+  }
+  globalThis.ItemTooltips?.register({[el.dataset.tooltipItem]:{kind:'spell',name:el.dataset.spellName,
+   description:meta.description,rank:tooltipRank}});
  }
  function drain(){
   while(loading<4&&pending.size){

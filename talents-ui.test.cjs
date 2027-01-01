@@ -148,21 +148,20 @@ test('WoWTBC PvE guides cover every spec and drive fight recommendations for rel
  assert.deepEqual(Array.from(caster.better,item=>item.item.itemID),[13935]);
 });
 
-test('Blasted Lands substitutes need confirmed missing player buffs and explain the recommendation',()=>{
+test('Blasted Lands buffs are optional with class buffs and disappear from suggestions when one was used',()=>{
  if(!context.RaidConsumables)vm.runInContext(fs.readFileSync(__dirname+'/raid-consumables.js','utf8'),context);
- const player={actorID:8,className:'Druid',specName:'Restoration',consumables:{status:'available',castsAvailable:true,effects:[]}};
- const packet={abilities:[{gameID:23028,name:'Arcane Brilliance (Rank 1)'},{gameID:10,name:'Another buff'}],
-  initialAuras:[{actorID:7,abilityID:23028},{actorID:8,abilityID:10}]};
- assert.ok(!context.ConsumeView.consumableReview(player).prep.some(item=>item.itemID===8423));
- assert.ok(context.ConsumeView.consumableReview(player,{packet}).prep.some(item=>item.itemID===8423));
- assert.match(context.ConsumeView.player(player,20,{packet}),/Cerebral Cortex Compound.*Усиление на старте боя не зафиксировано.*Arcane Intellect/);
- packet.initialAuras.push({actorID:8,abilityID:23028});
- assert.ok(!context.ConsumeView.consumableReview(player,{packet}).prep.some(item=>item.itemID===8423));
- player.consumables.classBuffsAtPull=['Arcane Intellect'];
- assert.ok(!context.ConsumeView.consumableReview(player).prep.some(item=>item.itemID===8423));
- player.consumables.classBuffsAtPull=['Power Word: Fortitude'];
- Object.assign(player,{className:'Warrior',specName:'Protection'});
- assert.ok(!context.ConsumeView.consumableReview(player).prep.some(item=>item.itemID===8411));
+ const player={className:'Druid',specName:'Restoration',consumables:{status:'available',castsAvailable:true,classBuffsAtPull:['Arcane Brilliance'],effects:[]}};
+ const review=context.ConsumeView.consumableReview(player);
+ assert.ok(!review.checks.prep.some(entry=>entry.item.itemID===8423));
+ assert.equal(review.optional[0].item.itemID,8423);
+ const html=context.ConsumeView.player(player);
+ assert.match(html,/Необязательные расходники Выжженных земель[^]*Cerebral Cortex Compound/);
+ assert.doesNotMatch(html.split('Необязательные расходники Выжженных земель')[0],/Cerebral Cortex Compound/);
+ player.consumables.effects.push({itemID:8424,name:'Gizzard Gum',observedBuff:true,activeAtStart:true});
+ assert.equal(context.ConsumeView.consumableReview(player).optional.length,0);
+ assert.match(context.ConsumeView.player(player),/Gizzard Gum/);
+ player.consumables.effects=[];player.consumables.buffsAvailable=false;
+ assert.equal(context.ConsumeView.consumableReview(player).optional.length,0);
 });
 
 test('Temporary weapon oils in fight gear are shown without inventing a cast or recommending the same coating',()=>{

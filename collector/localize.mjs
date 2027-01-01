@@ -25,6 +25,7 @@ async function main(){
   }
  }
  const zones=new Map(db.zones.map(z=>[Number(z.id),z.name]));for(const area of areas){const en=zones.get(Number(area.ID)),ru=area.AreaName_lang;if(en&&ru&&/[А-Яа-яЁё]/.test(ru))names[en]=ru;}names['Onyxia’s Lair']=names["Onyxia's Lair"];names['Barrow Deeps']=names['The Barrow Deeps'];names.Onyxia='Ониксия';
- await mkdir(new URL('locales/',root),{recursive:true});await writeFile(new URL('locales/spells.json',root),JSON.stringify({build,source:'Blizzard SpellName via wago.tools; English tooltips from wowsims Forever',spells:spellNames(spells,tooltipSets)})+'\n');await writeFile(new URL('locales/ru-game.json',root),JSON.stringify({build,source:'Blizzard client via wago.tools; English names and resolved effects from wowsims Forever',names,texts})+'\n');console.log(`Localized ${Object.keys(names).length} game names and ${Object.keys(texts).length} descriptions.`);
+ const existingSpells=await readFile(new URL('locales/spells.json',root),'utf8').then(JSON.parse).catch(error=>{if(error.code!=='ENOENT')throw error;return {};});
+ await mkdir(new URL('locales/',root),{recursive:true});await writeFile(new URL('locales/spells.json',root),JSON.stringify({build,source:'Blizzard SpellName via wago.tools; English tooltips from wowsims Forever',spells:spellNames(spells,tooltipSets),rankCatalog:existingSpells.rankCatalog})+'\n');await writeFile(new URL('locales/ru-game.json',root),JSON.stringify({build,source:'Blizzard client via wago.tools; English names and resolved effects from wowsims Forever',names,texts})+'\n');console.log(`Localized ${Object.keys(names).length} game names and ${Object.keys(texts).length} descriptions.`);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main();

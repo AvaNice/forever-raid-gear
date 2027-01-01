@@ -7,7 +7,7 @@ async function request(handler,url,method='GET'){
  const chunks=[],headers={};let status=200;const res=new Writable({write(chunk,encoding,callback){chunks.push(Buffer.from(chunk));callback();}});res.setHeader=(k,v)=>headers[k.toLowerCase()]=v;res.writeHead=(n,h={})=>{status=n;for(const [k,v]of Object.entries(h))res.setHeader(k,v);};await handler({url,method},res);await finished(res);return {status,headers,body:Buffer.concat(chunks).toString()};
 }
 test('Contributor preview serves browser assets but cannot expose repository metadata, queue, server or credentials',async()=>{
- const handler=await createHandler();assert.match((await request(handler,'/')).body,/Forever Logs Helper/);assert.doesNotMatch((await request(handler,'/')).body,/@@BUILD@@/);
+ const handler=await createHandler();assert.match((await request(handler,'/')).body,/I SHO Forever Logs/);assert.doesNotMatch((await request(handler,'/')).body,/@@BUILD@@/);
  for(const path of ['/.git/config','/.env','/.queue/state.json','/service/worker.mjs','/package.json'])assert.equal((await request(handler,path)).status,404);
  assert.equal((await request(handler,'/','POST')).status,405);
 });

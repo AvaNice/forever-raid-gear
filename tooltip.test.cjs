@@ -12,10 +12,10 @@ test('Missing metadata and missing effects remain explicit',()=>{
 });
 
 test('Spell tooltips show the rank and escaped description after the item catalog loads',()=>{
- tooltip.register({'fight-spell-11661':{kind:'spell',name:'Shadow Bolt',level:'60',rank:'10',description:'Deals <shadow> damage.'}});
+ tooltip.register({'fight-spell-11661':{kind:'spell',name:'Shadow Bolt',level:'60',rank:'10',maxRank:11,description:'Deals <shadow> damage.'}});
  tooltip.configure({});
  const html=tooltip.html('fight-spell-11661');
- assert.match(html,/Shadow Bolt[^]*Ранг заклинания<\/span> 10/);
+ assert.match(html,/Shadow Bolt[^]*Ранг заклинания<\/span> 10<\/div>/);
  assert.doesNotMatch(html,/Уровень заклинания|60/);
  assert.match(html,/Deals &lt;shadow&gt; damage\./);
 });

@@ -189,7 +189,7 @@ globalThis.ConsumeView=(()=>{
    .map(ability=>ability.name.replace(/ \(Rank \d+\)$/i,''));
   if(!names.length)return undefined;
   const rules=globalThis.RaidConsumables?.rules;
-  const relevant=new Set(Object.values({...rules?.statOverrides,...rules?.fallbackBuffs}).flat());
+  const relevant=new Set(Object.values(rules?.statOverrides??{}).flat());
   return [...new Set(names.filter(name=>relevant.has(name)))];
  }
  function consumableReview(p,{zoneID,packet}={}){
@@ -220,17 +220,11 @@ globalThis.ConsumeView=(()=>{
   const classBuffs=pullClassBuffs(p,packet);
   const abilityNames=new Set(classBuffs);
   const raidStats=new Set(Object.entries(catalog.rules.statOverrides).filter(([,names])=>names.some(name=>abilityNames.has(name))).map(([group])=>group));
-  const replacementBuffs={...catalog.rules.statOverrides,...catalog.rules.fallbackBuffs};
-  const reason=item=>replacementBuffs[catalog.rules.classBuffFallbacks[item.itemID]];
-  const prep=[],combat=[],alternatives=new Map(),checks={prep:[],combat:[]};
+  const prep=[],combat=[],optional=[],alternatives=new Map(),checks={prep:[],combat:[]};
   const ranks=Object.values(catalog.choices);
   const assigned=new Set();
   const matchesOptions=(fact,ids)=>fact.matches.length>0&&fact.matches.every(item=>ids.has(item.itemID));
   function check(options,kind,category){
-   options=options.filter(item=>{
-    const names=reason(item);
-    return !names||(classBuffs&&!names.some(name=>abilityNames.has(name)));
-   });
    if(!options.length)return;
    const critOnly=options.every(item=>item.groups.includes('elixirCrit'))&&
     options.some(item=>item.groups.includes('intellect')||item.groups.includes('spirit'));
@@ -239,7 +233,7 @@ globalThis.ConsumeView=(()=>{
    const facts=observed.filter(fact=>(kind==='prep'||fact.cast)&&!matchesOptions(fact,lesser));
    if(facts.some(fact=>matchesOptions(fact,ids))){
     const [item,...other]=options;
-    checks[kind].push({item,alternatives:other,used:true,hint:reason(item),critOnly});
+    checks[kind].push({item,alternatives:other,used:true,critOnly});
     return;
    }
    const canCheckMissing=kind==='prep'?p.consumables.buffsAvailable!==false:p.consumables.castsAvailable===true;
@@ -249,13 +243,21 @@ globalThis.ConsumeView=(()=>{
     item.groups.some(group=>!raidStats.has(group))):covered.has(category)?[]:options;
    const [item,...other]=ready;
    if(!item)return;
-   checks[kind].push({item,alternatives:other,used:false,hint:reason(item),critOnly});
+   checks[kind].push({item,alternatives:other,used:false,critOnly});
    if(kind==='prep'){
     prep.push(item);
     item.groups.forEach(group=>assigned.add(group));
    }else combat.push(item);
   }
-  for(const options of plan.prep)check(options,'prep');
+  const isBlastedLands=item=>item.groups.includes('blastedLands');
+  const showOptional=p.consumables.buffsAvailable!==false&&!observed.some(fact=>fact.groups.has('blastedLands'));
+  for(const options of plan.prep){
+   check(options.filter(item=>!isBlastedLands(item)),'prep');
+   if(showOptional){
+    const [item,...alternatives]=options.filter(isBlastedLands);
+    if(item)optional.push({item,alternatives});
+   }
+  }
   for(const entry of checks.prep){
    if(entry.used)continue;
    const otherGroups=new Set(prep.filter(other=>other!==entry.item).flatMap(other=>other.groups));
@@ -271,22 +273,20 @@ globalThis.ConsumeView=(()=>{
    const item=strongerOption(effect,upgrades);
    return item?[{name:effect.name,item,prep:effect.activeAtStart||!(effect.casts>0),combat:effect.casts>0}]:[];
   });
-  return {prep,combat,checks,alternatives,better,roleLabel,specLabel,incomplete:p.consumables.castsAvailable!==true||p.consumables.buffsAvailable===false};
+  return {prep,combat,optional,checks,alternatives,better,roleLabel,specLabel,incomplete:p.consumables.castsAvailable!==true||p.consumables.buffsAvailable===false};
  }
  function suggestionCards(entries){
   if(!entries.length)return '';
   const card=item=>playerConsumableLink(item,consumableIcon(item)+'<span>'+esc(item.name)+'</span>','class="player-consume-suggestion"');
-  return '<ul class="player-consume-missing">'+entries.map(({item,used,missing,alternatives,hint,critOnly,upgradeFrom})=>
+  return '<ul class="player-consume-missing">'+entries.map(({item,used,missing,alternatives,critOnly,upgradeFrom})=>
    '<li>'+card(item)+(alternatives?.length?'<small class="player-consume-alternatives">'+alternatives.map(option=>
     '<span><span>или</span> '+card(option)+'</span>').join('')+'</small>':'')+
-    (hint?.length?'<small class="player-consume-buff-hint"><span>Усиление на старте боя не зафиксировано</span> · '+esc(hint.join(' / '))+'</small>':'')+
     (critOnly?'<small class="player-consume-buff-hint">Здесь рекомендуется только ради +2% к шансу критического удара.</small>':'')+
     (upgradeFrom?.size?'<small class="player-consume-buff-hint"><span>Более сильная замена для</span> '+esc([...upgradeFrom].sort().join(', '))+'</small>':'')+
     (missing===undefined?'':'<small class="player-consume-fight-count"><span><span>Использовано</span> '+used+'</span>'+
      '<span class="player-consume-missed"><span>Пропущено</span> '+missing+'</span></small>')+'</li>').join('')+'</ul>';
  }
- function missingConsumables(p,context){
-  const review=consumableReview(p,context);
+ function missingConsumables(p,context,review){
   if(!review)return '';
   const {checks,roleLabel,specLabel,incomplete}=review;
   const line=(title,entries)=>{
@@ -298,6 +298,7 @@ globalThis.ConsumeView=(()=>{
   const cardClass=context?.raidHistory?' mechanic-pick-card has-problem':'';
   return '<div class="player-consume-hint'+cardClass+'"><h4>Рекомендуемые расходники, которых нет в логе</h4>'+
    '<p class="player-consume-context"><span>Рекомендации для</span> <span>'+roleLabel+'</span> · <span>'+esc(p.className)+'</span> · <span>'+esc(specLabel)+'</span></p>'+lines+
+   (lines?'<p class="description">Отсутствие эффекта в логе не подтверждает, что расходник не был использован.</p>':'')+
    (incomplete?'<p>Часть данных о расходниках недоступна.</p>':'')+'</div>';
  }
  function weaponCoatingsFromGear(p){
@@ -339,8 +340,12 @@ globalThis.ConsumeView=(()=>{
   const note=!available?`<p class="description">${p.rank>limit?'Расходники собираются для топ‑'+limit+'.':'Расходники ещё не загружены.'}</p>`:!body?'<p class="description">Распознанные расходники в логе не найдены.</p>':'';
   return body+note;
  }
- function player(p,limit=20,context={}){
-  return `<section class="player-consumables"><h3>Расходники игрока</h3>${recordedConsumables(p,limit,context)}${missingConsumables(p,context)}</section>`;
+ function optionalConsumables(entries){
+  return entries.length?'<div class="player-consume-group"><h4>Необязательные расходники Выжженных земель</h4>'+suggestionCards(entries)+'</div>':'';
  }
- return {render,aggregate,player,withFightConsumables,consumableReview,pullClassBuffs,suggestionCards,recordedConsumables,consumableIconURL};
+ function player(p,limit=20,context={}){
+  const review=consumableReview(p,context);
+  return `<section class="player-consumables"><h3>Расходники игрока</h3>${recordedConsumables(p,limit,context)}${missingConsumables(p,context,review)}${optionalConsumables(review?.optional??[])}</section>`;
+ }
+ return {render,aggregate,player,withFightConsumables,consumableReview,pullClassBuffs,suggestionCards,optionalConsumables,recordedConsumables,consumableIconURL};
 })();

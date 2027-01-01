@@ -29,7 +29,7 @@ export function extractConsumables(buffTable,castTable,fight,index){
  }
  const activeAtStart=aura=>(aura.bands??[]).some(b=>Number.isFinite(fight?.startTime)&&b.startTime<=fight.startTime+1000&&b.endTime>fight.startTime);
  for(const aura of Array.isArray(auras)?auras:[]){const row=record(aura);if(!row)continue;row.observedBuff=true;row.activeAtStart=activeAtStart(aura);result.set(row.spellID,row);}
- const names=new Set(Object.values({...raidConsumables.rules.statOverrides,...raidConsumables.rules.fallbackBuffs}).flat());
+ const names=new Set(Object.values(raidConsumables.rules.statOverrides).flat());
  const relevant=(Array.isArray(auras)?auras:[]).map(aura=>({aura,name:aura.name?.replace(/ \(Rank \d+\)$/i,'')}))
   .filter(({name})=>names.has(name));
  const classBuffsAtPull=Array.isArray(auras)&&Number.isFinite(fight?.startTime)&&relevant.every(({aura})=>Array.isArray(aura.bands))

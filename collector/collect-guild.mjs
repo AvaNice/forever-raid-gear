@@ -45,7 +45,7 @@ try{
  await backfillFightEnchants(guild.reports,api,checkpoint);
  // Complete the small per-fight Parse pass before entering per-player chemistry.
  parsePass:for(const {r,f} of dueParseFights(guild.reports)){
-  try{const result=await api.query(parseQuery,{code:r.code,fight:f.id},12,10);const matched=applyParses(f,result.reportData.report);console.log(`Guild Parse ${r.code}:${f.id}: ${matched} values stored (Parses, Today).`);}
+  try{const result=await api.query(parseQuery,{code:r.code,fight:f.id},24,20);const matched=applyParses(f,result.reportData.report);console.log(`Guild Parse ${r.code}:${f.id}: ${matched} parse values stored and rankings refreshed (Today).`);}
   catch(error){if(error instanceof QuotaPause){if(error.message.includes('database')){paused=error.message;break parsePass;}throw error;}f.parsesRetryAt=Date.now()+3600000;f.parsesRetryVersion=parseVersion;f.parsesError=error.message;console.warn('Guild Parse deferred: '+error.message);}
   await checkpoint();
  }

@@ -14,7 +14,7 @@ body {padding:0 3vw 48px;background:#0d1012;font:14px/1.45 system-ui,sans-serif;
 .window {max-width:1440px;padding:0;border:0;background:none;box-shadow:none}
 .window:before,.window:after {display:none}
 .topbar {padding:14px 0;background:none;border-color:var(--line);margin-bottom:14px;min-height:72px}
-.brand-icon {width:36px;height:40px;background:none;border:0;box-shadow:none}
+.brand-icon {width:36px;height:40px;object-fit:contain;flex:none;background:none;border:0;box-shadow:none}
 .brand h1 {font:700 21px system-ui;letter-spacing:-.7px;color:white;text-shadow:none;margin:0}
 button,.guild-fight-action,.tl-picker>summary {background:var(--raised);border:1px solid #394146;border-radius:5px;color:var(--text);padding:7px 12px;box-shadow:none}
 button:hover,.guild-fight-action:hover,.tl-picker>summary:hover {background:#2a384c;border-color:#637996}

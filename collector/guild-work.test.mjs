@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mechanicsVersion} from './mechanics-rules.mjs';
-import {parseVersion} from './guild-parses.mjs';
+import {parseVersion,rankingVersion} from './guild-parses.mjs';
 import {guildWork} from './guild-work.mjs';
 const now=Date.parse('2026-12-19T13:00:00Z'),state={guild:{listedAt:now,page:1}};
-const fight={performanceVersion:1,mechanicReview:{version:mechanicsVersion},targetDamage:{status:'available'},id:1,endTime:120000,timeline:{version:1,endTime:120000,status:'available'},kill:true,players:[{actorID:1,consumables:{status:'available'}}],parseStatus:{version:parseVersion,state:'available',fetchedAt:new Date(now).toISOString()}};
+const fight={performanceVersion:1,mechanicReview:{version:mechanicsVersion},targetDamage:{status:'available'},id:1,endTime:120000,timeline:{version:1,endTime:120000,status:'available'},kill:true,rankingStatus:{version:rankingVersion},players:[{actorID:1,consumables:{status:'available'}}],parseStatus:{version:parseVersion,state:'available',fetchedAt:new Date(now).toISOString()}};
 const guild={reports:[{catalogVersion:2,fightCatalog:[fight],fights:[fight]}]};
 test('Guild work takes priority until discovery, fight, Parse and chemistry tasks finish',()=>{
  assert.equal(guildWork(guild,state,now).ready,false);

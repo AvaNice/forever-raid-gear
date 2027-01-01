@@ -32,18 +32,6 @@ const RaidConsumables = {
       "Prayer of Fortitude"
     ]
   },
-  // These are optional substitutes for missing raid buffs, even where their effects can stack.
-  "classBuffFallbacks": {
-   "8410": "strength",
-   "8411": "health",
-   "8412": "agility",
-   "8423": "intellect",
-   "8424": "spirit"
-  },
-  "fallbackBuffs": {
-   "strength": ["Strength of Earth Totem", "Strength of Earth"],
-   "agility": ["Grace of Air Totem", "Grace of Air"]
-  },
   "sharedSecondary": [
     "elixirCrit"
   ],
@@ -59,7 +47,7 @@ const RaidConsumables = {
   "notes": [
     "One flask at a time. Flask bonuses are independent of elixir bonuses. Natural flasks keep their Stamina everywhere, with their extra bonus in Mount Hyjal, Hyjal Summit and Barrow Deeps.",
     "For elixirs sharing a stat, only the stronger contribution counts. Hybrid elixirs contribute separately to each stat. The 2% elixir crit contribution applies once.",
-    "Use one Well Fed buff and one Blasted Lands buff. Dragonbreath Chili is separate. Weapon oil or stone is per weapon, and can coexist with a separate class imbue.",
+    "Use one Well Fed buff. Blasted Lands buffs are optional and stack with class buffs and elixirs. Use at most one Blasted Lands buff at a time. Dragonbreath Chili is separate. Weapon oil or stone is per weapon, and can coexist with a separate class imbue.",
     "Alternatives marked equal give the same listed effect. Situational choices depend on gear, encounter, raid buffs or weapon. A shared spell in the log does not prove which equivalent item was used."
   ]
 },

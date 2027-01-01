@@ -18,6 +18,6 @@ export async function createHandler({root=resolve('.'),fetchPublic=fetch}={}){
  if(req.method==='HEAD'){res.end();return;}if(path==='index.html'){res.end((await readFile(join(root,path),'utf8')).replaceAll('@@BUILD@@','development'));return;}createReadStream(join(root,path)).pipe(res);
  }catch{if(!res.headersSent)res.writeHead(502);res.end('Preview request failed');}
 };}
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){const port=Number(process.env.PORT??4173);if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT');createServer(await createHandler()).listen(port,'127.0.0.1',()=>console.log(`Forever Logs Helper: http://127.0.0.1:${port}\nMissing public /data/*.json files are read from the published site; no WCL API calls or credentials.`));
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){const port=Number(process.env.PORT??4173);if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT');createServer(await createHandler()).listen(port,'127.0.0.1',()=>console.log(`I SHO Forever Logs: http://127.0.0.1:${port}\nMissing public /data/*.json files are read from the published site; no WCL API calls or credentials.`));
 
 }

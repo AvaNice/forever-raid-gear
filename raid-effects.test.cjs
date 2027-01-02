@@ -7,7 +7,7 @@ const wfPack=events=>({...pack(events),actors:[...actors,{id:7,name:'Shaman',typ
 test('Windfury procs confirm use but cannot invent uptime, including avoided extra attacks',()=>{
  const p=wfPack([[1000,'damage',1,20,10610,100],[50000,'damage',2,20,10610,0,null,null,null,7]]),r=row(effects.model(p,wfFight),'windfury');
  assert.equal(r.status,'present');assert.equal(r.procCount,2);assert.equal(r.uptime,null);
- const html=effects.html(effects.model(p,wfFight),wfFight);assert.match(html,/процент определить нельзя/);assert.doesNotMatch(html,/Windfury[^<]*100%/);
+ const html=effects.html(effects.model(p,wfFight),wfFight);assert.match(html,/процент определить нельзя/);assert.doesNotMatch(html,/Windfury[^<]*100%/);assert.match(html,/Аптайм неизвестен/);assert.match(html,/Записанные установки в бою: 0/);assert.match(html,/первое 0:01 · последнее 0:50/);assert.match(html,/до пула/);
  const personal=wfPack([[1000,'applybuff',7,7,16362],[2000,'damage',7,20,439440,100]]);assert.equal(row(effects.model(personal,wfFight),'windfury').status,'unknown');
  assert.equal(row(effects.model(wfPack([]),fight),'windfury').status,'unavailable');
 });
@@ -15,6 +15,7 @@ test('Windfury lifetime stops at replacement and recall; relocation does not rem
  const p=wfPack([[5000,'cast',7,-1,10614],[5001,'summon',7,30,10614,null,null,null,null,null,null,1],[10000,'cast',7,-1,437009],[20000,'cast',7,-1,8177],[30000,'summon',7,30,10614,null,null,null,null,null,null,2],[45000,'cast',7,-1,1323420]]);
  const r=row(effects.model(p,wfFight),'windfury');assert.equal(r.uptime.activeMs,29999);assert.equal(r.uptime.exact,false);assert.equal(r.observations.filter(o=>o.evidence==='summon').length,2);
  assert.equal(r.sources[0].name,'Shaman');
+ const html=effects.html(effects.model(p,wfFight),wfFight);assert.match(html,/Записанные установки в бою: 2/);assert.match(html,/Shaman · 0:05, 0:30/);assert.match(html,/до 5 минут/);
 });
 test('Windfury unions multiple shamans, closes the matching pet instance, and expires after five minutes',()=>{
  const p=wfPack([[0,'summon',7,30,10614,null,null,null,null,null,null,1],[10000,'summon',8,30,10614,null,null,null,null,null,null,2],[20000,'death',20,30,null,null,null,null,null,null,null,1],[30000,'death',20,30,null,null,null,null,null,null,null,2]]);

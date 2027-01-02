@@ -1,6 +1,38 @@
 const test=require('node:test'),assert=require('node:assert/strict');const effects=require('./raid-effects.js');
 const players=[{actorID:1,name:'Tank',className:'Warrior',specName:'Protection'},{actorID:2,name:'Rogue',className:'Rogue',specName:'Combat'},{actorID:3,name:'Druid',className:'Druid',specName:'Restoration'},{actorID:4,name:'Warlock',className:'Warlock',specName:'Affliction'},{actorID:5,name:'Hunter',className:'Hunter',specName:'Marksmanship'},{actorID:6,name:'Tank2',className:'Paladin',specName:'Protection'}];
 const fight={id:1,reportCode:'TestReport',durationMs:60000,endTime:60000,name:'Boss',players},actors=[...players.map(p=>({id:p.actorID,name:p.name,type:'Player',subType:p.className})),{id:20,name:'Boss',type:'NPC',subType:'Boss'},{id:21,name:'Add',type:'NPC'}],pack=events=>({status:'available',actors,events:[[0,'damage',20,1,1,100],...events]}),row=(a,id)=>a.rows.find(r=>r.id===id);
+
+const wfFight={...fight,players:[...players,{actorID:7,name:'Shaman',className:'Shaman',specName:'Enhancement'},{actorID:8,name:'Shaman2',className:'Shaman',specName:'Restoration'}]};
+const wfPack=events=>({...pack(events),actors:[...actors,{id:7,name:'Shaman',type:'Player',subType:'Shaman'},{id:8,name:'Shaman2',type:'Player',subType:'Shaman'},{id:30,name:'zzOLDWindfury Totem III',type:'Pet',subType:'Pet'}]});
+test('Windfury procs confirm use but cannot invent uptime, including avoided extra attacks',()=>{
+ const p=wfPack([[1000,'damage',1,20,10610,100],[50000,'damage',2,20,10610,0,null,null,null,7]]),r=row(effects.model(p,wfFight),'windfury');
+ assert.equal(r.status,'present');assert.equal(r.procCount,2);assert.equal(r.uptime,null);
+ const html=effects.html(effects.model(p,wfFight),wfFight);assert.match(html,/процент определить нельзя/);assert.doesNotMatch(html,/Windfury[^<]*100%/);
+ const personal=wfPack([[1000,'applybuff',7,7,16362],[2000,'damage',7,20,439440,100]]);assert.equal(row(effects.model(personal,wfFight),'windfury').status,'unknown');
+ assert.equal(row(effects.model(wfPack([]),fight),'windfury').status,'unavailable');
+});
+test('Windfury lifetime stops at replacement and recall; relocation does not remove it',()=>{
+ const p=wfPack([[5000,'cast',7,-1,10614],[5001,'summon',7,30,10614,null,null,null,null,null,null,1],[10000,'cast',7,-1,437009],[20000,'cast',7,-1,8177],[30000,'summon',7,30,10614,null,null,null,null,null,null,2],[45000,'cast',7,-1,1323420]]);
+ const r=row(effects.model(p,wfFight),'windfury');assert.equal(r.uptime.activeMs,29999);assert.equal(r.uptime.exact,false);assert.equal(r.observations.filter(o=>o.evidence==='summon').length,2);
+ assert.equal(r.sources[0].name,'Shaman');
+});
+test('Windfury unions multiple shamans, closes the matching pet instance, and expires after five minutes',()=>{
+ const p=wfPack([[0,'summon',7,30,10614,null,null,null,null,null,null,1],[10000,'summon',8,30,10614,null,null,null,null,null,null,2],[20000,'death',20,30,null,null,null,null,null,null,null,1],[30000,'death',20,30,null,null,null,null,null,null,null,2]]);
+ assert.equal(row(effects.model(p,wfFight),'windfury').uptime.activeMs,30000);
+ const long={...wfFight,durationMs:400000,endTime:400000};assert.equal(row(effects.model(wfPack([[0,'cast',7,-1,10614]]),long),'windfury').uptime.activeMs,300000);
+ const partial={...wfPack([[0,'summon',7,30,10614],[20000,'damage',1,20,10610,100]]),status:'partial'};const r=row(effects.model(partial,wfFight),'windfury');assert.equal(r.uptime.activeMs,20000);assert.equal(r.uptime.exact,false);
+});
+test('Windfury recorded recipient auras include prepull, share rank changes and do not count a proc buff as uptime',()=>{
+ const p={...wfPack([[30000,'removebuff',30,1,10612],[15000,'refreshbuff',30,1,10609],[10000,'applybuff',7,7,10610]]),initialAuras:[{actorID:1,sourceID:7,abilityID:10612}]};
+ const r=row(effects.model(p,wfFight),'windfury');assert.equal(r.uptime.activeMs,30000);assert.equal(r.uptime.exact,true);assert.equal(r.targets[0].name,'Tank');
+ assert.equal(row(effects.model({...p,fightID:999},wfFight),'windfury').uptime,null);
+ globalThis.I18n={language:'en'};assert.match(effects.html(effects.model(p,wfFight),wfFight),/Windfury Totem/);delete globalThis.I18n;
+});
+test('Real Sonya Windfury replacements leave a measured lower bound without filling prepull or Grounding gaps',()=>{
+ const fixture=require('./fixtures/raid-effects-windfury.json'),r=row(effects.model(fixture.packet,fixture.fight),'windfury');
+ assert.equal(r.status,'present');assert.equal(r.uptime.activeMs,255578);assert.equal(r.uptime.exact,false);assert.equal(r.procCount,117);
+ const html=effects.html(effects.model(fixture.packet,fixture.fight),fixture.fight);assert.match(html,/≥ 84,4%/);assert.match(html,/не означает|Не означает/);
+});
 test('Player support groups confirmed buffs and resurrections by direction and counterpart',()=>{
  const packet={...pack([
   [1000,'cast',3,1,29166],[1002,'applybuff',3,1,29166],[1002,'applybuff',3,1,29166],

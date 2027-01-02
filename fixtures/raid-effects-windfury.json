@@ -1,0 +1,2656 @@
+{
+  "sourceURL": "https://forever.warcraftlogs.com/reports/9BckKLVyD8a1m4Rr?fight=57",
+  "fight": {
+    "id": 57,
+    "reportCode": "9BckKLVyD8a1m4Rr",
+    "name": "Sonya Darkhallow",
+    "startTime": 6426105,
+    "endTime": 6729008,
+    "durationMs": 302903,
+    "players": [
+      {
+        "actorID": 3,
+        "name": "Bagaboom Badabing",
+        "className": "Warrior",
+        "specName": "Fury"
+      },
+      {
+        "actorID": 2,
+        "name": "Zlaya Nastya",
+        "className": "Mage",
+        "specName": "Arcane"
+      },
+      {
+        "actorID": 6,
+        "name": "Ya Skorost",
+        "className": "Druid",
+        "specName": "Guardian"
+      },
+      {
+        "actorID": 8,
+        "name": "Saya Nara",
+        "className": "Druid",
+        "specName": "Restoration"
+      },
+      {
+        "actorID": 4,
+        "name": "Scyther Moon",
+        "className": "Priest",
+        "specName": "Holy"
+      },
+      {
+        "actorID": 5,
+        "name": "Лазлет Кинпикс",
+        "className": "Mage",
+        "specName": "Arcane"
+      },
+      {
+        "actorID": 9,
+        "name": "Avan Ice",
+        "className": "Paladin",
+        "specName": "Protection"
+      },
+      {
+        "actorID": 7,
+        "name": "Hadory Voin",
+        "className": "Warrior",
+        "specName": "Fury"
+      },
+      {
+        "actorID": 10,
+        "name": "Zeus Ult",
+        "className": "Shaman",
+        "specName": "Enhancement"
+      },
+      {
+        "actorID": 1,
+        "name": "Ula Thesilent",
+        "className": "Paladin",
+        "specName": "Retribution"
+      }
+    ]
+  },
+  "packet": {
+    "version": 1,
+    "reportCode": "9BckKLVyD8a1m4Rr",
+    "fightID": 57,
+    "startTime": 6426105,
+    "endTime": 6729008,
+    "durationMs": 302903,
+    "status": "available",
+    "nextPageTimestamp": null,
+    "actors": [
+      {
+        "id": -1,
+        "name": "Environment",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 1,
+        "name": "Ula Thesilent",
+        "type": "Player",
+        "subType": "Paladin",
+        "server": "PvP"
+      },
+      {
+        "id": 2,
+        "name": "Zlaya Nastya",
+        "type": "Player",
+        "subType": "Mage",
+        "server": "PvP"
+      },
+      {
+        "id": 3,
+        "name": "Bagaboom Badabing",
+        "type": "Player",
+        "subType": "Warrior",
+        "server": "PvP"
+      },
+      {
+        "id": 4,
+        "name": "Scyther Moon",
+        "type": "Player",
+        "subType": "Priest",
+        "server": "PvP"
+      },
+      {
+        "id": 5,
+        "name": "Лазлет Кинпикс",
+        "type": "Player",
+        "subType": "Mage",
+        "server": "PvP"
+      },
+      {
+        "id": 6,
+        "name": "Ya Skorost",
+        "type": "Player",
+        "subType": "Druid",
+        "server": "PvP"
+      },
+      {
+        "id": 7,
+        "name": "Hadory Voin",
+        "type": "Player",
+        "subType": "Warrior",
+        "server": "PvP"
+      },
+      {
+        "id": 8,
+        "name": "Saya Nara",
+        "type": "Player",
+        "subType": "Druid",
+        "server": "PvP"
+      },
+      {
+        "id": 9,
+        "name": "Avan Ice",
+        "type": "Player",
+        "subType": "Paladin",
+        "server": "PvP"
+      },
+      {
+        "id": 10,
+        "name": "Zeus Ult",
+        "type": "Player",
+        "subType": "Shaman",
+        "server": "PvP"
+      },
+      {
+        "id": 11,
+        "name": "Cat Familiar",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 12,
+        "name": "Deepscar Seer",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 13,
+        "name": "zzOLDStrength of Earth Totem IV",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 14,
+        "name": "zzOLDMana Spring Totem IV",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 15,
+        "name": "zzOLDWindfury Totem III",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 16,
+        "name": "Stone Giant",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 17,
+        "name": "Invisible Stalker",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 18,
+        "name": "Fungal Abomination",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 19,
+        "name": "Hoarfrost Revenant",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 20,
+        "name": "zzOLDMagma Totem IV",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 21,
+        "name": "Blistering Carbuncle",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 22,
+        "name": "Frost Elemental",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 23,
+        "name": "Fungal Brute",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 24,
+        "name": "Ice Elemental",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 25,
+        "name": "Frost Giant",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 26,
+        "name": "Deepscar Brute",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 27,
+        "name": "Rime Elemental",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 28,
+        "name": "Doomed Naturalist",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 29,
+        "name": "Forlorn Sentinel",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 30,
+        "name": "Fel Pollutant",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 31,
+        "name": "Cosmetic Pure Tear",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 32,
+        "name": "Cosmetic Tear",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 33,
+        "name": "Cat Familiar",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 34,
+        "name": "Well of Sorrow",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 35,
+        "name": "Corrupted Tear",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 36,
+        "name": "Huge Toad",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 37,
+        "name": "Larva",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 38,
+        "name": "Deathvenom Spiderling",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 39,
+        "name": "Broodweaver Arrax",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 40,
+        "name": "Khalith the Dreadspinner",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 41,
+        "name": "Poison Cleansing Totem",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 42,
+        "name": "zzOLDSearing Totem VI",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 43,
+        "name": "Coiled Gallows",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 44,
+        "name": "Deepfrost Matriarch",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 45,
+        "name": "Deepfrost Spiderling",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 46,
+        "name": "Deepscar Wendigo",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 47,
+        "name": "Crystal Revenant",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 48,
+        "name": "Spider",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 49,
+        "name": "Amethrax",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 50,
+        "name": "Amethyst Wall",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 51,
+        "name": "Blackmaw Defender",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 52,
+        "name": "Blackmaw Warrior",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 53,
+        "name": "Blackmaw Augur",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 54,
+        "name": "Legashi Slayer",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 55,
+        "name": "Blackmaw Ursa",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 56,
+        "name": "Legashi Spiritcaller",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 57,
+        "name": "Blackmaw Shaman",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 58,
+        "name": "Blackmaw Totemic",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 59,
+        "name": "Fire Nova Totem",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 60,
+        "name": "Elder Tangleclaw",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 61,
+        "name": "Earth Totem",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 62,
+        "name": "Wind Totem",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 63,
+        "name": "Raging Rumbler",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 64,
+        "name": "Fire Totem",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 65,
+        "name": "Water Totem",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 66,
+        "name": "Crushing Waters",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 67,
+        "name": "Deepscar Yeti",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 68,
+        "name": "Chillhowl",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 69,
+        "name": "Vor'danaar Sentry",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 70,
+        "name": "Vor'danaar Huntress",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 71,
+        "name": "Vor'danaar Priestess",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 72,
+        "name": "Vor'danaar Jailer",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 73,
+        "name": "Guardian Effigy",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 74,
+        "name": "Guardian Effigy",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 75,
+        "name": "Vor'danaar Wildkin",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 76,
+        "name": "Roach",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 77,
+        "name": "Oghma",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 78,
+        "name": "Vor'danaar Sentinel",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 79,
+        "name": "Darlissa",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 80,
+        "name": "Ravus",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 81,
+        "name": "Ze'flaera",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 82,
+        "name": "Nightsaber",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 83,
+        "name": "Hungering Felhound",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 84,
+        "name": "Del'lynar Songwood",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 85,
+        "name": "Arcane Image",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 86,
+        "name": "Arcane Image",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 87,
+        "name": "Sonya Darkhallow",
+        "type": "NPC",
+        "subType": "Boss",
+        "server": null
+      },
+      {
+        "id": 88,
+        "name": "Grounding Totem",
+        "type": "Pet",
+        "subType": "Pet",
+        "server": null
+      },
+      {
+        "id": 89,
+        "name": "Guardian Effigy",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 90,
+        "name": "Guardian Effigy",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 91,
+        "name": "Avatar of Vengeance",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 92,
+        "name": "Spirit of Vengeance",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      },
+      {
+        "id": 93,
+        "name": "Spirit of Vengeance",
+        "type": "NPC",
+        "subType": "NPC",
+        "server": null
+      }
+    ],
+    "abilities": [
+      {
+        "gameID": 10614,
+        "name": "Windfury Totem"
+      },
+      {
+        "gameID": 10610,
+        "name": "Windfury Totem"
+      },
+      {
+        "gameID": 437009,
+        "name": "Totemic Call"
+      },
+      {
+        "gameID": 1323420,
+        "name": "Totemic Recall"
+      },
+      {
+        "gameID": 8177,
+        "name": "Grounding Totem"
+      }
+    ],
+    "initialAuras": [],
+    "events": [
+      [
+        6535,
+        "damage",
+        3,
+        87,
+        10610,
+        669,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        6855,
+        "damage",
+        6,
+        87,
+        10610,
+        140,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        6977,
+        "cast",
+        10,
+        -1,
+        437009
+      ],
+      [
+        6977,
+        "summon",
+        10,
+        17,
+        437009,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        7524,
+        "damage",
+        6,
+        87,
+        10610,
+        138,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        9637,
+        "damage",
+        7,
+        87,
+        10610,
+        444,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        10996,
+        "damage",
+        6,
+        87,
+        10610,
+        162,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        11565,
+        "damage",
+        6,
+        87,
+        10610,
+        179,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        12334,
+        "damage",
+        1,
+        87,
+        10610,
+        586,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        14242,
+        "damage",
+        6,
+        87,
+        10610,
+        0,
+        null,
+        null,
+        null,
+        7
+      ],
+      [
+        15595,
+        "damage",
+        6,
+        87,
+        10610,
+        192,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        16765,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        16765,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        18488,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        18489,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        18951,
+        "damage",
+        6,
+        87,
+        10610,
+        371,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        19605,
+        "damage",
+        6,
+        87,
+        10610,
+        193,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        20133,
+        "damage",
+        7,
+        87,
+        10610,
+        565,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        20208,
+        "damage",
+        10,
+        87,
+        10610,
+        649,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        23468,
+        "damage",
+        10,
+        87,
+        10610,
+        665,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        26299,
+        "damage",
+        6,
+        87,
+        10610,
+        193,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        26857,
+        "damage",
+        6,
+        87,
+        10610,
+        190,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        27251,
+        "damage",
+        7,
+        87,
+        10610,
+        537,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        29912,
+        "damage",
+        7,
+        87,
+        10610,
+        482,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        30337,
+        "damage",
+        1,
+        87,
+        10610,
+        1539,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        31551,
+        "damage",
+        6,
+        87,
+        10610,
+        364,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        32243,
+        "damage",
+        6,
+        87,
+        10610,
+        187,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        32555,
+        "damage",
+        6,
+        87,
+        10610,
+        181,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        32594,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        32594,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        34734,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        34734,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        35637,
+        "damage",
+        1,
+        87,
+        10610,
+        836,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        35768,
+        "damage",
+        10,
+        87,
+        10610,
+        557,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        36142,
+        "damage",
+        7,
+        87,
+        10610,
+        509,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        40707,
+        "damage",
+        3,
+        87,
+        10610,
+        972,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        41346,
+        "damage",
+        9,
+        87,
+        10610,
+        191,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        43134,
+        "damage",
+        9,
+        87,
+        10610,
+        0,
+        null,
+        null,
+        null,
+        7
+      ],
+      [
+        43752,
+        "damage",
+        10,
+        87,
+        10610,
+        578,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        44691,
+        "damage",
+        3,
+        87,
+        10610,
+        501,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        46347,
+        "damage",
+        7,
+        87,
+        10610,
+        478,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        73641,
+        "cast",
+        10,
+        -1,
+        437009
+      ],
+      [
+        73642,
+        "summon",
+        10,
+        17,
+        437009,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        77703,
+        "damage",
+        6,
+        87,
+        10610,
+        182,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        79958,
+        "damage",
+        6,
+        87,
+        10610,
+        219,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        80674,
+        "damage",
+        10,
+        87,
+        10610,
+        650,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        83726,
+        "damage",
+        6,
+        87,
+        10610,
+        211,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        84139,
+        "damage",
+        10,
+        87,
+        10610,
+        1152,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        85531,
+        "damage",
+        3,
+        87,
+        10610,
+        454,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        86835,
+        "damage",
+        10,
+        87,
+        10610,
+        595,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        89549,
+        "damage",
+        6,
+        87,
+        10610,
+        463,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        93945,
+        "damage",
+        9,
+        87,
+        10610,
+        182,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        93997,
+        "damage",
+        7,
+        87,
+        10610,
+        464,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        95276,
+        "damage",
+        6,
+        87,
+        10610,
+        229,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        97306,
+        "damage",
+        7,
+        87,
+        10610,
+        511,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        97988,
+        "damage",
+        3,
+        87,
+        10610,
+        425,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        98296,
+        "damage",
+        6,
+        87,
+        10610,
+        205,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        99291,
+        "damage",
+        6,
+        87,
+        10610,
+        203,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        100307,
+        "damage",
+        6,
+        87,
+        10610,
+        464,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        101297,
+        "damage",
+        3,
+        87,
+        10610,
+        446,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        101325,
+        "damage",
+        6,
+        87,
+        10610,
+        232,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        102222,
+        "damage",
+        3,
+        87,
+        10610,
+        421,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        103672,
+        "damage",
+        7,
+        87,
+        10610,
+        459,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        103743,
+        "damage",
+        10,
+        87,
+        10610,
+        562,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        103923,
+        "damage",
+        1,
+        87,
+        10610,
+        751,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        104354,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        104355,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        3
+      ],
+      [
+        108537,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        108537,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        3
+      ],
+      [
+        108894,
+        "damage",
+        3,
+        87,
+        10610,
+        511,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        109473,
+        "damage",
+        6,
+        87,
+        10610,
+        228,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        110461,
+        "damage",
+        9,
+        87,
+        10610,
+        357,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        112472,
+        "cast",
+        10,
+        -1,
+        437009
+      ],
+      [
+        112472,
+        "summon",
+        10,
+        17,
+        437009,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        3
+      ],
+      [
+        136117,
+        "damage",
+        1,
+        87,
+        10610,
+        670,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        148673,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        148673,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        4
+      ],
+      [
+        150583,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        150583,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        4
+      ],
+      [
+        151087,
+        "damage",
+        3,
+        87,
+        10610,
+        433,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        151170,
+        "damage",
+        1,
+        87,
+        10610,
+        625,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        156717,
+        "damage",
+        1,
+        87,
+        10610,
+        740,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        157769,
+        "damage",
+        3,
+        87,
+        10610,
+        897,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        158921,
+        "cast",
+        10,
+        -1,
+        437009
+      ],
+      [
+        158921,
+        "summon",
+        10,
+        17,
+        437009,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        4
+      ],
+      [
+        159198,
+        "damage",
+        3,
+        87,
+        10610,
+        412,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        160331,
+        "damage",
+        7,
+        87,
+        10610,
+        498,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        161471,
+        "damage",
+        7,
+        87,
+        10610,
+        430,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        161502,
+        "damage",
+        6,
+        87,
+        10610,
+        202,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        161642,
+        "damage",
+        10,
+        87,
+        10610,
+        1196,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        161841,
+        "damage",
+        1,
+        87,
+        10610,
+        767,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        163183,
+        "damage",
+        7,
+        87,
+        10610,
+        451,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        164298,
+        "damage",
+        9,
+        87,
+        10610,
+        217,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        168048,
+        "damage",
+        3,
+        87,
+        10610,
+        910,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        169373,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        169373,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        5
+      ],
+      [
+        171400,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        171400,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        5
+      ],
+      [
+        172544,
+        "damage",
+        6,
+        87,
+        10610,
+        205,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        172914,
+        "damage",
+        3,
+        87,
+        10610,
+        450,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        173544,
+        "damage",
+        6,
+        87,
+        10610,
+        438,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        174011,
+        "damage",
+        7,
+        87,
+        10610,
+        510,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        175551,
+        "damage",
+        6,
+        87,
+        10610,
+        233,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        201027,
+        "damage",
+        1,
+        87,
+        10610,
+        552,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        203522,
+        "damage",
+        1,
+        87,
+        10610,
+        6,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        203545,
+        "cast",
+        10,
+        -1,
+        437009
+      ],
+      [
+        203545,
+        "summon",
+        10,
+        17,
+        437009,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        5
+      ],
+      [
+        206023,
+        "damage",
+        1,
+        91,
+        10610,
+        580,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        211422,
+        "damage",
+        7,
+        91,
+        10610,
+        861,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        211560,
+        "damage",
+        6,
+        91,
+        10610,
+        331,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        212137,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        212137,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        6
+      ],
+      [
+        215450,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        215450,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        6
+      ],
+      [
+        217282,
+        "damage",
+        6,
+        91,
+        10610,
+        182,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        218087,
+        "damage",
+        6,
+        91,
+        10610,
+        173,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        218147,
+        "damage",
+        9,
+        91,
+        10610,
+        183,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        219234,
+        "damage",
+        9,
+        91,
+        10610,
+        162,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        219494,
+        "damage",
+        7,
+        91,
+        10610,
+        944,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        221042,
+        "damage",
+        9,
+        91,
+        10610,
+        166,
+        null,
+        null,
+        null,
+        4
+      ],
+      [
+        222563,
+        "damage",
+        6,
+        91,
+        10610,
+        355,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        223223,
+        "damage",
+        10,
+        91,
+        10610,
+        1100,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        223530,
+        "damage",
+        7,
+        87,
+        10610,
+        0,
+        null,
+        null,
+        null,
+        8
+      ],
+      [
+        228841,
+        "damage",
+        6,
+        91,
+        10610,
+        167,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        230513,
+        "damage",
+        1,
+        91,
+        10610,
+        1217,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        230840,
+        "damage",
+        6,
+        91,
+        10610,
+        181,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        231134,
+        "damage",
+        1,
+        91,
+        10610,
+        586,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        231187,
+        "damage",
+        9,
+        91,
+        10610,
+        369,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        232973,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        232973,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        7
+      ],
+      [
+        236184,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        236184,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        7
+      ],
+      [
+        236272,
+        "damage",
+        3,
+        91,
+        10610,
+        467,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        238509,
+        "damage",
+        10,
+        91,
+        10610,
+        440,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        239909,
+        "damage",
+        7,
+        91,
+        10610,
+        575,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        240508,
+        "damage",
+        3,
+        91,
+        10610,
+        415,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        241016,
+        "damage",
+        1,
+        91,
+        10610,
+        1085,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        242888,
+        "damage",
+        7,
+        91,
+        10610,
+        0,
+        null,
+        null,
+        null,
+        7
+      ],
+      [
+        243588,
+        "damage",
+        9,
+        91,
+        10610,
+        137,
+        null,
+        null,
+        null,
+        4
+      ],
+      [
+        245404,
+        "damage",
+        9,
+        91,
+        10610,
+        126,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        248976,
+        "damage",
+        3,
+        91,
+        10610,
+        973,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        259381,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        259381,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        8
+      ],
+      [
+        265200,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        265200,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        8
+      ],
+      [
+        265938,
+        "damage",
+        7,
+        87,
+        10610,
+        330,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        266239,
+        "damage",
+        1,
+        87,
+        10610,
+        598,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        266924,
+        "damage",
+        7,
+        87,
+        10610,
+        660,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        269769,
+        "damage",
+        1,
+        87,
+        10610,
+        538,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        271436,
+        "damage",
+        7,
+        87,
+        10610,
+        371,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        274429,
+        "damage",
+        7,
+        87,
+        10610,
+        318,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        275912,
+        "damage",
+        6,
+        87,
+        10610,
+        155,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        278269,
+        "damage",
+        6,
+        87,
+        10610,
+        153,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        281771,
+        "damage",
+        6,
+        87,
+        10610,
+        313,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        282472,
+        "cast",
+        10,
+        -1,
+        8177
+      ],
+      [
+        282472,
+        "summon",
+        10,
+        88,
+        8177,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        9
+      ],
+      [
+        288705,
+        "cast",
+        10,
+        -1,
+        10614
+      ],
+      [
+        288705,
+        "summon",
+        10,
+        15,
+        10614,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        9
+      ],
+      [
+        288928,
+        "damage",
+        6,
+        87,
+        10610,
+        352,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        289742,
+        "damage",
+        10,
+        87,
+        10610,
+        309,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        289833,
+        "damage",
+        7,
+        87,
+        10610,
+        697,
+        null,
+        null,
+        null,
+        2
+      ],
+      [
+        299090,
+        "damage",
+        7,
+        87,
+        10610,
+        339,
+        null,
+        null,
+        null,
+        1
+      ],
+      [
+        300585,
+        "damage",
+        7,
+        87,
+        10610,
+        0,
+        null,
+        null,
+        null,
+        7
+      ]
+    ],
+    "updatedAt": "2026-12-30T21:16:02.426Z"
+  }
+}
